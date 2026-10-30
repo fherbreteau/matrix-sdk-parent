@@ -1,0 +1,172 @@
+# Matrix Java SDK
+
+A modern Java library for interacting with a [Matrix](https://spec.matrix.org/) homeserver (Client-Server API), designed to fit into any Java application **without imposing a framework**, a JSON library or an HTTP client.
+
+> Status: **under development** (`1.0.0-SNAPSHOT`). The public API is not frozen yet.
+
+## Why this SDK?
+
+- **Java 21+** — records, sealed interfaces, pattern matching, virtual threads.
+- **Minimal dependencies** — the core relies only on `java.base` and `java.net.http`.
+- **No coupling** with Spring, Reactor, RxJava or Netty.
+- **Synchronous and asynchronous** — blocking API by default (a natural fit for virtual threads), a `CompletableFuture` variant, and background `/sync` processing.
+- **Pluggable JSON** — Jackson 2, Jackson 3, Gson or JSON-B, by simply adding a dependency.
+- **Pluggable HTTP** — JDK client, OkHttp or Apache HttpClient 5.
+- **Extensible through SPI** — implementations are discovered automatically with `ServiceLoader`, like JDBC drivers or SLF4J providers.
+- **Stable public API** and strict compliance with the Matrix specification.
+
+## Architecture
+
+```text
+matrix-sdk-parent
+├── matrix-model         Data models (records) — no JSON dependency
+├── matrix-core          Public API, SPI contracts, exceptions, services
+├── matrix-http-jdk      Transport based on java.net.http.HttpClient
+├── matrix-http-okhttp   Transport based on OkHttp
+├── matrix-http-apache5  Transport based on Apache HttpClient 5
+├── matrix-jackson2      Jackson 2 JSON codec
+├── matrix-jackson3      Jackson 3 JSON codec
+├── matrix-gson          Gson JSON codec
+├── matrix-jsonb         JSON-B JSON codec
+├── matrix-test          Shared test tooling
+├── matrix-tck           Technology Compatibility Kit (contracts every implementation must pass)
+└── matrix-docs          User documentation
+```
+
+Dependency graph:
+
+```text
+            matrix-model
+                 ▲
+            matrix-core  ◄── SPI: JsonCodec, HttpTransport
+          ▲      ▲      ▲
+   matrix-http-*   matrix-jackson2/3, matrix-gson, matrix-jsonb
+```
+
+`matrix-model` and `matrix-core` have no third-party dependency. Each implementation (JSON or HTTP) is an optional module that registers its adapter through `META-INF/services`.
+
+### Extension points (SPI)
+
+| Contract | Package | Purpose |
+|---|---|---|
+| `JsonCodec` | `io.github.fherbreteau.matrix_client.core.codec` | JSON serialization / deserialization |
+| `HttpTransport` | `io.github.fherbreteau.matrix_client.core.transport` | HTTP request execution |
+| `MatrixAuthenticationProvider` | `io.github.fherbreteau.matrix_client.core.auth` | Authentication strategy (fixed token, username/password…) |
+
+When a single `JsonCodec` / `HttpTransport` implementation is on the classpath, it is selected automatically. When several are present, the one to use must be set explicitly on the `MatrixClientFactory`.
+
+## Quick start
+
+### Dependencies
+
+Pick one JSON codec **and** one HTTP transport:
+
+```xml
+<dependency>
+    <groupId>io.github.fherbreteau</groupId>
+    <artifactId>matrix-core</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+</dependency>
+<dependency>
+    <groupId>io.github.fherbreteau</groupId>
+    <artifactId>matrix-jackson2</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+</dependency>
+<dependency>
+    <groupId>io.github.fherbreteau</groupId>
+    <artifactId>matrix-http-jdk</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+</dependency>
+```
+
+### Usage
+
+```java
+MatrixClient client = MatrixClientFactory.factory("https://matrix.example.org")
+        .discover(true)                          // resolve through /.well-known/matrix/client
+        .withUsernamePassword("alice", "secret") // or .withAccessToken("syt_...")
+        .build();                                // codec and transport discovered by ServiceLoader
+
+VersionsResponse versions = client.getVersions();
+```
+
+## Building
+
+Requirements: JDK 21+. The Maven wrapper is included.
+
+```bash
+./mvnw clean verify                    # full build + tests
+./mvnw -pl matrix-core -am test        # tests of a single module (and its dependencies)
+```
+
+On Windows, use `mvnw.cmd`.
+
+## Testing strategy
+
+- **Unit tests** (JUnit 5, AssertJ): services, serialization, error handling, parsing.
+- **TCK** (`matrix-tck`): abstract contracts (e.g. `JsonCodecContract`) extended for each implementation — every JSON and HTTP implementation must produce the same results.
+- **Integration tests**: real or embedded Matrix homeserver, HTTP mocks — login, sync, sending messages, room creation, errors.
+- **Version compatibility tests**: [Synapse](https://github.com/element-hq/synapse), the reference homeserver implementation, started with Testcontainers in several releases, to check the behaviour against each supported version of the specification. The releases to use are listed in the [Synapse compatibility matrix](docs/synapse-compatibility.md).
+- **Regression tests**: the official JSON examples from the Matrix specification are kept as test fixtures.
+
+## Compatibility
+
+Supported homeservers: those implementing the Matrix specification **v1.10 or later** (reference version of the SDK: v1.19). See [server version compatibility](docs/architecture/server-version-compatibility.md) and the [Synapse compatibility matrix](docs/synapse-compatibility.md).
+
+Public API stability is the top priority. Before every change, ask:
+
+1. Does it break existing code?
+2. Does it break serialization?
+3. Does it break binary compatibility?
+4. Could it have been done through an extension?
+
+## Contributing
+
+All project content is written in **English only**: code, Javadoc, comments, Markdown files, commit messages and issues.
+
+### Code style
+
+The code style is defined by the Eclipse formatter profile [`.vscode/java-formatter.xml`](.vscode/java-formatter.xml) and enforced with [Spotless](https://github.com/diffplug/spotless):
+
+- every build checks the style during the `validate` phase, before compilation, and fails on any violation;
+- `./mvnw spotless:apply` formats the whole code base.
+
+After changing the formatter profile, run `./mvnw clean spotless:apply`: the Spotless cache in `target/` does not detect changes to the profile content.
+
+Enable the pre-commit hook once after cloning, so that staged Java files are formatted automatically on each commit:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The hook refuses to commit a Java file that also has unstaged changes, to avoid committing them by accident: stage or stash them first.
+
+## AI usage in this project
+
+AI is not used as an automatic code generator, but as a software architect, reviewer, Matrix expert, test and documentation writer, and compatibility auditor.
+
+| File | Purpose |
+|---|---|
+| [`ai-review.md`](ai-review.md) | Shared context prompt for every AI task |
+| [`AGENTS.md`](AGENTS.md) | Instructions for any AI agent working on the repository |
+| [`CLAUDE.md`](CLAUDE.md) | Claude Code entry point (imports `AGENTS.md`) |
+| [`.claude/commands/`](.claude/commands) | Ready-to-use AI tasks |
+| [`docs/architecture/`](docs/architecture) | Architecture analyses |
+
+Commands available in Claude Code:
+
+| Command | Task |
+|---|---|
+| `/review <file or package>` | Targeted code review (thread safety, performance, Matrix spec, compatibility, memory) |
+| `/generate-tests <component>` | JUnit 5 test generation |
+| `/audit-architecture <API or module>` | Public API audit |
+| `/compat-check [git ref]` | Source / binary / serialization compatibility audit |
+| `/matrix-spec <endpoint or event>` | Matrix specification compliance check |
+| `/write-docs <module or package>` | User documentation writing |
+| `/write-javadoc <file, package or module>` | Javadoc writing, with links to the Matrix specification |
+
+These files are plain Markdown prompts: they can also be used with any other assistant.
+
+## License
+
+To be defined.
