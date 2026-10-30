@@ -1,0 +1,36 @@
+package io.github.fherbreteau.matrix_client.core;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+
+public class JsonCodecTester implements JsonCodec {
+
+    private final Map<String, Object> deserializationMap = new HashMap<>();
+    private final Map<Class<?>, String> serializationMap = new HashMap<>();
+
+    public void registerSerialization(Class<?> type, String result) {
+        serializationMap.put(type, result);
+    }
+
+    public void registerDeserialization(String response, Object result) {
+        deserializationMap.put(response, result);
+    }
+
+    public void reset() {
+        deserializationMap.clear();
+        serializationMap.clear();
+    }
+
+    @Override
+    public <T> T deserialize(String json, Class<T> type) {
+        Object result = deserializationMap.get(json);
+        return type.cast(result);
+    }
+
+    @Override
+    public <T> String serialize(T value) {
+        return serializationMap.get(value.getClass());
+    }
+}
