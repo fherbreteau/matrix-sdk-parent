@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8"?><project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>io.github.fherbreteau</groupId>
+  <artifactId>matrix-sdk-parent</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>Matrix SDK parent project</name>
+
+  <modules>
+    <module>matrix-core</module>
+    <module>matrix-model</module>
+    <module>matrix-http-jdk</module>
+    <module>matrix-http-okhttp</module>
+    <module>matrix-http-apache5</module>
+    <module>matrix-jackson2</module>
+    <module>matrix-jackson3</module>
+    <module>matrix-gson</module>
+    <module>matrix-jsonb</module>
+    <module>matrix-test</module>
+    <module>matrix-tck</module>
+    <module>matrix-docs</module>
+  </modules>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <java.version>21</java.version>
+    <maven.compiler.release>${java.version}</maven.compiler.release>
+
+    <!-- Common dependencies -->
+    <jackson2.version>2.21.2</jackson2.version>
+    <jackson3.version>3.1.2</jackson3.version>
+    <gson.version>2.15.0</gson.version>
+    <http-client5.version>5.6.5</http-client5.version>
+    <okhttp.version>5.5.1</okhttp.version>
+
+    <!-- Test dependencies -->
+    <junit-jupiter.version>6.1.3</junit-jupiter.version>
+    <assertj.version>3.27.7</assertj.version>
+
+    <!-- Maven plugins version -->
+    <clean-plugin.version>3.4.0</clean-plugin.version>
+    <resources-plugin.version>3.3.1</resources-plugin.version>
+    <compiler-plugin.version>3.13.0</compiler-plugin.version>
+    <surefire-plugin.version>3.3.0</surefire-plugin.version>
+    <jar-plugin.version>3.4.2</jar-plugin.version>
+    <install-plugin.version>3.1.2</install-plugin.version>
+    <deploy-plugin.version>3.1.2</deploy-plugin.version>
+    <javadoc-plugin.version>3.12.0</javadoc-plugin.version>
+    <spotless-plugin.version>3.10.4</spotless-plugin.version>
+
+    <!-- Code style -->
+    <formatter.config>${maven.multiModuleProjectDirectory}/.vscode/java-formatter.xml</formatter.config>
+    <site-plugin.version>3.12.1</site-plugin.version>
+    <project-info-reports-plugin.version>3.6.1</project-info-reports-plugin.version>
+  </properties>
+  
+  <dependencyManagement>
+    <dependencies>
+      <!-- Project dependencies -->
+      <dependency>
+        <groupId>io.github.fherbreteau</groupId>
+        <artifactId>matrix-model</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.fherbreteau</groupId>
+        <artifactId>matrix-core</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <!-- HTTP clients -->
+      <dependency>
+        <groupId>io.github.fherbreteau</groupId>
+        <artifactId>matrix-http-jdk</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.fherbreteau</groupId>
+        <artifactId>matrix-http-okhttp</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.fherbreteau</groupId>
+        <artifactId>matrix-http-apache5</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <!-- JSON serialization and deserialization -->
+      <dependency>
+        <groupId>io.github.fherbreteau</groupId>
+        <artifactId>matrix-jackson2</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.fherbreteau</groupId>
+        <artifactId>matrix-jackson3</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.fherbreteau</groupId>
+        <artifactId>matrix-gson</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.fherbreteau</groupId>
+        <artifactId>matrix-jsonb</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+
+      <!-- Common dependencies -->
+      <dependency>
+        <groupId>org.junit</groupId>
+        <artifactId>junit-bom</artifactId>
+        <version>${junit-jupiter.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.assertj</groupId>
+        <artifactId>assertj-core</artifactId>
+        <version>${assertj.version}</version>
+        <scope>test</scope>
+      </dependency>
+
+      <!-- Http client dependencies -->
+      <dependency>
+          <groupId>org.apache.httpcomponents.client5</groupId>
+          <artifactId>httpclient5</artifactId>
+          <version>${http-client5.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.squareup.okhttp3</groupId>
+        <artifactId>okhttp-bom</artifactId>
+        <version>${okhttp.version}</version>
+        <scope>import</scope>
+        <type>pom</type>
+      </dependency>
+        
+      <!-- Json Parsing -->
+      <dependency>
+        <groupId>com.fasterxml.jackson</groupId>
+        <artifactId>jackson-bom</artifactId>
+        <version>${jackson2.version}</version>
+        <scope>import</scope>
+        <type>pom</type>
+      </dependency>
+      <dependency>
+        <groupId>tools.jackson</groupId>
+        <artifactId>jackson-bom</artifactId>
+        <version>${jackson3.version}</version>
+        <scope>import</scope>
+        <type>pom</type>
+      </dependency>
+      <dependency>
+        <groupId>com.google.code.gson</groupId>
+        <artifactId>gson</artifactId>
+        <version>${gson.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>javax.json.bind</groupId>
+        <artifactId>javax.json.bind-api</artifactId>
+        <version>1.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.eclipse</groupId>
+        <artifactId>yasson</artifactId>
+        <version>1.0.1</version>
+      </dependency>
+      <dependency>
+        <groupId>org.glassfish</groupId>
+        <artifactId>javax.json</artifactId>
+        <version>1.1.2</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <artifactId>maven-clean-plugin</artifactId>
+          <version>${clean-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-resources-plugin</artifactId>
+          <version>${resources-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <version>${compiler-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>${surefire-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-jar-plugin</artifactId>
+          <version>${jar-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-install-plugin</artifactId>
+          <version>${install-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-deploy-plugin</artifactId>
+          <version>${deploy-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-javadoc-plugin</artifactId>
+          <version>${javadoc-plugin.version}</version>
+          <configuration>
+            <!-- Matrix specification version of each element, see .claude/commands/write-javadoc.md -->
+            <tags>
+              <tag>
+                <name>matrix.added</name>
+                <placement>a</placement>
+                <head>Added in Matrix specification:</head>
+              </tag>
+              <tag>
+                <name>matrix.changed</name>
+                <placement>a</placement>
+                <head>Changed in Matrix specification:</head>
+              </tag>
+            </tags>
+          </configuration>
+        </plugin>
+        <plugin>
+          <artifactId>maven-site-plugin</artifactId>
+          <version>${site-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-project-info-reports-plugin</artifactId>
+          <version>${project-info-reports-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>com.diffplug.spotless</groupId>
+          <artifactId>spotless-maven-plugin</artifactId>
+          <version>${spotless-plugin.version}</version>
+          <configuration>
+            <java>
+              <eclipse>
+                <file>${formatter.config}</file>
+              </eclipse>
+            </java>
+          </configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+
+    <plugins>
+      <!-- Fails the build before compilation when the code does not follow .vscode/java-formatter.xml -->
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>check-code-style</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

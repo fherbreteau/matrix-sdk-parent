@@ -1,0 +1,28 @@
+#!/bin/sh
+# Formats the staged Java files with Spotless (.vscode/java-formatter.xml) before each commit.
+# Enable once per clone with: git config core.hooksPath .githooks
+
+files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.java')
+[ -z "$files" ] && exit 0
+
+# Re-staging a file that also has unstaged changes would silently commit them.
+partial=$(git diff --name-only -- $files)
+if [ -n "$partial" ]; then
+    echo "pre-commit: these staged Java files also have unstaged changes:" >&2
+    echo "$partial" | sed 's/^/  /' >&2
+    echo "Stage or stash those changes, then commit again." >&2
+    exit 1
+fi
+
+# Spotless matches each pattern against the absolute path; '.' also matches the Windows separator.
+patterns=$(echo "$files" | sed 's#/#.#g; s#^#.*#' | tr '\n' ',' | sed 's/,$//')
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+# Run through sh so that the wrapper does not need the executable bit (also works in Git for Windows).
+if ! sh ./mvnw -q -B spotless:apply "-DspotlessFiles=$patterns"; then
+    echo "pre-commit: code formatting failed." >&2
+    exit 1
+fi
+
+echo "$files" | xargs git add --

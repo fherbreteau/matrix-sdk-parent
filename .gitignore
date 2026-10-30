@@ -1,0 +1,8 @@
+# Maven build output
+target/
+
+# Personal Claude Code settings
+.claude/settings.local.json
+
+# Local copy of the Matrix specification (offline reference)
+/specs/

@@ -1,0 +1,4 @@
+# Shell scripts must keep LF line endings, even on Windows checkouts with core.autocrlf=true
+.githooks/* text eol=lf
+mvnw text eol=lf
+*.cmd text eol=crlf
