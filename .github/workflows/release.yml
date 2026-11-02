@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v1.0.0)'
+        required: true
+        type: string
+
+concurrency:
+  # Safety net against two runs racing on the same release (double tag push or
+  # a manual dispatch): the loser is cancelled instead of failing on the
+  # Maven Central deployment.
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Same build, tests and SonarCloud analysis as for main. The analysis of
+    # the release tag tells SonarCloud about the new project version, which
+    # its new code detection relies on. Only the secret build.yml declares is
+    # passed: no secrets: inherit.
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ inputs.tag || github.ref }}
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  publish:
+    name: Publish to Maven Central
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout the release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          # Read-only checkout of the immutable tag: this workflow never changes
+          # files (the version bumps belong to the Prepare Release workflow).
+          persist-credentials: false
+
+      - name: Setup Java
+        # Writes the 'ossrh' server entry of ~/.m2/settings.xml (credentials read
+        # from the environment variables below) and imports the signing key.
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+          server-id: ossrh
+          server-username-env-var: MAVEN_USERNAME
+          server-password-env-var: MAVEN_PASSWORD
+          gpg-private-key: ${{ secrets.OSSRH_GPG_SECRET_KEY }}
+          gpg-passphrase-env-var: MAVEN_GPG_PASSPHRASE
+
+      - name: Check that the tag carries the release version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          POM_VERSION=$(./mvnw -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          if [ "v$POM_VERSION" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match the project version $POM_VERSION"
+            exit 1
+          fi
+
+      - name: Publish to Maven Central
+        # Publishes matrix-sdk-parent, matrix-model and matrix-core; the other
+        # modules are listed in excludeArtifacts of the release profile.
+        run: ./mvnw -B -ntp deploy -Prelease -DskipTests
+        env:
+          MAVEN_USERNAME: ${{ secrets.OSSRH_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.OSSRH_TOKEN }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.OSSRH_GPG_SECRET_KEY_PASSWORD }}
+
+      - name: Generate release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            # Final release: notes since the previous final release
+            PREV_TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
+              --json tagName,isDraft,isPrerelease,createdAt \
+              --jq '[.[] | select(.isDraft == false and .isPrerelease == false)] | sort_by(.createdAt) | reverse | .[0].tagName // empty')
+          else
+            # Release candidate: notes since the previous release of any kind
+            PREV_TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
+              --json tagName,isDraft,createdAt \
+              --jq '[.[] | select(.isDraft == false)] | sort_by(.createdAt) | reverse | .[0].tagName // empty')
+          fi
+          ARGS=(-f tag_name="$TAG")
+          if [ -n "$PREV_TAG" ]; then
+            ARGS+=(-f previous_tag_name="$PREV_TAG")
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${ARGS[@]}" --jq '.body' > release-notes.md
+
+      - name: Create the GitHub release
+        # Immutable releases only accept assets while the release is a draft:
+        # create it as a draft with the jars, then publish it in the next step.
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          files: |
+            matrix-model/target/matrix-model-*.jar
+            matrix-core/target/matrix-core-*.jar
+          body_path: release-notes.md
+          draft: true
+          prerelease: ${{ !(startsWith(inputs.tag || github.ref_name, 'v') && !contains(inputs.tag || github.ref_name, '-')) }}
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

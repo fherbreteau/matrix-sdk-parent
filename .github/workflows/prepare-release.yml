@@ -1,0 +1,157 @@
+name: Prepare Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (e.g. 1.0.0 or 1.0.0-rc1)'
+        required: true
+        type: string
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare-release:
+    name: Prepare release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check that the triggering actor is authorized
+        env:
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          ALLOWED_ACTORS: ${{ vars.RELEASE_ADMINS || 'fherbreteau' }}
+        run: |
+          ACTOR="${TRIGGERING_ACTOR,,}"
+          ALLOWED="${ALLOWED_ACTORS,,}"
+          for admin in $ALLOWED; do
+            if [ "$ACTOR" = "$admin" ]; then
+              echo "Actor '$TRIGGERING_ACTOR' is authorized to prepare a release"
+              exit 0
+            fi
+          done
+          echo "::error::Actor '$TRIGGERING_ACTOR' is not authorized to prepare a release (allowed: $ALLOWED_ACTORS)"
+          exit 1
+
+      - name: Check that the release token is configured
+        env:
+          HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
+        run: |
+          if [ "$HAS_RELEASE_TOKEN" != "true" ]; then
+            echo "::error::The RELEASE_TOKEN secret is not configured. Create a fine-grained personal access token with Contents read/write on this repository and store it as the RELEASE_TOKEN secret (see docs/ci-and-release.md)."
+            exit 1
+          fi
+
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+          # The release preparation pushes directly to main and pushes the tag:
+          # authenticate as the RELEASE_TOKEN identity, which the main-branch
+          # rules let bypass the pull request requirement, and whose tag push
+          # triggers the Release workflow (a push made with GITHUB_TOKEN would not).
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - name: Validate the version
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="${INPUT_VERSION#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]]; then
+            echo "::error::Invalid version '$VERSION': expected X.Y.Z or X.Y.Z-rcN"
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then
+            echo "::error::Tag v$VERSION already exists"
+            exit 1
+          fi
+          if [[ "$VERSION" =~ -rc[0-9]+$ ]]; then
+            echo "isFinal=false" >> "$GITHUB_OUTPUT"
+            # After a release candidate, development continues towards the same
+            # final version: X.Y.Z-rcN -> X.Y.Z-SNAPSHOT.
+            echo "nextVersion=${VERSION%-rc*}-SNAPSHOT" >> "$GITHUB_OUTPUT"
+          else
+            echo "isFinal=true" >> "$GITHUB_OUTPUT"
+            IFS='.' read -r major minor patch <<< "$VERSION"
+            echo "nextVersion=$major.$((minor + 1)).0-SNAPSHOT" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Update CHANGELOG.md
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          IS_FINAL: ${{ steps.meta.outputs.isFinal }}
+        run: |
+          ARGS=("$VERSION")
+          if [ "$IS_FINAL" = "true" ]; then
+            ARGS+=(--final)
+          fi
+          python3 .github/scripts/prepare_changelog.py "${ARGS[@]}"
+
+      - name: Point the site Maven snippet at the release version
+        # The installation page always advertises the latest final version;
+        # release candidates keep pointing at the last final release.
+        if: steps.meta.outputs.isFinal == 'true'
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          SITE="matrix-docs/docs/installation.md"
+          perl -0pi -e 's|(<artifactId>matrix-core</artifactId>\s*<version>)[^<]*(</version>)|${1}'"$VERSION"'${2}|' "$SITE"
+          if ! grep -q "<version>$VERSION</version>" "$SITE"; then
+            echo "::error::Failed to update the Maven snippet in $SITE"
+            exit 1
+          fi
+          echo "The site Maven snippet now points at $VERSION"
+
+      - name: Setup Java
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Set the release version
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: ./mvnw -B -ntp versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false -DprocessAllModules=true
+
+      - name: Commit the release preparation
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md matrix-docs/docs/installation.md pom.xml '*/pom.xml'
+          git commit -m "chore(release): Prepare $TAG"
+          git push origin main
+
+      - name: Create and push the release tag
+        # The tag push triggers the Release workflow, which builds the tag and
+        # publishes it to Maven Central.
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          git tag -a "$TAG" -m "Release $VERSION"
+          git push origin "$TAG"
+
+      - name: Bump to the next development version
+        # The Release workflow builds from the immutable tag, so main can move
+        # on to the next development version right away:
+        # - final release X.Y.Z   -> X.(Y+1).0-SNAPSHOT
+        # - release candidate     -> X.Y.Z-SNAPSHOT
+        env:
+          NEXT_VERSION: ${{ steps.meta.outputs.nextVersion }}
+        run: |
+          ./mvnw -B -ntp versions:set -DnewVersion="$NEXT_VERSION" -DgenerateBackupPoms=false -DprocessAllModules=true
+          git add pom.xml '*/pom.xml'
+          git commit -m "chore(release): Prepare next development version $NEXT_VERSION"
+          git push origin main

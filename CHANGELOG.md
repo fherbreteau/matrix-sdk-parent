@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/prepare_changelog.py`) only keeps the first line of a bullet when it merges the release candidate sections.
+
+## [Unreleased]
+
+### 🚀 Features
+
+- **Data model**: Records of the Matrix Client-Server API v1.19 in `matrix-model` — identifiers, request and response bodies grouped by feature of the specification, event envelopes and the contents of the events of the specification
+- **Client**: Synchronous `MatrixClient` built by `MatrixClientFactory`, with server discovery, fixed-token and login authentication with token refresh, and the `JsonCodec` and `HttpTransport` service interfaces
+
+### 📚 Documentation
+
+- **Architecture decisions**: Event content typing, server and room version compatibility, exception hierarchy, application service mode, extension API and room state management, in `docs/architecture/`
+- **Project site**: Skeleton of the user documentation, published on GitHub Pages from `matrix-docs`
+
+### 🔧 Build System
+
+- **Continuous integration**: GitHub Actions build on JDK 21 and 25 with a Javadoc check, SonarCloud analysis with JaCoCo coverage, CodeQL and Trivy security scanning, and Dependabot updates
+- **Release**: Two-step release to Maven Central — *Prepare Release* updates the changelog and the version and pushes the tag, *Release* builds the tag and publishes `matrix-model` and `matrix-core`
