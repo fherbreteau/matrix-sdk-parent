@@ -1,0 +1,88 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Git ref to check out (defaults to the triggering commit)'
+        required: false
+        type: string
+    secrets:
+      # A secret passed by a calling workflow must be declared here, or the
+      # caller fails with a startup_failure before any job runs.
+      SONAR_TOKEN:
+        description: 'SonarCloud token for the quality gate analysis'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.ref || 'default' }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test - JDK ${{ matrix.java }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # 21: minimum supported version; 25: latest LTS
+        java: ['21', '25']
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Setup Java
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: 'temurin'
+          java-version: ${{ matrix.java }}
+          cache: 'maven'
+
+      - name: Build and test
+        run: ./mvnw -B -ntp verify
+
+      - name: Check the Javadoc
+        # matrix-model fails on any Javadoc warning (failOnWarnings in its POM);
+        # the other modules only fail on Javadoc errors.
+        if: matrix.java == '21'
+        run: ./mvnw -B -ntp compile javadoc:javadoc
+
+  quality:
+    name: SonarCloud analysis
+    # Forks have neither the SonarCloud project nor the SONAR_TOKEN secret.
+    if: ${{ github.repository == 'fherbreteau/matrix-sdk-parent' }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Job level: a step condition cannot read the env of its own step.
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          # Full history: SonarCloud needs it for blame information and new code detection.
+          fetch-depth: 0
+
+      - name: Setup Java
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Build, test and analyze
+        # Pull requests opened from a fork run without secrets: the analysis is skipped instead of failing.
+        if: ${{ env.SONAR_TOKEN != '' }}
+        run: ./mvnw -B -ntp verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
