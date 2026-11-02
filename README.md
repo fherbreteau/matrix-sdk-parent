@@ -1,8 +1,16 @@
 # Matrix Java SDK
 
+[![Build](https://github.com/fherbreteau/matrix-sdk-parent/actions/workflows/build.yml/badge.svg)](https://github.com/fherbreteau/matrix-sdk-parent/actions/workflows/build.yml)
+[![Security Scanning](https://github.com/fherbreteau/matrix-sdk-parent/actions/workflows/security.yml/badge.svg)](https://github.com/fherbreteau/matrix-sdk-parent/actions/workflows/security.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=fherbreteau_matrix-sdk-parent&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=fherbreteau_matrix-sdk-parent)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=fherbreteau_matrix-sdk-parent&metric=coverage)](https://sonarcloud.io/summary/new_code?id=fherbreteau_matrix-sdk-parent)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.fherbreteau/matrix-core)](https://central.sonatype.com/artifact/io.github.fherbreteau/matrix-core)
+
 A modern Java library for interacting with a [Matrix](https://spec.matrix.org/) homeserver (Client-Server API), designed to fit into any Java application **without imposing a framework**, a JSON library or an HTTP client.
 
 > Status: **under development** (`1.0.0-SNAPSHOT`). The public API is not frozen yet.
+
+User documentation: <https://fherbreteau.github.io/matrix-sdk-parent/> (sources in [`matrix-docs`](matrix-docs/README.md)).
 
 ## Why this SDK?
 
@@ -30,7 +38,7 @@ matrix-sdk-parent
 ├── matrix-jsonb         JSON-B JSON codec
 ├── matrix-test          Shared test tooling
 ├── matrix-tck           Technology Compatibility Kit (contracts every implementation must pass)
-└── matrix-docs          User documentation
+└── matrix-docs          User documentation (project site on GitHub Pages)
 ```
 
 Dependency graph:
@@ -99,7 +107,9 @@ Requirements: JDK 21+. The Maven wrapper is included.
 ./mvnw -pl matrix-core -am test        # tests of a single module (and its dependencies)
 ```
 
-On Windows, use `mvnw.cmd`.
+On Windows, use `mvnw.cmd`. On Windows too, enable long paths before cloning (`git config --global core.longpaths true`): the source tree is deeper than the default 260-character limit allows in long parent directories.
+
+Continuous integration runs on GitHub Actions: build and tests on JDK 21 and 25, Javadoc check, SonarCloud analysis, CodeQL and Trivy security scanning. Releases to Maven Central are published by a two-step workflow. See [CI and release](docs/ci-and-release.md).
 
 ## Testing strategy
 
@@ -169,4 +179,4 @@ These files are plain Markdown prompts: they can also be used with any other ass
 
 ## License
 
-To be defined.
+[Apache License 2.0](LICENSE).

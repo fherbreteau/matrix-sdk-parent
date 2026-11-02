@@ -50,6 +50,12 @@ On Windows: `mvnw.cmd`. JDK 21 required.
 
 Code style: every build runs `spotless:check` (profile `.vscode/java-formatter.xml`) during `validate`, before compilation. After editing Java files, run `./mvnw spotless:apply` (or `-DspotlessFiles=<regex>` to limit it to the edited files) so that the build does not fail on formatting.
 
+Coverage: `verify` writes a JaCoCo report per module (`target/site/jacoco/jacoco.xml`), read by the SonarCloud analysis.
+
+Javadoc: `./mvnw compile javadoc:javadoc` (the `compile` phase puts the upstream modules on the Javadoc classpath). `matrix-model` fails on any Javadoc warning (`failOnWarnings`); keep it that way.
+
+CI and release (GitHub Actions, see [`docs/ci-and-release.md`](docs/ci-and-release.md)): `build.yml` (JDK 21 and 25, Javadoc check, SonarCloud), `security.yml` (CodeQL, Trivy), `pages.yml` (project site), `prepare-release.yml` then `release.yml` (tag, then publication to Maven Central with the `release` profile of the parent POM). Every action is pinned to a full commit SHA. Each `CHANGELOG.md` entry is a single line under `[Unreleased]`.
+
 Test tooling in place: JUnit Jupiter + AssertJ (versions managed in the parent `pom.xml`). Mockito is not declared: prefer the existing hand-written test doubles (`JsonCodecTester`, `TransportTester` in `matrix-core/src/test`) or propose adding Mockito with `test` scope.
 
 ## Code map
@@ -62,7 +68,7 @@ Test tooling in place: JUnit Jupiter + AssertJ (versions managed in the parent `
 | `matrix-jackson2/3`, `matrix-gson`, `matrix-jsonb` | `JsonCodec` implementations (to be written) |
 | `matrix-tck` | Abstract contracts every implementation must pass |
 | `matrix-test` | Shared test tooling |
-| `matrix-docs` | User documentation |
+| `matrix-docs` | User documentation: MkDocs Material site published on GitHub Pages (`mkdocs.yml`, `docs/`, currently a skeleton) and, in `src/main/java`, the code examples of the guides, compiled by the build and included in the pages. Not published to Maven Central. |
 
 Dependency rules (to be enforced):
 
@@ -93,6 +99,7 @@ Dependency rules (to be enforced):
 - [`docs/architecture/room-state-management.md`](docs/architecture/room-state-management.md) — **scope decided, design deferred**: no room state or message history kept by the initial SDK; a future separate, optional module, covering both `/sync` and application service mode (which work differently).
 - [`docs/architecture/room-version-features.md`](docs/architecture/room-version-features.md) — **accepted**, not implemented: operations that depend on the room version (knocking, restricted and `knock_restricted` join rules, additional creators) are checked against the version of the room, not the server versions, refused locally when it does not support them (`RoomUpgradeRequiredMatrixException`, `SDK_ROOM_UPGRADE_REQUIRED`), logged as `WARNING` with the hint that the room must be upgraded. Room version taken from the request (`createRoom`, `/upgrade`) or read once from `m.room.create` and cached by room ID; unknown or unreadable version → request sent and logged; only typed contents are checked.
 - [`docs/architecture/exceptions.md`](docs/architecture/exceptions.md) — **accepted** exception hierarchy: `MatrixException` base with `errcode` and `error` (Matrix code when one fits, `SDK_` code otherwise), without HTTP status; `ResponseMatrixException` (HTTP status) for error responses, built by `matrix-core`; no exception for unsupported features (the request is sent); every exception named `*MatrixException`; `TransportMatrixException` only for communication failures; a single `CodecMatrixException` for blocking serialization and parsing failures; `UnsupportedServerMatrixException` below v1.10. Not implemented.
+- [`docs/ci-and-release.md`](docs/ci-and-release.md) — GitHub Actions workflows, release procedure (Prepare Release then Release to Maven Central), secrets and one-time setup of GitHub, SonarCloud and Maven Central.
 - [`docs/synapse-compatibility.md`](docs/synapse-compatibility.md) — Synapse releases and the specification versions they advertise; selects the Docker images for the version compatibility tests. Update it after each Synapse release that advertises a new version.
 
 ## Known gaps between the code and the project constraints
