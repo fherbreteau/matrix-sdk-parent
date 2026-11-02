@@ -5,6 +5,36 @@
   <version>1.0.0-SNAPSHOT</version>
   <packaging>pom</packaging>
   <name>Matrix SDK parent project</name>
+  <description>Java client library for the Matrix Client-Server API</description>
+  <url>https://fherbreteau.github.io/matrix-sdk-parent/</url>
+
+  <licenses>
+    <license>
+      <name>Apache-2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+    </license>
+  </licenses>
+
+  <developers>
+    <developer>
+      <id>fherbreteau</id>
+      <name>François Herbreteau</name>
+      <email>fherbreteau@gmail.com</email>
+      <roles>
+        <role>Maintainer</role>
+      </roles>
+      <timezone>Europe/Paris</timezone>
+    </developer>
+  </developers>
+
+  <scm>
+    <!-- Maven deploys the raw pom.xml without interpolation: SCM URLs must be literal, or the published POM on Maven
+         Central contains unresolved ${project.scm.url} expressions. -->
+    <connection>scm:git:https://github.com/fherbreteau/matrix-sdk-parent.git</connection>
+    <developerConnection>scm:git:https://github.com/fherbreteau/matrix-sdk-parent.git</developerConnection>
+    <url>https://github.com/fherbreteau/matrix-sdk-parent</url>
+    <tag>HEAD</tag>
+  </scm>
 
   <modules>
     <module>matrix-core</module>
@@ -47,6 +77,18 @@
     <deploy-plugin.version>3.1.2</deploy-plugin.version>
     <javadoc-plugin.version>3.12.0</javadoc-plugin.version>
     <spotless-plugin.version>3.10.4</spotless-plugin.version>
+    <jacoco-plugin.version>0.8.15</jacoco-plugin.version>
+    <sonar-plugin.version>5.8.0.7211</sonar-plugin.version>
+    <versions-plugin.version>2.23.0</versions-plugin.version>
+    <source-plugin.version>3.4.0</source-plugin.version>
+    <gpg-plugin.version>3.2.8</gpg-plugin.version>
+    <central-plugin.version>0.11.0</central-plugin.version>
+    <enforcer-plugin.version>3.6.3</enforcer-plugin.version>
+
+    <!-- SonarCloud analysis, see docs/ci-and-release.md -->
+    <sonar.organization>fherbreteau</sonar.organization>
+    <sonar.projectKey>fherbreteau_matrix-sdk-parent</sonar.projectKey>
+    <sonar.host.url>https://sonarcloud.io</sonar.host.url>
 
     <!-- Code style -->
     <formatter.config>${maven.multiModuleProjectDirectory}/.vscode/java-formatter.xml</formatter.config>
@@ -231,6 +273,38 @@
           <version>${project-info-reports-plugin.version}</version>
         </plugin>
         <plugin>
+          <groupId>org.jacoco</groupId>
+          <artifactId>jacoco-maven-plugin</artifactId>
+          <version>${jacoco-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.sonarsource.scanner.maven</groupId>
+          <artifactId>sonar-maven-plugin</artifactId>
+          <version>${sonar-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.codehaus.mojo</groupId>
+          <artifactId>versions-maven-plugin</artifactId>
+          <version>${versions-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-source-plugin</artifactId>
+          <version>${source-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-gpg-plugin</artifactId>
+          <version>${gpg-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-enforcer-plugin</artifactId>
+          <version>${enforcer-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.sonatype.central</groupId>
+          <artifactId>central-publishing-maven-plugin</artifactId>
+          <version>${central-plugin.version}</version>
+        </plugin>
+        <plugin>
           <groupId>com.diffplug.spotless</groupId>
           <artifactId>spotless-maven-plugin</artifactId>
           <version>${spotless-plugin.version}</version>
@@ -260,6 +334,126 @@
           </execution>
         </executions>
       </plugin>
+      <!-- Test coverage: each module writes target/site/jacoco/jacoco.xml, read by the SonarCloud analysis -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>prepare-agent</id>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>report</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>report</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- Publication to Maven Central, used by the Release workflow (see docs/ci-and-release.md) -->
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <artifactId>maven-source-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>attach-sources</id>
+                <goals>
+                  <goal>jar-no-fork</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <configuration>
+              <doclint>all,-missing</doclint>
+              <quiet>true</quiet>
+            </configuration>
+            <executions>
+              <execution>
+                <id>attach-javadocs</id>
+                <goals>
+                  <goal>jar</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <configuration>
+              <gpgArguments>
+                <arg>--pinentry-mode</arg>
+                <arg>loopback</arg>
+              </gpgArguments>
+            </configuration>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <artifactId>maven-enforcer-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>enforce-release-dependencies</id>
+                <goals>
+                  <goal>enforce</goal>
+                </goals>
+                <configuration>
+                  <rules>
+                    <requireReleaseDeps>
+                      <!-- Only checked for a release version: in a snapshot build, the modules depend on each other's
+                           snapshot -->
+                      <onlyWhenRelease>true</onlyWhenRelease>
+                      <message>No snapshot dependency allowed in a release</message>
+                    </requireReleaseDeps>
+                  </rules>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>ossrh</publishingServerId>
+              <autoPublish>true</autoPublish>
+              <waitUntil>published</waitUntil>
+              <!-- Modules without code yet, or not meant to be published (matched on the artifactId): remove a module
+                   from this list once it is ready to be released. -->
+              <excludeArtifacts>
+                <excludeArtifact>matrix-http-jdk</excludeArtifact>
+                <excludeArtifact>matrix-http-okhttp</excludeArtifact>
+                <excludeArtifact>matrix-http-apache5</excludeArtifact>
+                <excludeArtifact>matrix-jackson2</excludeArtifact>
+                <excludeArtifact>matrix-jackson3</excludeArtifact>
+                <excludeArtifact>matrix-gson</excludeArtifact>
+                <excludeArtifact>matrix-jsonb</excludeArtifact>
+                <excludeArtifact>matrix-test</excludeArtifact>
+                <excludeArtifact>matrix-tck</excludeArtifact>
+                <excludeArtifact>matrix-docs</excludeArtifact>
+              </excludeArtifacts>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>
