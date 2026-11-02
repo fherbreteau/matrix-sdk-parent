@@ -6,3 +6,6 @@ target/
 
 # Local copy of the Matrix specification (offline reference)
 /specs/
+
+# MkDocs output of the project site
+/matrix-docs/site/

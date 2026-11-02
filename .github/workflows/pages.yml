@@ -1,0 +1,86 @@
+name: GitHub Pages
+
+on:
+  workflow_run:
+    # Redeploy after every successful Release run so that /apidocs/latest/
+    # serves the Javadoc of the new release.
+    workflows: ["Release"]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - 'matrix-docs/mkdocs.yml'
+      - 'matrix-docs/requirements.txt'
+      - 'matrix-docs/docs/**'
+      - 'matrix-docs/src/main/java/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # workflow_run fires on any conclusion: only redeploy after a successful
+    # release (site pushes and manual dispatches are unconditional).
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    name: Build and deploy the project site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.14'
+
+      - name: Install MkDocs Material
+        run: pip install -r matrix-docs/requirements.txt
+
+      - name: Build the site
+        working-directory: matrix-docs
+        # --strict fails the build on broken internal links
+        run: mkdocs build --strict
+
+      - name: Fetch the Javadoc of the latest release
+        # The site hosts the Javadoc of the latest Maven Central release under
+        # /apidocs/latest/<module>/. Skipped while nothing has been released.
+        run: |
+          BASE=https://repo1.maven.org/maven2/io/github/fherbreteau
+          for MODULE in matrix-core matrix-model; do
+            if ! METADATA=$(curl -fsSL "$BASE/$MODULE/maven-metadata.xml"); then
+              echo "No release of $MODULE on Maven Central yet: Javadoc not deployed"
+              continue
+            fi
+            VERSION=$(echo "$METADATA" | grep -o '<release>[^<]*</release>' | sed 's/<[^>]*>//g')
+            echo "Latest release of $MODULE: $VERSION"
+            curl -fsSL -o javadoc.jar "$BASE/$MODULE/$VERSION/$MODULE-$VERSION-javadoc.jar"
+            mkdir -p "matrix-docs/site/apidocs/latest/$MODULE"
+            unzip -q -o javadoc.jar -d "matrix-docs/site/apidocs/latest/$MODULE"
+            rm javadoc.jar
+          done
+
+      - name: Configure Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: matrix-docs/site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
