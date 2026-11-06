@@ -7,10 +7,22 @@ How the GitHub Actions workflows build, check, document and release the project,
 | Workflow | File | Triggers | What it does |
 |---|---|---|---|
 | Build | [`build.yml`](../.github/workflows/build.yml) | push and pull request on `main`; called by *Release* | `./mvnw verify` on JDK 21 and 25 (formatting check, compilation, tests, JaCoCo coverage); Javadoc check on JDK 21; SonarCloud analysis (job `quality`) |
-| Security Scanning | [`security.yml`](../.github/workflows/security.yml) | push and pull request on `main`; every Monday | CodeQL analysis of the Java code; Trivy scan of the dependencies (`CRITICAL` and `HIGH`). Results in the **Security** tab; they do not fail the build |
+| Security Scanning | [`security.yml`](../.github/workflows/security.yml) | push and pull request on `main`; every Monday | CodeQL analysis of the Java code; Trivy scan of the dependencies (`CRITICAL` and `HIGH`). Results in the **Security** tab (public repository only, see [below](#while-the-repository-is-private)); they do not fail the build |
 | GitHub Pages | [`pages.yml`](../.github/workflows/pages.yml) | push on `main` touching the site; after a successful *Release*; manual | Builds the MkDocs site of [`matrix-docs`](../matrix-docs/README.md) (`mkdocs build --strict`), adds the Javadoc of the latest release of `matrix-core` and `matrix-model` under `/apidocs/latest/`, deploys to <https://fherbreteau.github.io/matrix-sdk-parent/> |
 | Prepare Release | [`prepare-release.yml`](../.github/workflows/prepare-release.yml) | manual, with the version | Updates `CHANGELOG.md`, the Maven snippet of the site and the project version, commits on `main`, pushes the `vX.Y.Z` tag, then moves `main` to the next development version |
 | Release | [`release.yml`](../.github/workflows/release.yml) | push of a `v*.*.*` tag; manual, with the tag | Runs *Build* on the tag, publishes to Maven Central (`-Prelease`), creates the GitHub release with the jars and generated notes |
+
+### While the repository is private
+
+The repository stays private until at least one JSON codec and one HTTP transport are implemented. Until then, the features that need a public repository (or a paid plan) are disabled automatically, and come back as soon as the repository is made public:
+
+| Workflow | Private repository | Public repository |
+|---|---|---|
+| Build | `quality` job skipped: no SonarCloud analysis | SonarCloud analysis when `SONAR_TOKEN` is defined |
+| Security Scanning | CodeQL skipped; Trivy prints its report in the job logs | CodeQL and Trivy results uploaded to the **Security** tab |
+| GitHub Pages | no deployment | site deployed |
+
+Build and GitHub Pages read the `private` flag from the event payload. Security Scanning reads it from the repository API, because the payload of its scheduled runs does not describe the repository.
 
 [Dependabot](../.github/dependabot.yml) opens weekly pull requests for the Maven dependencies and plugins and for the GitHub Actions. Every action is pinned to a full commit SHA, with its version in a comment; Dependabot updates both.
 
@@ -18,7 +30,7 @@ How the GitHub Actions workflows build, check, document and release the project,
 
 - **Formatting**: `spotless:check` runs during `validate`, see [README](../README.md#code-style).
 - **Javadoc**: `matrix-model` fails on any Javadoc warning (`failOnWarnings` in its POM). The other modules only fail on Javadoc errors, because the Javadoc of `matrix-core` is not complete yet.
-- **SonarCloud**: the `quality` job only runs in this repository, and is skipped for pull requests opened from a fork, which receive no secret.
+- **SonarCloud**: the `quality` job only runs when the repository is **public** and the `SONAR_TOKEN` secret is defined. SonarCloud cannot analyze this repository while it is private, so the analysis stays disabled until the repository is made public (planned once at least one JSON codec and one HTTP transport are implemented) and the token is added. The job is also skipped in forks, and its analysis for pull requests opened from a fork, which receive no secret.
 
 ## Release procedure
 
@@ -57,6 +69,9 @@ Repository settings › Secrets and variables › Actions:
 - **Code security**: enable Dependabot alerts and code scanning (CodeQL and Trivy results are uploaded as SARIF).
 
 ### SonarCloud
+
+To do once the repository is public: until then, the analysis is disabled (see [Checks on each pull request](#checks-on-each-pull-request)).
+
 
 - Import the GitHub repository in the `fherbreteau` organization: project key `fherbreteau_matrix-sdk-parent` (set in the parent POM).
 - **Disable Automatic Analysis** (Administration › Analysis Method): the analysis runs from the CI, and SonarCloud refuses a CI analysis while automatic analysis is enabled.

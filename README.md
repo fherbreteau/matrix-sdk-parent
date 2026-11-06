@@ -109,7 +109,7 @@ Requirements: JDK 21+. The Maven wrapper is included.
 
 On Windows, use `mvnw.cmd`. On Windows too, enable long paths before cloning (`git config --global core.longpaths true`): the source tree is deeper than the default 260-character limit allows in long parent directories.
 
-Continuous integration runs on GitHub Actions: build and tests on JDK 21 and 25, Javadoc check, SonarCloud analysis, CodeQL and Trivy security scanning. Releases to Maven Central are published by a two-step workflow. See [CI and release](docs/ci-and-release.md).
+Continuous integration runs on GitHub Actions: build and tests on JDK 21 and 25, Javadoc check, SonarCloud analysis (once the repository is public), CodeQL and Trivy security scanning. Releases to Maven Central are published by a two-step workflow. See [CI and release](docs/ci-and-release.md).
 
 ## Testing strategy
 

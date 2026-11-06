@@ -59,8 +59,13 @@ jobs:
 
   quality:
     name: SonarCloud analysis
-    # Forks have neither the SonarCloud project nor the SONAR_TOKEN secret.
-    if: ${{ github.repository == 'fherbreteau/matrix-sdk-parent' }}
+    # The analysis only runs when both conditions hold:
+    # - the repository is public: the SonarCloud project cannot be created
+    #   while the repository is private (forks have no SonarCloud project either);
+    # - the SONAR_TOKEN secret is defined (checked by each step below: a job
+    #   condition cannot read secrets). Pull requests opened from a fork receive
+    #   no secret, so their analysis is skipped instead of failing.
+    if: ${{ github.repository == 'fherbreteau/matrix-sdk-parent' && github.event.repository.private == false }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -68,7 +73,12 @@ jobs:
       # Job level: a step condition cannot read the env of its own step.
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
+      - name: Report a skipped analysis
+        if: ${{ env.SONAR_TOKEN == '' }}
+        run: 'echo "::notice::SONAR_TOKEN is not defined, SonarCloud analysis skipped"'
+
       - name: Checkout repository
+        if: ${{ env.SONAR_TOKEN != '' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref || github.sha }}
@@ -76,6 +86,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Java
+        if: ${{ env.SONAR_TOKEN != '' }}
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: 'temurin'
@@ -83,6 +94,5 @@ jobs:
           cache: 'maven'
 
       - name: Build, test and analyze
-        # Pull requests opened from a fork run without secrets: the analysis is skipped instead of failing.
         if: ${{ env.SONAR_TOKEN != '' }}
         run: ./mvnw -B -ntp verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar

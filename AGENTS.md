@@ -54,7 +54,7 @@ Coverage: `verify` writes a JaCoCo report per module (`target/site/jacoco/jacoco
 
 Javadoc: `./mvnw compile javadoc:javadoc` (the `compile` phase puts the upstream modules on the Javadoc classpath). `matrix-model` fails on any Javadoc warning (`failOnWarnings`); keep it that way.
 
-CI and release (GitHub Actions, see [`docs/ci-and-release.md`](docs/ci-and-release.md)): `build.yml` (JDK 21 and 25, Javadoc check, SonarCloud), `security.yml` (CodeQL, Trivy), `pages.yml` (project site), `prepare-release.yml` then `release.yml` (tag, then publication to Maven Central with the `release` profile of the parent POM). Every action is pinned to a full commit SHA. Each `CHANGELOG.md` entry is a single line under `[Unreleased]`.
+CI and release (GitHub Actions, see [`docs/ci-and-release.md`](docs/ci-and-release.md)): `build.yml` (JDK 21 and 25, Javadoc check, SonarCloud only when the repository is public and `SONAR_TOKEN` is defined), `security.yml` (CodeQL, Trivy; CodeQL and the Security tab upload only when the repository is public), `pages.yml` (project site, only deployed when the repository is public), `prepare-release.yml` then `release.yml` (tag, then publication to Maven Central with the `release` profile of the parent POM). Every action is pinned to a full commit SHA. Each `CHANGELOG.md` entry is a single line under `[Unreleased]`.
 
 Test tooling in place: JUnit Jupiter + AssertJ (versions managed in the parent `pom.xml`). Mockito is not declared: prefer the existing hand-written test doubles (`JsonCodecTester`, `TransportTester` in `matrix-core/src/test`) or propose adding Mockito with `test` scope.
 

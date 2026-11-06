@@ -25,9 +25,11 @@ concurrency:
 
 jobs:
   deploy:
-    # workflow_run fires on any conclusion: only redeploy after a successful
-    # release (site pushes and manual dispatches are unconditional).
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    # - GitHub Pages needs a paid plan for a private repository, and the site
+    #   would be public anyway: no deployment while the repository is private.
+    # - workflow_run fires on any conclusion: only redeploy after a successful
+    #   release (site pushes and manual dispatches are unconditional).
+    if: ${{ github.event.repository.private == false && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
     name: Build and deploy the project site
     runs-on: ubuntu-latest
     timeout-minutes: 15
