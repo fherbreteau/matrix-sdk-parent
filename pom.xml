@@ -57,7 +57,7 @@
     <maven.compiler.release>${java.version}</maven.compiler.release>
 
     <!-- Common dependencies -->
-    <jackson2.version>2.21.2</jackson2.version>
+    <jackson2.version>2.23.0</jackson2.version>
     <jackson3.version>3.3.0</jackson3.version>
     <gson.version>2.15.0</gson.version>
     <http-client5.version>5.6.5</http-client5.version>
