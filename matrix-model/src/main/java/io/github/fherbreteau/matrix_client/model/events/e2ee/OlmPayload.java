@@ -6,6 +6,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.e2ee.DeviceKeys;
+import io.github.fherbreteau.matrix_client.model.events.EventMapper;
 
 /**
  * Plaintext payload of an event encrypted with Olm, obtained by decrypting one entry of
@@ -15,8 +16,7 @@ import io.github.fherbreteau.matrix_client.model.e2ee.DeviceKeys;
  * <p>
  * This is not an event content: it is the decrypted form of an {@link OlmV1Encrypted} content.
  *
- * @param content          the raw content of the real event, converted with the
- *                             {@link io.github.fherbreteau.matrix_client.model.events.EventMapper} and {@code type};
+ * @param content          the raw content of the real event, converted with the {@link EventMapper} and {@code type};
  *                             never {@code null}
  * @param keys             the signing keys of the sender; never {@code null}
  * @param recipient        the user the event is intended for; never {@code null}
@@ -25,6 +25,7 @@ import io.github.fherbreteau.matrix_client.model.e2ee.DeviceKeys;
  * @param senderDeviceKeys the device keys of the sending device; {@code null} if absent. Required in the payload of an
  *                             {@code m.room_key_bundle} event. Added in Matrix v1.15.
  * @param type             the type of the real event, for example {@code m.room_key}; never {@code null}
+ * @matrix.changed v1.15 Adds sender device keys to the payload.
  * @spec https://spec.matrix.org/v1.19/client-server-api/#definition-olmpayload OlmPayload
  * @spec https://spec.matrix.org/v1.19/client-server-api/#molmv1curve25519-aes-sha2 m.olm.v1.curve25519-aes-sha2
  * @spec https://spec.matrix.org/v1.19/client-server-api/#validation-of-incoming-decrypted-events Validation of incoming

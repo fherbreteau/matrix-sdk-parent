@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.model.events.account;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.tag} room account data event, which holds the tags the user set on a room. Tags are only
@@ -34,6 +35,10 @@ public record Tag(Map<String, TagInfo> tags, Map<String, Object> otherProperties
 
     /** Prefix of the user-defined tags; the rest of the name is the display name of the tag. */
     public static final String USER_PREFIX = "u.";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, Tag.class);
+    }
 
     /**
      * Returns the event type of this content.

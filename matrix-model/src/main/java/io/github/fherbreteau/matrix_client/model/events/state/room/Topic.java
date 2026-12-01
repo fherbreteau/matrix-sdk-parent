@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.util.List;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
 /**
@@ -30,6 +31,10 @@ public record Topic(TopicContentBlock mTopic, String topic, Map<String, Object> 
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.topic";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, Topic.class);
+    }
 
     /**
      * Creates the content of a room topic event.

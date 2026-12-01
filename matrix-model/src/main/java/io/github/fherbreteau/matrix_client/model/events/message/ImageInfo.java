@@ -22,6 +22,7 @@ import java.util.Map;
  * @param w               the intended display width of the image in pixels; {@code null} if not given
  * @param otherProperties the other keys of the object, for example custom metadata added by clients; never {@code null}
  *                            once decoded, possibly empty
+ * @matrix.changed v1.18 Adds the is_animated property to image metadata.
  * @spec https://spec.matrix.org/v1.19/client-server-api/#mimage m.image
  */
 public record ImageInfo(Integer h, Boolean isAnimated, String mimetype, Long size, EncryptedFile thumbnailFile,

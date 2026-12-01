@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.call.negotiate} event, which offers new SDP to the other party during a call: media pause,
@@ -29,6 +30,10 @@ public record CallNegotiate(String callId, SessionDescription description, Durat
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.call.negotiate";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, CallNegotiate.class);
+    }
 
     /**
      * Creates a call negotiation content.

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
 /**
@@ -26,6 +27,10 @@ public record CanonicalAlias(RoomAlias alias, List<RoomAlias> altAliases, Map<St
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.canonical_alias";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, CanonicalAlias.class);
+    }
 
     /**
      * Returns the event type of this content.

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.EventId;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
 /**
@@ -24,6 +25,10 @@ public record PinnedEvents(List<EventId> pinned, Map<String, Object> otherProper
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.pinned_events";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, PinnedEvents.class);
+    }
 
     /**
      * Creates the content of a pinned events event.

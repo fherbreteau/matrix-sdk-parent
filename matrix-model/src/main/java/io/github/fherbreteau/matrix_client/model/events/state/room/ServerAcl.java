@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.model.events.state.room;
 import java.util.List;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
 /**
@@ -34,6 +35,10 @@ public record ServerAcl(List<String> allow, Boolean allowIpLiterals, List<String
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.server_acl";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, ServerAcl.class);
+    }
 
     /**
      * Returns the event type of this content.

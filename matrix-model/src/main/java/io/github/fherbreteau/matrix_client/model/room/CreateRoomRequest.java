@@ -1,10 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.room;
 
 import java.util.List;
-import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.StateEvent;
+import io.github.fherbreteau.matrix_client.model.events.state.room.Create;
+import io.github.fherbreteau.matrix_client.model.events.state.room.PowerLevels;
 import io.github.fherbreteau.matrix_client.model.room.membership.Invite3pid;
 
 /**
@@ -41,8 +42,8 @@ import io.github.fherbreteau.matrix_client.model.room.membership.Invite3pid;
  * @matrix.changed v1.16 With room version 12, the server merges the invitees of a {@code trusted_private_chat} room
  *                 into {@code additional_creators} and the initial power levels restrict room upgrades.
  */
-public record CreateRoomRequest(Map<String, Object> creationContent, List<StateEvent> initialState, List<UserId> invite,
-        List<Invite3pid> invite3pid, Boolean isDirect, String name, Map<String, Object> powerLevelContentOverride,
+public record CreateRoomRequest(Create creationContent, List<StateEvent> initialState, List<UserId> invite,
+        List<Invite3pid> invite3pid, Boolean isDirect, String name, PowerLevels powerLevelContentOverride,
         Preset preset, String roomAliasName, String roomVersion, String topic, Visibility visibility) {
 
 }

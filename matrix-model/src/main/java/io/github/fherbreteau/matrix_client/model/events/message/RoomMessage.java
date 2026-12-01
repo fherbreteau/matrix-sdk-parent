@@ -3,6 +3,8 @@ package io.github.fherbreteau.matrix_client.model.events.message;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventMapper;
+import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
 import io.github.fherbreteau.matrix_client.model.events.relation.Mentions;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -20,7 +22,7 @@ import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
  * cleartext part of the {@code m.room.encrypted} event; a copy found in the decrypted payload must be ignored.
  * <p>
  * A redacted message has an empty content: it does not fit any implementation and is returned by the mapper as an
- * {@link io.github.fherbreteau.matrix_client.model.events.UnknownEventContent}.
+ * {@link UnknownEventContent}.
  *
  * @spec https://spec.matrix.org/v1.19/client-server-api/#mroommessage m.room.message
  * @spec https://spec.matrix.org/v1.19/client-server-api/#mroommessage-msgtypes m.room.message msgtypes
@@ -79,7 +81,7 @@ public sealed interface RoomMessage extends EventContent permits TextMessage, Em
     /**
      * Returns the replacement content of an edit ({@code m.new_content}), present when {@link #mRelatesTo()} has the
      * relationship type {@link RelatesTo#REPLACE}. It is a full message content, which can be converted with the
-     * {@link io.github.fherbreteau.matrix_client.model.events.EventMapper} and the type {@link #TYPE}.
+     * {@link EventMapper} and the type {@link #TYPE}.
      *
      * @return the raw replacement content; {@code null} if the message is not an edit
      */

@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.net.URI;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.Mentions;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -40,6 +41,10 @@ public record AudioMessage(String body, EncryptedFile file, String filename, Str
 
     /** Message type of an audio clip message. */
     public static final String MSGTYPE = "m.audio";
+
+    static {
+        EventRegistrar.getInstance().registerMessage(TYPE, MSGTYPE, AudioMessage.class);
+    }
 
     /**
      * Creates an audio clip message.

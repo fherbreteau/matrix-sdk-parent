@@ -4,11 +4,13 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
+
 /**
  * Content of an {@code m.room.encrypted} event encrypted with the {@code m.olm.v1.curve25519-aes-sha2} algorithm (Olm),
  * used for to-device events. The event is encrypted once per recipient device.
  *
- * @param algorithm       the encryption algorithm, always {@value #ALGORITHM}
+ * @param algorithm       the encryption algorithm, always {@value #ALGORITHM_NAME}
  * @param ciphertext      the encrypted payload for each recipient device, keyed by the Curve25519 identity key of the
  *                            device, encoded in unpadded base64; never {@code null}. Each payload decrypts to an
  *                            {@link OlmPayload}.
@@ -22,28 +24,32 @@ public record OlmV1Encrypted(String algorithm, Map<String, CiphertextInfo> ciphe
         Map<String, Object> otherProperties) implements Encrypted {
 
     /** Name of the Olm encryption algorithm. */
-    public static final String ALGORITHM = "m.olm.v1.curve25519-aes-sha2";
+    public static final String ALGORITHM_NAME = "m.olm.v1.curve25519-aes-sha2";
+
+    static {
+        EventRegistrar.getInstance().registerEncrypted(TYPE, ALGORITHM_NAME, OlmV1Encrypted.class);
+    }
 
     /**
      * Creates the content of an event encrypted with Olm.
      *
-     * @param algorithm       the encryption algorithm, which must be {@value #ALGORITHM}
+     * @param algorithm       the encryption algorithm, which must be {@value #ALGORITHM_NAME}
      * @param ciphertext      the encrypted payload for each recipient device
      * @param senderKey       the Curve25519 identity key of the sending device
      * @param otherProperties the other keys of the content
      * @throws NullPointerException     if {@code ciphertext} or {@code senderKey} is {@code null}
-     * @throws IllegalArgumentException if {@code algorithm} is not {@value #ALGORITHM}
+     * @throws IllegalArgumentException if {@code algorithm} is not {@value #ALGORITHM_NAME}
      */
     public OlmV1Encrypted {
-        if (!ALGORITHM.equals(algorithm)) {
-            throw new IllegalArgumentException("algorithm must be " + ALGORITHM + ": " + algorithm);
+        if (!ALGORITHM_NAME.equals(algorithm)) {
+            throw new IllegalArgumentException("algorithm must be " + ALGORITHM_NAME + ": " + algorithm);
         }
         requireNonNull(ciphertext);
         requireNonNull(senderKey);
     }
 
     /**
-     * Creates the content of an event encrypted with Olm, with the {@value #ALGORITHM} algorithm.
+     * Creates the content of an event encrypted with Olm, with the {@value #ALGORITHM_NAME} algorithm.
      *
      * @param ciphertext      the encrypted payload for each recipient device
      * @param senderKey       the Curve25519 identity key of the sending device
@@ -52,7 +58,7 @@ public record OlmV1Encrypted(String algorithm, Map<String, CiphertextInfo> ciphe
      */
     public OlmV1Encrypted(Map<String, CiphertextInfo> ciphertext, String senderKey,
             Map<String, Object> otherProperties) {
-        this(ALGORITHM, ciphertext, senderKey, otherProperties);
+        this(ALGORITHM_NAME, ciphertext, senderKey, otherProperties);
     }
 
     /**

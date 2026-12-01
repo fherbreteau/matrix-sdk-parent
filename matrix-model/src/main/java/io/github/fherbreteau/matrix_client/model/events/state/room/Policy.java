@@ -2,6 +2,7 @@ package io.github.fherbreteau.matrix_client.model.events.state.room;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
 /**
@@ -27,6 +28,10 @@ public record Policy(PublicKeys publicKeys, String via, Map<String, Object> othe
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.policy";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, Policy.class);
+    }
 
     /**
      * Returns the event type of this content.

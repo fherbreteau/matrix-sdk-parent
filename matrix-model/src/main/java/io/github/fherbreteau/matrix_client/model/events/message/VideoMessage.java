@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.net.URI;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.Mentions;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -40,6 +41,10 @@ public record VideoMessage(String body, EncryptedFile file, String filename, Str
 
     /** Message type of a video clip message. */
     public static final String MSGTYPE = "m.video";
+
+    static {
+        EventRegistrar.getInstance().registerMessage(TYPE, MSGTYPE, VideoMessage.class);
+    }
 
     /**
      * Creates a video clip message.

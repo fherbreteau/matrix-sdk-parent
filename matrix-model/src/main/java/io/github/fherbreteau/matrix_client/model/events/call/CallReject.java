@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.call.reject} event, sent by the callee to reject a call whose invite has version {@code "1"},
@@ -23,6 +24,10 @@ public record CallReject(String callId, String partyId, CallVersion version, Map
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.call.reject";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, CallReject.class);
+    }
 
     /**
      * Creates a call rejection content.

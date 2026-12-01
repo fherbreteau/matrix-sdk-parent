@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.call.answer} event, sent by the callee to answer a call.
@@ -29,6 +30,10 @@ public record CallAnswer(SessionDescription answer, String callId, String partyI
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.call.answer";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, CallAnswer.class);
+    }
 
     /**
      * Creates a call answer content.

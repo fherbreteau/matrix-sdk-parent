@@ -7,6 +7,7 @@ import java.util.Map;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.room_key_request} to-device event, which requests a room key from other devices, or cancels
@@ -27,6 +28,10 @@ public record RoomKeyRequest(RequestAction action, RequestedKeyInfo body, String
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room_key_request";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, RoomKeyRequest.class);
+    }
 
     /**
      * Creates a room key request content.

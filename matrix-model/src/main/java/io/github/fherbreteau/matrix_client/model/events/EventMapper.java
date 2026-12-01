@@ -1,10 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events;
 
 import java.util.Map;
+import io.github.fherbreteau.matrix_client.model.events.state.room.Member;
 
 /**
  * Converts the raw content of an event to the model class of its type, for example the content of an
- * {@code m.room.member} event to a {@link io.github.fherbreteau.matrix_client.model.events.state.room.Member Member}.
+ * {@code m.room.member} event to a {@link Member Member}.
  * <p>
  * The implementation is provided by the client and lives in {@code matrix-core}, which holds the registry of the event
  * types. It is immutable and thread-safe, and does not cache its results: each call converts the content again.

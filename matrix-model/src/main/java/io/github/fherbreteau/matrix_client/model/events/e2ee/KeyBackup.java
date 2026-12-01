@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.model.events.e2ee;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.key_backup} global account data event, which holds the preference of the user about
@@ -22,6 +23,10 @@ public record KeyBackup(Boolean enabled, Map<String, Object> otherProperties) im
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.key_backup";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, KeyBackup.class);
+    }
 
     /**
      * Returns the event type of this content.

@@ -6,6 +6,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.ignored_user_list} global account data event, which lists the users the user ignores. The
@@ -22,6 +23,10 @@ public record IgnoredUserList(Map<UserId, Map<String, Object>> ignoredUsers, Map
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.ignored_user_list";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, IgnoredUserList.class);
+    }
 
     /**
      * Creates an ignored user list content.

@@ -4,6 +4,8 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
+
 /**
  * Content of the {@code m.megolm_backup.v1} global account data event, which stores the decryption key of the
  * server-side key backup in secret storage. The key is encoded in base64 before being encrypted.
@@ -21,6 +23,10 @@ public record MegolmBackupV1(Map<String, SecretEncryptedData> encrypted, Map<Str
 
     /** The event type of this content, which is also the name of the secret: {@value}. */
     public static final String TYPE = "m.megolm_backup.v1";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, MegolmBackupV1.class);
+    }
 
     /**
      * Creates the content of the secret.

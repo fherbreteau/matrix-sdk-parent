@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.net.URI;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.Mentions;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -39,6 +40,10 @@ public record ServerNoticeMessage(URI adminContact, String body, String limitTyp
 
     /** Message type of a server notice. */
     public static final String MSGTYPE = "m.server_notice";
+
+    static {
+        EventRegistrar.getInstance().registerMessage(TYPE, MSGTYPE, ServerNoticeMessage.class);
+    }
 
     /**
      * Server notice type sent when the server has exceeded a limit that requires the intervention of its administrator;

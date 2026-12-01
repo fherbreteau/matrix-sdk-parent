@@ -4,6 +4,8 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
+
 /**
  * Content of an {@code m.policy.rule.room} state event, a moderation policy rule that affects room IDs and room
  * aliases. The state key is an arbitrary string chosen by the sender.
@@ -23,6 +25,10 @@ public record PolicyRuleRoom(String entity, String reason, String recommendation
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.policy.rule.room";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, PolicyRuleRoom.class);
+    }
 
     /**
      * Creates the content of a room policy rule.

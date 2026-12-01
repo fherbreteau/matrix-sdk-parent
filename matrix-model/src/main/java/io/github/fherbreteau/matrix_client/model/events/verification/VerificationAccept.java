@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
 /**
@@ -40,6 +41,10 @@ public record VerificationAccept(String commitment, String hash, String keyAgree
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.key.verification.accept";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, VerificationAccept.class);
+    }
 
     /**
      * Creates a verification accept content.

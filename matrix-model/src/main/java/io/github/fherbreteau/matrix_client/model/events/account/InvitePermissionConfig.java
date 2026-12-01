@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.model.events.account;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.invite_permission_config} global account data event, which tells whether the user wants to
@@ -26,6 +27,10 @@ public record InvitePermissionConfig(String defaultAction, Map<String, Object> o
 
     /** Default action that blocks every room invite: {@value}. */
     public static final String BLOCK = "block";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, InvitePermissionConfig.class);
+    }
 
     /**
      * Returns the event type of this content.

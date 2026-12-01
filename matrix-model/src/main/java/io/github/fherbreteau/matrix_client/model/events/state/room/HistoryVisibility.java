@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
 /**
@@ -22,6 +23,10 @@ public record HistoryVisibility(Visibility historyVisibility, Map<String, Object
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.history_visibility";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, HistoryVisibility.class);
+    }
 
     /**
      * Creates the content of a history visibility event.

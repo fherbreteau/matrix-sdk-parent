@@ -6,6 +6,8 @@ import java.net.URI;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
+import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
 import io.github.fherbreteau.matrix_client.model.events.relation.Mentions;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -15,7 +17,7 @@ import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
  * its {@code url}.
  * <p>
  * A redacted sticker has an empty content: it does not fit this record and is returned by the mapper as an
- * {@link io.github.fherbreteau.matrix_client.model.events.UnknownEventContent}.
+ * {@link UnknownEventContent}.
  *
  * @param body            a textual representation or description of the sticker image, for example its alt text,
  *                            displayed for example as a tooltip; never {@code null}
@@ -36,6 +38,10 @@ public record Sticker(String body, ImageInfo info, Mentions mMentions, Map<Strin
 
     /** Event type of a sticker. */
     public static final String TYPE = "m.sticker";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, Sticker.class);
+    }
 
     /**
      * Creates a sticker.

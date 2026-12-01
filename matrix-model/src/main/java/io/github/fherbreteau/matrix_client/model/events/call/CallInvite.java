@@ -7,6 +7,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.call.invite} event, sent by the caller to establish a call.
@@ -36,6 +37,10 @@ public record CallInvite(String callId, UserId invitee, Duration lifetime, Sessi
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.call.invite";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, CallInvite.class);
+    }
 
     /**
      * Creates a call invite content.

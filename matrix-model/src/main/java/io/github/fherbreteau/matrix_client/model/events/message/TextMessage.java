@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.Mentions;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -31,6 +32,10 @@ public record TextMessage(String body, String format, String formattedBody, Ment
 
     /** Message type of a text message. */
     public static final String MSGTYPE = "m.text";
+
+    static {
+        EventRegistrar.getInstance().registerMessage(TYPE, MSGTYPE, TextMessage.class);
+    }
 
     /**
      * Creates a text message.

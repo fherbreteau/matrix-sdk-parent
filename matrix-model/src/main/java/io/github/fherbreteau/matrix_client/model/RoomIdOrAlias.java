@@ -40,7 +40,7 @@ public record RoomIdOrAlias(String value) {
             throw new IllegalArgumentException("identifier is required");
         }
         String prefixes = new String(prefix);
-        if (prefixes.indexOf(value.charAt(0)) >= 0) {
+        if (prefixes.indexOf(value.charAt(0)) < 0) {
             throw new IllegalArgumentException("identifier must start with one of '" + prefixes + "': " + value);
         }
         int colon = value.indexOf(':');

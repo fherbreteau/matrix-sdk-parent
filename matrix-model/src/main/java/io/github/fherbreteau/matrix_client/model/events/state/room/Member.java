@@ -8,6 +8,7 @@ import java.util.Map;
 import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.e2ee.KeyId;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
 /**
@@ -48,6 +49,10 @@ public record Member(URI avatarUrl, String displayname, Boolean isDirect, UserId
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.member";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, Member.class);
+    }
 
     /**
      * Creates the content of a membership event.

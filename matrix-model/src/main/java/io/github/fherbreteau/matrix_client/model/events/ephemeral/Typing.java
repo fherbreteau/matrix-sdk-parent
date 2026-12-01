@@ -7,6 +7,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.typing} ephemeral event, which lists the users currently typing in a room. The list replaces
@@ -21,6 +22,10 @@ public record Typing(List<UserId> userIds, Map<String, Object> otherProperties) 
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.typing";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, Typing.class);
+    }
 
     /**
      * Creates a typing content.

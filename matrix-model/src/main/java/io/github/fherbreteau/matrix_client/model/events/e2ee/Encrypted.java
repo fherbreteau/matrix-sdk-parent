@@ -2,6 +2,7 @@ package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 
 /**
@@ -9,10 +10,10 @@ import io.github.fherbreteau.matrix_client.model.events.EventContent;
  * in a room, as a room event, or to a device, as a to-device event.
  * <p>
  * The {@code algorithm} field discriminates the implementations, since it determines the other fields of the content:
- * {@link OlmV1Encrypted} for {@value OlmV1Encrypted#ALGORITHM}, {@link MegolmV1Encrypted} for
- * {@value MegolmV1Encrypted#ALGORITHM}, and {@link UnknownEncrypted} for any other algorithm. The event schema lists
- * only these two algorithms, but the specification allows implementations to experiment with other algorithms under a
- * namespaced name, so the set is treated as open.
+ * {@link OlmV1Encrypted} for {@value OlmV1Encrypted#ALGORITHM_NAME}, {@link MegolmV1Encrypted} for
+ * {@value MegolmV1Encrypted#ALGORITHM_NAME}, and {@link UnknownEncrypted} for any other algorithm. The event schema
+ * lists only these two algorithms, but the specification allows implementations to experiment with other algorithms
+ * under a namespaced name, so the set is treated as open.
  * <p>
  * The decrypted payload holds the real event type and content: an {@link OlmPayload} for Olm, and an object with
  * {@code type}, {@code content} and {@code room_id} for Megolm. In a room, the {@code m.relates_to} property of the
@@ -20,7 +21,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventContent;
  * payload must be ignored.
  * <p>
  * A redacted encrypted event has an empty content: it does not fit any implementation and is returned by the mapper as
- * an {@link io.github.fherbreteau.matrix_client.model.events.UnknownEventContent}.
+ * an {@link UnknownEventContent}.
  *
  * @spec https://spec.matrix.org/v1.19/client-server-api/#mroomencrypted m.room.encrypted
  * @spec https://spec.matrix.org/v1.19/client-server-api/#messaging-algorithms Messaging Algorithms

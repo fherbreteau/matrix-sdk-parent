@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.model.events.state.room;
 import java.net.URI;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.message.AvatarInfo;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
@@ -22,6 +23,10 @@ public record Avatar(AvatarInfo info, URI url, Map<String, Object> otherProperti
 
     /** Event type of a room avatar. */
     public static final String TYPE = "m.room.avatar";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, Avatar.class);
+    }
 
     /**
      * Returns the event type of a room avatar.

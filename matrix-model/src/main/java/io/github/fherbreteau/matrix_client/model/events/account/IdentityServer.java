@@ -6,6 +6,7 @@ import java.net.URI;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.identity_server} global account data event, which holds the identity server the user prefers,
@@ -26,6 +27,10 @@ public record IdentityServer(BaseUrl baseUrl, Map<String, Object> otherPropertie
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.identity_server";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, IdentityServer.class);
+    }
 
     /**
      * Returns the event type of this content.

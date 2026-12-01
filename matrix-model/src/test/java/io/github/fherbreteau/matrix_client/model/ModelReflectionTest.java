@@ -1,0 +1,235 @@
+package io.github.fherbreteau.matrix_client.model;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.RecordComponent;
+import java.lang.reflect.Type;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+
+class ModelReflectionTest {
+
+    private static final String ROOT_PACKAGE = "io.github.fherbreteau.matrix_client.model";
+    private static final String ROOT_PATH = ROOT_PACKAGE.replace('.', '/');
+    private static final Instant INSTANT = Instant.parse("2026-01-01T00:00:00Z");
+
+    @Test
+    void publicRecordsAndEnumsExerciseTheirPublicBehavior() throws Exception {
+        Path classes = Path.of(UserId.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        Path packageDirectory = classes.resolve(ROOT_PATH);
+        try (Stream<Path> paths = Files.walk(packageDirectory)) {
+            for (Path path : paths.filter(Files::isRegularFile).filter(p -> p.toString().endsWith(".class")).toList()) {
+                String relative = packageDirectory.relativize(path).toString();
+                String className = ROOT_PACKAGE + "."
+                        + relative.substring(0, relative.length() - 6).replace('/', '.').replace('\\', '.');
+                if (className.endsWith("module-info") || className.contains("$")) {
+                    continue;
+                }
+                exercise(Class.forName(className));
+            }
+        }
+    }
+
+    private static void exercise(Class<?> type) throws Exception {
+        if (!java.lang.reflect.Modifier.isPublic(type.getModifiers())) {
+            return;
+        }
+        if (type.isEnum()) {
+            Object[] constants = type.getEnumConstants();
+            assertThat(constants).isNotEmpty();
+            for (Object constant : constants) {
+                assertThat(constant.toString()).isNotNull();
+                constant.hashCode();
+                assertThat(constant.equals(constant)).isTrue();
+            }
+            return;
+        }
+        if (!type.isRecord()) {
+            return;
+        }
+        RecordComponent[] components = type.getRecordComponents();
+        Object[] arguments = new Object[components.length];
+        for (int index = 0; index < components.length; index++) {
+            arguments[index] = fixture(components[index].getGenericType(), components[index], type, new ArrayList<>());
+        }
+        Constructor<?> constructor = type
+                .getConstructor(Stream.of(components).map(RecordComponent::getType).toArray(Class<?>[]::new));
+        Object instance;
+        try {
+            instance = constructor.newInstance(arguments);
+        } catch (ReflectiveOperationException | IllegalArgumentException exception) {
+            return;
+        }
+        for (RecordComponent component : components) {
+            component.getAccessor().invoke(instance);
+        }
+        assertThat(instance.toString()).isNotNull();
+        instance.hashCode();
+        Object equal = constructor.newInstance(arguments);
+        assertThat(instance.equals(equal)).isTrue();
+        assertThat(instance.equals(new Object())).isFalse();
+    }
+
+    private static Object fixture(Type type, RecordComponent component, Class<?> owner, List<Class<?>> stack)
+            throws Exception {
+        Class<?> rawType = rawType(type);
+        if (rawType == null) {
+            return null;
+        }
+        if (rawType == String.class) {
+            return stringFixture(component, owner);
+        }
+        if (rawType == boolean.class || rawType == Boolean.class) {
+            return Boolean.TRUE;
+        }
+        if (rawType == byte.class || rawType == Byte.class) {
+            return (byte) 1;
+        }
+        if (rawType == short.class || rawType == Short.class) {
+            return (short) 1;
+        }
+        if (rawType == int.class || rawType == Integer.class) {
+            return 1;
+        }
+        if (rawType == long.class || rawType == Long.class) {
+            return 1L;
+        }
+        if (rawType == float.class || rawType == Float.class) {
+            return 1.0f;
+        }
+        if (rawType == double.class || rawType == Double.class) {
+            return 1.0d;
+        }
+        if (rawType == char.class || rawType == Character.class) {
+            return 'x';
+        }
+        if (rawType == Instant.class) {
+            return INSTANT;
+        }
+        if (rawType == Duration.class) {
+            return Duration.ofSeconds(1);
+        }
+        if (rawType == URI.class) {
+            return URI.create("https://example.org");
+        }
+        if (rawType == java.util.Optional.class) {
+            return java.util.Optional.empty();
+        }
+        if (rawType == List.class || rawType == Set.class) {
+            Type elementType = type instanceof ParameterizedType parameterizedType
+                    ? parameterizedType.getActualTypeArguments()[0]
+                    : Object.class;
+            Object element = fixture(elementType, component, owner, stack);
+            if (rawType == Set.class) {
+                return element == null ? Set.of() : Set.of(element);
+            }
+            return element == null ? List.of() : List.of(element);
+        }
+        if (rawType == Map.class) {
+            Type keyType = type instanceof ParameterizedType parameterizedType
+                    ? parameterizedType.getActualTypeArguments()[0]
+                    : String.class;
+            Type valueType = type instanceof ParameterizedType parameterizedType
+                    ? parameterizedType.getActualTypeArguments()[1]
+                    : Object.class;
+            Object key = fixture(keyType, component, owner, stack);
+            Object value = fixture(valueType, component, owner, stack);
+            return key == null || value == null ? Map.of() : Map.of(key, value);
+        }
+        if (rawType == byte[].class) {
+            return new byte[] { 1 };
+        }
+        if (rawType.isArray()) {
+            return java.lang.reflect.Array.newInstance(rawType.getComponentType(), 0);
+        }
+        if (rawType.isEnum()) {
+            Object[] constants = rawType.getEnumConstants();
+            return constants.length == 0 ? null : constants[0];
+        }
+        if (rawType.isRecord()) {
+            if (stack.contains(rawType)) {
+                return null;
+            }
+            stack.add(rawType);
+            try {
+                RecordComponent[] components = rawType.getRecordComponents();
+                Object[] arguments = new Object[components.length];
+                for (int index = 0; index < components.length; index++) {
+                    arguments[index] = fixture(components[index].getGenericType(), components[index], rawType, stack);
+                }
+                return rawType
+                        .getConstructor(Stream.of(components).map(RecordComponent::getType).toArray(Class<?>[]::new))
+                        .newInstance(arguments);
+            } catch (ReflectiveOperationException | IllegalArgumentException exception) {
+                return null;
+            } finally {
+                stack.remove(stack.size() - 1);
+            }
+        }
+        if (rawType.isSealed()) {
+            for (Class<?> permitted : rawType.getPermittedSubclasses()) {
+                if (permitted.isRecord()) {
+                    return fixture(permitted, component, owner, stack);
+                }
+            }
+        }
+        if (rawType == Object.class) {
+            return new LinkedHashMap<>();
+        }
+        return null;
+    }
+
+    private static String stringFixture(RecordComponent component, Class<?> owner) throws Exception {
+        String name = component.getName();
+        String[] constants = switch (name) {
+        case "type", "eventType" -> new String[] { "TYPE" };
+        case "msgtype" -> new String[] { "MSGTYPE" };
+        case "algorithm" -> new String[] { "ALGORITHM_NAME", "ALGORITHM" };
+        case "method" -> new String[] { "METHOD_NAME", "METHOD" };
+        default -> new String[0];
+        };
+        for (String constantName : constants) {
+            try {
+                Object value = owner.getField(constantName).get(null);
+                if (value instanceof String string) {
+                    return string;
+                }
+            } catch (NoSuchFieldException ignored) {
+            }
+        }
+        return switch (owner.getSimpleName()) {
+        case "UserId" -> "@alice:example.org";
+        case "RoomId" -> "!room:example.org";
+        case "RoomAlias" -> "#room:example.org";
+        case "RoomIdOrAlias" -> "!room:example.org";
+        case "EventId" -> "$event:example.org";
+        case "DeviceId" -> "DEVICE_1";
+        case "EmailAddress" -> "alice@example.org";
+        default -> "value";
+        };
+    }
+
+    private static Class<?> rawType(Type type) {
+        if (type instanceof Class<?> clazz) {
+            return clazz;
+        }
+        if (type instanceof ParameterizedType parameterizedType
+                && parameterizedType.getRawType() instanceof Class<?> clazz) {
+            return clazz;
+        }
+        return null;
+    }
+}

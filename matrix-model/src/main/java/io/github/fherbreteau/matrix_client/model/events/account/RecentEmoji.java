@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.recent_emoji} global account data event, which lets the clients of the user track the emoji
@@ -26,6 +27,10 @@ public record RecentEmoji(List<EmojiUsage> recentEmoji, Map<String, Object> othe
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.recent_emoji";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, RecentEmoji.class);
+    }
 
     /**
      * Returns the event type of this content.

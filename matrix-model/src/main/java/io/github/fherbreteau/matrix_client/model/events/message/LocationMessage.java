@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.net.URI;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.Mentions;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -30,6 +31,10 @@ public record LocationMessage(String body, URI geoUri, LocationInfo info, Mentio
 
     /** Message type of a location message. */
     public static final String MSGTYPE = "m.location";
+
+    static {
+        EventRegistrar.getInstance().registerMessage(TYPE, MSGTYPE, LocationMessage.class);
+    }
 
     /**
      * Creates a location message.

@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.model.events.e2ee;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.dummy} to-device event, which signals a new Olm session to the recipient device. It has no
@@ -16,6 +17,10 @@ public record Dummy(Map<String, Object> otherProperties) implements EventContent
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.dummy";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, Dummy.class);
+    }
 
     /**
      * Returns the event type of this content.

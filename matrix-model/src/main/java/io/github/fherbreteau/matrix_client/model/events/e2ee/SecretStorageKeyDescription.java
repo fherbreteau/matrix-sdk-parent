@@ -3,14 +3,15 @@ package io.github.fherbreteau.matrix_client.model.events.e2ee;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
+import io.github.fherbreteau.matrix_client.model.events.EventContent;
 
 /**
  * Description of a secret storage key, the content of the {@code m.secret_storage.key.<key ID>} global account data
  * event. The key itself is never stored on the server: the description tells clients how to use it, how to derive it
  * from a passphrase, and how to check that a key entered by the user is the right one.
  * <p>
- * This record does not implement {@link io.github.fherbreteau.matrix_client.model.events.EventContent}: its event type
- * contains the key ID, which is not part of the content. Use {@link #eventType(String)} to build it.
+ * This record does not implement {@link EventContent}: its event type contains the key ID, which is not part of the
+ * content. Use {@link #eventType(String)} to build it.
  * <p>
  * The specification defines this content in the text of the Secrets module, without an event schema. The fields other
  * than {@code name}, {@code algorithm} and {@code passphrase} depend on the algorithm; {@code iv} and {@code mac} are

@@ -6,6 +6,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.room_key.withheld} to-device event, which tells the recipient that the sender does not share a
@@ -36,6 +37,10 @@ public record RoomKeyWithheld(RoomKeyAlgorithm algorithm, String code, String re
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room_key.withheld";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, RoomKeyWithheld.class);
+    }
 
     /** Code sent when the user or device was blacklisted. */
     public static final String BLACKLISTED = "m.blacklisted";

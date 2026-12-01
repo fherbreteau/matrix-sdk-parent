@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.time.Duration;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 import io.github.fherbreteau.matrix_client.model.room.RoomEncryptionAlgorithm;
 
@@ -31,6 +32,10 @@ public record Encryption(RoomEncryptionAlgorithm algorithm, Duration rotationPer
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.encryption";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, Encryption.class);
+    }
 
     /**
      * Creates the content of an encryption event.

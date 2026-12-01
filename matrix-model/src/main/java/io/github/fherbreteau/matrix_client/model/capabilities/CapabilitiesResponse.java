@@ -38,6 +38,7 @@ public record CapabilitiesResponse(Capabilities capabilities) {
      * @param otherProperties       the other capabilities, including custom namespaced ones, keyed by capability name
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3capabilities_response-200_capabilities
      *       Capabilities
+     * @matrix.changed v1.18 Added {@code m.account_moderation} and {@code m.forget_forced_upon_leave}.
      */
     public record Capabilities(BooleanCapability _3pidChanges, AccountModerationCapability accountModeration,
             BooleanCapability changePassword, BooleanCapability forgetForcedUponLeave, BooleanCapability getLoginToken,

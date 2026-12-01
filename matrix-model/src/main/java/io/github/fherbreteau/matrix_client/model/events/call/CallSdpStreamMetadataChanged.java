@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.model.events.call;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.call.sdp_stream_metadata_changed} event, sent during a call when the metadata of a stream
@@ -29,6 +30,10 @@ public record CallSdpStreamMetadataChanged(String callId, String partyId, Map<St
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.call.sdp_stream_metadata_changed";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, CallSdpStreamMetadataChanged.class);
+    }
 
     /**
      * Returns the event type of this content.

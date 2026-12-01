@@ -12,9 +12,9 @@ import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
  * still be handled for to-device verifications.
  * <p>
  * The {@code method} field discriminates the implementations, since the other fields depend on the method:
- * {@link SasV1VerificationStart} for {@value SasV1VerificationStart#METHOD}, {@link ReciprocateV1VerificationStart} for
- * {@value ReciprocateV1VerificationStart#METHOD}, and {@link UnknownVerificationStart} for any other method, since the
- * set of verification methods is open.
+ * {@link SasV1VerificationStart} for {@value SasV1VerificationStart#METHOD_NAME},
+ * {@link ReciprocateV1VerificationStart} for {@value ReciprocateV1VerificationStart#METHOD_NAME}, and
+ * {@link UnknownVerificationStart} for any other method, since the set of verification methods is open.
  *
  * @spec https://spec.matrix.org/v1.19/client-server-api/#mkeyverificationstart m.key.verification.start
  * @spec https://spec.matrix.org/v1.19/client-server-api/#key-verification-framework Key verification framework

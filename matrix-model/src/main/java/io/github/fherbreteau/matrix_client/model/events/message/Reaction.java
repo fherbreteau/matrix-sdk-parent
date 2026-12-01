@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.model.events.message;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
 /**
@@ -27,6 +28,10 @@ public record Reaction(RelatesTo mRelatesTo, Map<String, Object> otherProperties
 
     /** Event type of a reaction. */
     public static final String TYPE = "m.reaction";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, Reaction.class);
+    }
 
     /**
      * Returns the event type of a reaction.

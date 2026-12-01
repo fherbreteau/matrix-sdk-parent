@@ -28,6 +28,11 @@ public record UnknownEventContent(String type, Map<String, Object> content) impl
         requireNonNull(content);
     }
 
+    /**
+     * Returns the event type stored in this unknown content.
+     *
+     * @return the event type
+     */
     @Override
     public String eventType() {
         return type;

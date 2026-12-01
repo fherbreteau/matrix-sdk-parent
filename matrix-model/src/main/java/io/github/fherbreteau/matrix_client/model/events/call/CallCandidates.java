@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.call.candidates} event, sent by the caller after the invite and by the callee after the
@@ -28,6 +29,10 @@ public record CallCandidates(String callId, List<Candidate> candidates, String p
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.call.candidates";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, CallCandidates.class);
+    }
 
     /**
      * Creates a call candidates content.

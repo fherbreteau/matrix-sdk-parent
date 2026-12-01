@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
 /**
@@ -29,6 +30,10 @@ public record VerificationCancel(String code, RelatesTo mRelatesTo, String reaso
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.key.verification.cancel";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, VerificationCancel.class);
+    }
 
     /** The user cancelled the verification, or rejected the request. */
     public static final String USER = "m.user";

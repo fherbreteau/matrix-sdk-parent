@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
 /**
@@ -13,8 +14,8 @@ import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
  * The {@code ciphertext} field and the other fields of the algorithm are kept in {@code otherProperties}, since their
  * shape depends on the algorithm.
  *
- * @param algorithm       the encryption algorithm, other than {@value OlmV1Encrypted#ALGORITHM} and
- *                            {@value MegolmV1Encrypted#ALGORITHM}; never {@code null}
+ * @param algorithm       the encryption algorithm, other than {@value OlmV1Encrypted#ALGORITHM_NAME} and
+ *                            {@value MegolmV1Encrypted#ALGORITHM_NAME}; never {@code null}
  * @param mRelatesTo      the relationship of the event to another event ({@code m.relates_to}), sent in the cleartext
  *                            content of an encrypted room event; {@code null} if absent
  * @param otherProperties the other keys of the content, including {@code ciphertext}; never {@code null} once decoded
@@ -23,6 +24,10 @@ import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
  */
 public record UnknownEncrypted(String algorithm, RelatesTo mRelatesTo, Map<String, Object> otherProperties)
         implements Encrypted {
+
+    static {
+        EventRegistrar.getInstance().registerEncrypted(TYPE, null, UnknownEncrypted.class);
+    }
 
     /**
      * Creates the content of an event encrypted with an unknown algorithm.

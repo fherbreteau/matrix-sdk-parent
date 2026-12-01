@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.secret.send} to-device event, which shares a secret with another device in reply to an
@@ -21,6 +22,10 @@ public record SecretSend(String requestId, String secret, Map<String, Object> ot
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.secret.send";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, SecretSend.class);
+    }
 
     /**
      * Creates a secret send content.

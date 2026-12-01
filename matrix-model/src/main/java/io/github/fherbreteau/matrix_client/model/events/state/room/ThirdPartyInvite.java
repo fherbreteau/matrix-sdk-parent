@@ -6,6 +6,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
 /**
@@ -32,6 +33,10 @@ public record ThirdPartyInvite(String displayName, URI keyValidityUrl, String pu
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.third_party_invite";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, ThirdPartyInvite.class);
+    }
 
     /**
      * Creates the content of a third-party invite event.

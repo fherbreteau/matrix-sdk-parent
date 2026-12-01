@@ -36,16 +36,30 @@ public class Key {
         return value;
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Keys are equal when they have the same runtime class and public key value.
+     *
+     * @param other {@inheritDoc}
+     * @return {@inheritDoc}
+     */
     @Override
     public boolean equals(Object other) {
         return other != null && other.getClass() == getClass() && value.equals(((Key) other).value);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public int hashCode() {
         return Objects.hash(getClass(), value);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String toString() {
         return "Key[value=" + value + "]";

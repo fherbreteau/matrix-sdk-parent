@@ -100,6 +100,8 @@ public record ClientEvent(Map<String, Object> content, EventId eventId, Instant 
      * @spec https://spec.matrix.org/v1.19/client-server-api/#definition-clientevent_unsigneddata ClientEvent
      *       UnsignedData
      * @spec https://spec.matrix.org/v1.19/client-server-api/#aggregations-of-child-events Aggregations of child events
+     * @matrix.changed v1.11 Added {@code membership}.
+     * @matrix.changed v1.19 Added {@code replaces_state}.
      */
     public record UnsignedData(Duration age, Membership membership, Map<String, Object> prevContent,
             ClientEvent redactedBecause, EventId replacesState, String transactionId,

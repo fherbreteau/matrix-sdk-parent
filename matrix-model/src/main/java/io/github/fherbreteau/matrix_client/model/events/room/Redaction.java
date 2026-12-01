@@ -4,6 +4,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.room.redaction} room event (not a state event), created to redact another event: every key of
@@ -33,6 +34,10 @@ public record Redaction(String reason, EventId redacts, Map<String, Object> othe
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.redaction";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, Redaction.class);
+    }
 
     /**
      * Returns the event type of this content.

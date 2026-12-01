@@ -141,6 +141,7 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      *                                      thread notifications are not requested
      * @param unreadThreadNotifications the unread notification counts of each thread, keyed by the ID of the thread
      *                                      root event; only present when requested by the filter
+     * @matrix.changed v1.16 Adds the state_after property.
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync_response-200_joined-room Joined
      *       Room
      */
@@ -244,6 +245,7 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @param stateAfter  the state changes up to the end of the timeline, returned when {@code use_state_after} was
      *                        requested and is supported by the server; {@code null} otherwise. Added in Matrix v1.16.
      * @param timeline    the timeline of the room up to the point where the user left
+     * @matrix.changed v1.16 Adds the state_after property.
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync_response-200_left-room Left Room
      */
     public record LeftRoom(AccountData accountData, State state, State stateAfter, Timeline timeline) {

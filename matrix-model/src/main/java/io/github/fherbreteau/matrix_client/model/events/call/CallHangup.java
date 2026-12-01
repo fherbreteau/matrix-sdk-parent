@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.call.hangup} event, sent by either party to end a call, once it is established or before, to
@@ -27,6 +28,10 @@ public record CallHangup(String callId, String partyId, Reason reason, CallVersi
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.call.hangup";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, CallHangup.class);
+    }
 
     /**
      * Creates a call hangup content.

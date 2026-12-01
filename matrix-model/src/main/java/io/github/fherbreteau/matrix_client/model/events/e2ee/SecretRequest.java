@@ -6,6 +6,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.secret.request} to-device event, which requests a secret from another device of the user, or
@@ -27,6 +28,10 @@ public record SecretRequest(RequestAction action, String name, String requestId,
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.secret.request";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, SecretRequest.class);
+    }
 
     /**
      * Creates a secret request content.

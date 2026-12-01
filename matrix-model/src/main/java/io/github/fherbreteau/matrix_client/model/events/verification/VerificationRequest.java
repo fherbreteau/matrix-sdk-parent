@@ -8,6 +8,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.key.verification.request} to-device event, which requests a key verification from the devices
@@ -32,6 +33,10 @@ public record VerificationRequest(DeviceId fromDevice, List<String> methods, Ins
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.key.verification.request";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, VerificationRequest.class);
+    }
 
     /**
      * Verification method comparing a short authentication string. The set of methods is open.

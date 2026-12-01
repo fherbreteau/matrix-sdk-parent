@@ -7,6 +7,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
 /**
@@ -30,6 +31,10 @@ public record VerificationReady(DeviceId fromDevice, RelatesTo mRelatesTo, List<
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.key.verification.ready";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, VerificationReady.class);
+    }
 
     /**
      * Creates a verification ready content.

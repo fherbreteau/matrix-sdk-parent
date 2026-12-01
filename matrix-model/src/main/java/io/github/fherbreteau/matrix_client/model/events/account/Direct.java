@@ -6,6 +6,7 @@ import java.util.Map;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.direct} global account data event, which tells which rooms the user considers as direct chats
@@ -25,6 +26,10 @@ public record Direct(Map<UserId, List<RoomId>> rooms, Map<String, Object> otherP
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.direct";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, Direct.class);
+    }
 
     /**
      * Returns the event type of this content.

@@ -6,6 +6,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.fully_read} room account data event, which holds the location of the fully read marker of the
@@ -23,6 +24,10 @@ public record FullyRead(EventId eventId, Map<String, Object> otherProperties) im
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.fully_read";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, FullyRead.class);
+    }
 
     /**
      * Creates a fully read marker content.

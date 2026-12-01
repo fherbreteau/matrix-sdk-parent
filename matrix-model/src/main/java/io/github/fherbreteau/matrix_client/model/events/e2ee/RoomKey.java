@@ -6,6 +6,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.room_key} to-device event, which shares the key of a Megolm session with another device. It is
@@ -20,6 +21,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventContent;
  *                            {@code null} if absent. Absence, or any value other than {@code true}, means the session
  *                            is not shareable. Added in Matrix v1.19.
  * @param otherProperties the other keys of the content; never {@code null} once decoded, possibly empty
+ * @matrix.changed v1.19 Adds the shared_history property for shareable encryption sessions.
  * @spec https://spec.matrix.org/v1.19/client-server-api/#mroom_key m.room_key
  * @spec https://spec.matrix.org/v1.19/client-server-api/#shareable-encryption-sessions Shareable encryption sessions
  */
@@ -28,6 +30,10 @@ public record RoomKey(RoomKeyAlgorithm algorithm, RoomId roomId, String sessionI
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room_key";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, RoomKey.class);
+    }
 
     /**
      * Creates a room key content.

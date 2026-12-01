@@ -98,6 +98,8 @@ public record ClientEventWithoutRoomId(Map<String, Object> content, EventId even
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync_response-200_unsigneddata /sync
      *       UnsignedData
      * @spec https://spec.matrix.org/v1.19/client-server-api/#aggregations-of-child-events Aggregations of child events
+     * @matrix.changed v1.11 Added {@code membership}.
+     * @matrix.changed v1.19 Added {@code replaces_state}.
      */
     public record UnsignedData(Duration age, Membership membership, Map<String, Object> prevContent,
             ClientEventWithoutRoomId redactedBecause, EventId replacesState, String transactionId,

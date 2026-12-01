@@ -4,6 +4,8 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
+
 /**
  * Content of the {@code m.cross_signing.user_signing} global account data event, which stores the private part of the
  * user-signing key of the user, which signs other users' master keys, in secret storage. The key is encoded in base64
@@ -22,6 +24,10 @@ public record CrossSigningUserSigning(Map<String, SecretEncryptedData> encrypted
 
     /** The event type of this content, which is also the name of the secret: {@value}. */
     public static final String TYPE = "m.cross_signing.user_signing";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, CrossSigningUserSigning.class);
+    }
 
     /**
      * Creates the content of the secret.

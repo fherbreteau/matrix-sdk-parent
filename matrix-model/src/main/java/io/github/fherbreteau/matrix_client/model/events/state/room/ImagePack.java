@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.message.ImageInfo;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
@@ -30,6 +31,10 @@ public record ImagePack(Map<String, ImagePackImage> images, ImagePackMeta pack, 
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.image_pack";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, ImagePack.class);
+    }
 
     /**
      * Returns the event type of this content.

@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.presence.Presence;
 
 /**
@@ -28,6 +29,10 @@ public record PresenceContent(URI avatarUrl, Boolean currentlyActive, String dis
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.presence";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, PresenceContent.class);
+    }
 
     /**
      * Creates a presence content.

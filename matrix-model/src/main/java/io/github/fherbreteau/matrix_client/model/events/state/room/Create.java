@@ -7,6 +7,7 @@ import java.util.Map;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
 /**
@@ -47,6 +48,7 @@ import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
  *                               {@code null} for a regular room
  * @param otherProperties    the keys of the content that match no other component; never {@code null} once decoded,
  *                               possibly empty
+ * @matrix.changed v1.16 Adds additional_creators for rooms using room version 12.
  * @spec https://spec.matrix.org/v1.19/client-server-api/#mroomcreate m.room.create
  * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3createroom POST
  *       /_matrix/client/v3/createRoom
@@ -60,6 +62,10 @@ public record Create(
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.create";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, Create.class);
+    }
 
     /** The room type of a space: {@value}. */
     public static final String SPACE_ROOM_TYPE = "m.space";
@@ -84,6 +90,7 @@ public record Create(
      *                    absent, clients should look for the {@code m.room.tombstone} state event of the old room
      *                    instead. Changed in Matrix v1.16: deprecated and no longer required.
      * @param roomId  the ID of the old room ({@code room_id}); never {@code null}
+     * @matrix.changed v1.16 Deprecates event_id and makes it optional.
      * @spec https://spec.matrix.org/v1.19/client-server-api/#mroomcreate m.room.create
      */
     public record PreviousRoom(EventId eventId, RoomId roomId) {

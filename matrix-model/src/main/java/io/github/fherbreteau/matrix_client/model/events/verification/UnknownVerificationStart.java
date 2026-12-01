@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
 /**
@@ -15,8 +16,8 @@ import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
  * @param fromDevice      the device initiating the verification; never {@code null}
  * @param mRelatesTo      the {@link RelatesTo#REFERENCE} relationship to the in-room request event
  *                            ({@code m.relates_to}); required when sent in a room, {@code null} if absent
- * @param method          the verification method, other than {@value SasV1VerificationStart#METHOD} and
- *                            {@value ReciprocateV1VerificationStart#METHOD}; never {@code null}
+ * @param method          the verification method, other than {@value SasV1VerificationStart#METHOD_NAME} and
+ *                            {@value ReciprocateV1VerificationStart#METHOD_NAME}; never {@code null}
  * @param nextMethod      the method to use next to verify the key of the other user, when {@code method} only verifies
  *                            the key of one user; {@code null} if absent, and always absent when {@code method}
  *                            verifies keys both ways
@@ -28,6 +29,10 @@ import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
  */
 public record UnknownVerificationStart(DeviceId fromDevice, RelatesTo mRelatesTo, String method, String nextMethod,
         String transactionId, Map<String, Object> otherProperties) implements VerificationStart {
+
+    static {
+        EventRegistrar.getInstance().registerVerification(TYPE, null, UnknownVerificationStart.class);
+    }
 
     /**
      * Creates the start of a verification with an unknown method.

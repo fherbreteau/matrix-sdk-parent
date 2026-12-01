@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.model.events.state.room;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
 /**
@@ -53,6 +54,10 @@ public record PowerLevels(Long ban, Map<String, Long> events, Long eventsDefault
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.power_levels";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, PowerLevels.class);
+    }
 
     /**
      * Returns the event type of this content.

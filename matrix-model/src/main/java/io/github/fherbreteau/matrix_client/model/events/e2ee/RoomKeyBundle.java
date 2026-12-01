@@ -4,6 +4,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.message.EncryptedFile;
 
 /**
@@ -28,6 +29,10 @@ public record RoomKeyBundle(EncryptedFile file, RoomId roomId, Map<String, Objec
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room_key_bundle";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, RoomKeyBundle.class);
+    }
 
     /**
      * Returns the event type of this content.

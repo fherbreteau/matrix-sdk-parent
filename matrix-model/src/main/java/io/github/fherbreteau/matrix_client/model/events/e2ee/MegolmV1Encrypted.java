@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
 /**
@@ -12,7 +13,7 @@ import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
  * for room events. The decrypted payload is an object holding the {@code type} and {@code content} of the real event,
  * and the {@code room_id} of the room.
  *
- * @param algorithm       the encryption algorithm, always {@value #ALGORITHM}
+ * @param algorithm       the encryption algorithm, always {@value #ALGORITHM_NAME}
  * @param ciphertext      the encrypted payload, encoded in base64; never {@code null}
  * @param deviceId        the ID of the sending device; {@code null} if absent. Deprecated: it must still be sent, but
  *                            must not be read nor used to find the session.
@@ -32,12 +33,16 @@ public record MegolmV1Encrypted(String algorithm, String ciphertext, DeviceId de
         String senderKey, String sessionId, Map<String, Object> otherProperties) implements Encrypted {
 
     /** Name of the Megolm encryption algorithm. */
-    public static final String ALGORITHM = "m.megolm.v1.aes-sha2";
+    public static final String ALGORITHM_NAME = "m.megolm.v1.aes-sha2";
+
+    static {
+        EventRegistrar.getInstance().registerEncrypted(TYPE, ALGORITHM_NAME, MegolmV1Encrypted.class);
+    }
 
     /**
      * Creates the content of an event encrypted with Megolm.
      *
-     * @param algorithm       the encryption algorithm, which must be {@value #ALGORITHM}
+     * @param algorithm       the encryption algorithm, which must be {@value #ALGORITHM_NAME}
      * @param ciphertext      the encrypted payload
      * @param deviceId        the ID of the sending device, or {@code null}
      * @param mRelatesTo      the relationship to another event, or {@code null}
@@ -45,18 +50,18 @@ public record MegolmV1Encrypted(String algorithm, String ciphertext, DeviceId de
      * @param sessionId       the ID of the Megolm session
      * @param otherProperties the other keys of the content
      * @throws NullPointerException     if {@code ciphertext} or {@code sessionId} is {@code null}
-     * @throws IllegalArgumentException if {@code algorithm} is not {@value #ALGORITHM}
+     * @throws IllegalArgumentException if {@code algorithm} is not {@value #ALGORITHM_NAME}
      */
     public MegolmV1Encrypted {
-        if (!ALGORITHM.equals(algorithm)) {
-            throw new IllegalArgumentException("algorithm must be " + ALGORITHM + ": " + algorithm);
+        if (!ALGORITHM_NAME.equals(algorithm)) {
+            throw new IllegalArgumentException("algorithm must be " + ALGORITHM_NAME + ": " + algorithm);
         }
         requireNonNull(ciphertext);
         requireNonNull(sessionId);
     }
 
     /**
-     * Creates the content of an event encrypted with Megolm, with the {@value #ALGORITHM} algorithm.
+     * Creates the content of an event encrypted with Megolm, with the {@value #ALGORITHM_NAME} algorithm.
      *
      * @param ciphertext      the encrypted payload
      * @param deviceId        the ID of the sending device, or {@code null}
@@ -68,6 +73,6 @@ public record MegolmV1Encrypted(String algorithm, String ciphertext, DeviceId de
      */
     public MegolmV1Encrypted(String ciphertext, DeviceId deviceId, RelatesTo mRelatesTo, String senderKey,
             String sessionId, Map<String, Object> otherProperties) {
-        this(ALGORITHM, ciphertext, deviceId, mRelatesTo, senderKey, sessionId, otherProperties);
+        this(ALGORITHM_NAME, ciphertext, deviceId, mRelatesTo, senderKey, sessionId, otherProperties);
     }
 }

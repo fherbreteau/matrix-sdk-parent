@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.model.events.account;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.push.PushRuleset;
 
 /**
@@ -17,6 +18,10 @@ public record PushRules(PushRuleset global, Map<String, Object> otherProperties)
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.push_rules";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, PushRules.class);
+    }
 
     /**
      * Returns the event type of this content.

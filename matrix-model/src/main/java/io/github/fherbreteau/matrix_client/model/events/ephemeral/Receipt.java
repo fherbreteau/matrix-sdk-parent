@@ -6,6 +6,7 @@ import java.util.Map;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.receipt} ephemeral event, which tells which events users have acknowledged.
@@ -28,6 +29,10 @@ public record Receipt(Map<EventId, EventReceipts> receipts, Map<String, Object> 
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.receipt";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, Receipt.class);
+    }
 
     /** Receipt type of a public read receipt: {@value}. */
     public static final String READ = "m.read";

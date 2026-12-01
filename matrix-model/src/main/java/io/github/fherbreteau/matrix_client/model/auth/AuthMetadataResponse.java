@@ -29,6 +29,8 @@ import java.util.List;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv1auth_metadata GET
  *       /_matrix/client/v1/auth_metadata
  * @spec https://spec.matrix.org/v1.19/client-server-api/#server-metadata-discovery Server metadata discovery
+ * @matrix.changed v1.18 Added {@code accountManagementActionsSupported}, {@code accountManagementUri} and
+ *                 {@code deviceAuthorizationEndpoint}; the device code grant type may also be listed.
  * @matrix.added v1.15
  */
 public record AuthMetadataResponse(List<String> accountManagementActionsSupported, URI accountManagementUri,

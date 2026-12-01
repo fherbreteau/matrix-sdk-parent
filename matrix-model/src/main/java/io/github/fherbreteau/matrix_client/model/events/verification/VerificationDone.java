@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.model.events.verification;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
 /**
@@ -22,6 +23,10 @@ public record VerificationDone(RelatesTo mRelatesTo, String transactionId, Map<S
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.key.verification.done";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, VerificationDone.class);
+    }
 
     /**
      * Returns the event type of this content.

@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.util.List;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
 /**
@@ -30,6 +31,10 @@ public record SpaceParent(Boolean canonical, List<String> via, Map<String, Objec
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.space.parent";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, SpaceParent.class);
+    }
 
     /**
      * Creates the content of a space parent event.

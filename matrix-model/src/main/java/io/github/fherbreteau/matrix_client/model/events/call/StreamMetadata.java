@@ -16,6 +16,7 @@ import static java.util.Objects.requireNonNull;
  *                       {@code null}
  * @param videoMuted whether the video track of the stream is muted; {@code null} for the specification default,
  *                       {@code false}. Added in Matrix v1.11.
+ * @matrix.changed v1.11 Adds audio and video mute status.
  * @spec https://spec.matrix.org/v1.19/client-server-api/#streams Streams
  */
 public record StreamMetadata(Boolean audioMuted, String purpose, Boolean videoMuted) {

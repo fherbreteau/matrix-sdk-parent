@@ -69,17 +69,31 @@ public class SignedKey extends Key {
         return fallback;
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Signed keys are equal when their public key values, signatures, and fallback fields are equal.
+     *
+     * @param other {@inheritDoc}
+     * @return {@inheritDoc}
+     */
     @Override
     public boolean equals(Object other) {
         return super.equals(other) && signatures.equals(((SignedKey) other).signatures)
                 && Objects.equals(fallback, ((SignedKey) other).fallback);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public int hashCode() {
         return Objects.hash(super.hashCode(), signatures, fallback);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String toString() {
         return "SignedKey[value=" + value() + ", signatures=" + signatures + ", fallback=" + fallback + "]";

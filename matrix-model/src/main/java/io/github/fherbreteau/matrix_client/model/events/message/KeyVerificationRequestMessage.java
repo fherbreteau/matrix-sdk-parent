@@ -7,6 +7,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.Mentions;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -48,6 +49,10 @@ public record KeyVerificationRequestMessage(String body, String format, String f
 
     /** Message type of a key verification request. */
     public static final String MSGTYPE = "m.key.verification.request";
+
+    static {
+        EventRegistrar.getInstance().registerMessage(TYPE, MSGTYPE, KeyVerificationRequestMessage.class);
+    }
 
     /**
      * Creates a key verification request.

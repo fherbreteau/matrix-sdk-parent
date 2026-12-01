@@ -4,6 +4,8 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
+
 /**
  * Content of an {@code m.policy.rule.user} state event, a moderation policy rule that affects users. The state key is
  * an arbitrary string chosen by the sender.
@@ -23,6 +25,10 @@ public record PolicyRuleUser(String entity, String reason, String recommendation
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.policy.rule.user";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, PolicyRuleUser.class);
+    }
 
     /**
      * Creates the content of a user policy rule.

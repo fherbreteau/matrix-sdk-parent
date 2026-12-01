@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.call.select_answer} event, sent by the caller once it has chosen which of the answers (or
@@ -23,6 +24,10 @@ public record CallSelectAnswer(String callId, String partyId, String selectedPar
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.call.select_answer";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, CallSelectAnswer.class);
+    }
 
     /**
      * Creates a call answer selection content.

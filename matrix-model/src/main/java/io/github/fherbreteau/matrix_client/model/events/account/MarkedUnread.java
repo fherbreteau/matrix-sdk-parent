@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.model.events.account;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.marked_unread} room account data event, which tells whether the user marked the room as unread
@@ -20,6 +21,10 @@ public record MarkedUnread(Boolean unread, Map<String, Object> otherProperties) 
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.marked_unread";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, MarkedUnread.class);
+    }
 
     /**
      * Returns the event type of this content.

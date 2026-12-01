@@ -4,6 +4,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.image_pack.rooms} global account data event, which lists the room image packs the user enabled
@@ -27,6 +28,10 @@ public record ImagePackRooms(Map<RoomId, Map<String, Map<String, Object>>> rooms
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.image_pack.rooms";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, ImagePackRooms.class);
+    }
 
     /**
      * Returns the event type of this content.

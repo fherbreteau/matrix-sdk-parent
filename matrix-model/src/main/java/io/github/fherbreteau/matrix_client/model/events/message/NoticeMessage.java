@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.Mentions;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -32,6 +33,10 @@ public record NoticeMessage(String body, String format, String formattedBody, Me
 
     /** Message type of a notice message. */
     public static final String MSGTYPE = "m.notice";
+
+    static {
+        EventRegistrar.getInstance().registerMessage(TYPE, MSGTYPE, NoticeMessage.class);
+    }
 
     /**
      * Creates a notice message.

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.accepted_terms} global account data event, which lists the URLs of the terms of service the
@@ -21,6 +22,10 @@ public record AcceptedTerms(List<URI> accepted, Map<String, Object> otherPropert
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.accepted_terms";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, AcceptedTerms.class);
+    }
 
     /**
      * Returns the event type of this content.

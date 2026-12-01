@@ -7,6 +7,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
  * Content of an {@code m.forwarded_room_key} to-device event, which forwards a room key to another device, usually in
@@ -36,6 +37,10 @@ public record ForwardedRoomKey(String algorithm, List<String> forwardingCurve255
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.forwarded_room_key";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, ForwardedRoomKey.class);
+    }
 
     /**
      * Creates a forwarded room key content.

@@ -29,6 +29,7 @@ public record LoginFlowsResponse(List<LoginFlow> flows) {
      *                                {@code m.login.password}; never {@code null}
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3login_response-200_loginflow LoginFlow
      * @spec https://spec.matrix.org/v1.19/client-server-api/#definition-mloginsso-flow-schema m.login.sso flow schema
+     * @matrix.changed v1.18 Added {@code oauthAwarePreferred}.
      */
     public record LoginFlow(Boolean getLoginToken, List<IdentityProvider> identityProviders,
             Boolean oauthAwarePreferred, String type) {

@@ -6,6 +6,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.e2ee.KeyId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
 /**
@@ -31,6 +32,10 @@ public record VerificationMac(String keys, RelatesTo mRelatesTo, Map<KeyId, Stri
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.key.verification.mac";
+
+    static {
+        EventRegistrar.getInstance().registerEvent(TYPE, VerificationMac.class);
+    }
 
     /**
      * Creates a verification MAC content.

@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.Mentions;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -28,6 +29,10 @@ import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
  */
 public record UnknownRoomMessage(String body, Mentions mMentions, Map<String, Object> mNewContent, RelatesTo mRelatesTo,
         String msgtype, Map<String, Object> otherProperties) implements RoomMessage {
+
+    static {
+        EventRegistrar.getInstance().registerMessage(TYPE, null, UnknownRoomMessage.class);
+    }
 
     /**
      * Creates a message of a message type without dedicated record.

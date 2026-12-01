@@ -17,6 +17,7 @@ import java.net.URI;
  *       /_matrix/client/v3/register/email/requestToken
  * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3registermsisdnrequesttoken POST
  *       /_matrix/client/v3/register/msisdn/requestToken
+ * @matrix.changed v1.18 The error codes of {@code submitUrl} are also those of the Identity Service API endpoints.
  */
 public record RequestTokenResponse(String sid, URI submitUrl) {
 
