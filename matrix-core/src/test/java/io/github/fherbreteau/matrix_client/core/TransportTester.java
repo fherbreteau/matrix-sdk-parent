@@ -2,9 +2,9 @@ package io.github.fherbreteau.matrix_client.core;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
-import io.github.fherbreteau.matrix_client.core.exception.NotFoundMatrixException;
 import io.github.fherbreteau.matrix_client.core.transport.HttpRequest;
 import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
 import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
@@ -25,8 +25,14 @@ public class TransportTester implements HttpTransport {
     public HttpResponse execute(HttpRequest request) throws MatrixException {
         HttpResponse found = responses.get(request);
         if (found == null) {
-            throw new NotFoundMatrixException("M_NOT_FOUND", "not found");
+            return new HttpResponse(404, Map.of(), "");
         }
         return found;
+    }
+
+    @Override
+    public CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
+        HttpResponse response = execute(request);
+        return CompletableFuture.completedFuture(response);
     }
 }

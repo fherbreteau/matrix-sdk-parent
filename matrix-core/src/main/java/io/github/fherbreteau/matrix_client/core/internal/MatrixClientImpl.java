@@ -5,38 +5,53 @@ import java.util.List;
 import java.util.Map;
 import static java.util.Objects.requireNonNull;
 
-import java.beans.Visibility;
-
+import io.github.fherbreteau.matrix_client.core.AccountManagement;
+import io.github.fherbreteau.matrix_client.core.DeviceManagement;
+import io.github.fherbreteau.matrix_client.core.EncryptionManagement;
 import io.github.fherbreteau.matrix_client.core.MatrixClient;
+import io.github.fherbreteau.matrix_client.core.MediaManagement;
+import io.github.fherbreteau.matrix_client.core.MessageSearchManagement;
+import io.github.fherbreteau.matrix_client.core.PresenceManagement;
+import io.github.fherbreteau.matrix_client.core.ProfileManagement;
+import io.github.fherbreteau.matrix_client.core.PushManagement;
 import io.github.fherbreteau.matrix_client.core.RoomManagement;
+import io.github.fherbreteau.matrix_client.core.ServerAdminManagement;
+import io.github.fherbreteau.matrix_client.core.SpaceManagement;
+import io.github.fherbreteau.matrix_client.core.ThirdPartyManagement;
+import io.github.fherbreteau.matrix_client.core.VoipManagement;
 import io.github.fherbreteau.matrix_client.core.Synchronizer;
+import io.github.fherbreteau.matrix_client.core.UserDataManagement;
+import io.github.fherbreteau.matrix_client.core.UserDirectoryManagement;
 import io.github.fherbreteau.matrix_client.core.UserManagement;
+import io.github.fherbreteau.matrix_client.core.auth.Disconnectable;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthenticationProvider;
+import io.github.fherbreteau.matrix_client.core.auth.RefreshOnUnauthorizedTransport;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.exception.NotFoundMatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.LegacyAuthenticationMatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.OAuth2AuthenticationMatrixException;
+import io.github.fherbreteau.matrix_client.core.internal.model.JoinedRoomsResponse;
+import io.github.fherbreteau.matrix_client.core.internal.model.ReasonBody;
+import io.github.fherbreteau.matrix_client.core.internal.model.RoomIdBody;
 import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
 import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
-import io.github.fherbreteau.matrix_client.model.room.membership.Invite3pid;
 import io.github.fherbreteau.matrix_client.model.discovery.VersionsResponse;
+import io.github.fherbreteau.matrix_client.model.events.EventMapper;
 import io.github.fherbreteau.matrix_client.model.capabilities.CapabilitiesResponse;
-import io.github.fherbreteau.matrix_client.model.room.Preset;
+import io.github.fherbreteau.matrix_client.model.room.CreateRoomRequest;
+import io.github.fherbreteau.matrix_client.model.room.RoomSummaryResponse;
 import io.github.fherbreteau.matrix_client.model.room.directory.PublicRoomsRequest;
 import io.github.fherbreteau.matrix_client.model.room.directory.PublicRoomsResponse;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.RoomIdOrAlias;
-import io.github.fherbreteau.matrix_client.model.sync.SyncResponse.RoomSummary;
+import io.github.fherbreteau.matrix_client.model.room.membership.JoinRoomRequest;
 import io.github.fherbreteau.matrix_client.model.room.membership.ThirdPartySigned;
-import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.auth.AuthMetadataResponse;
 import io.github.fherbreteau.matrix_client.model.auth.LoginFlowsResponse;
 import io.github.fherbreteau.matrix_client.model.discovery.PolicyServerInformation;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerSupportInformation;
-import io.github.fherbreteau.matrix_client.model.events.StateEvent;
-import io.github.fherbreteau.matrix_client.model.events.state.room.Create;
-import io.github.fherbreteau.matrix_client.model.events.state.room.PowerLevels;
 
 public class MatrixClientImpl implements MatrixClient {
 
@@ -45,22 +60,27 @@ public class MatrixClientImpl implements MatrixClient {
     private final JsonCodec codec;
     private final HttpTransport transport;
     private final MatrixAuthentication authentication;
+    private final ErrorHandler errorHandler;
+    private final EventMapperImpl eventMapper;
 
     public MatrixClientImpl(URI baseUri, boolean discover, JsonCodec codec, HttpTransport transport,
             MatrixAuthenticationProvider authenticator) {
         this.codec = requireNonNull(codec, "Json codec is required");
-        this.transport = requireNonNull(transport, "Http transport is required");
+        requireNonNull(transport, "Http transport is required");
         requireNonNull(authenticator, "Authenticator is required");
+        errorHandler = new ErrorHandler(codec);
         this.wellknownUri = baseUri;
         this.baseUri = resolveBaseUri(discover, baseUri, codec, transport);
-        authentication = authenticator.create(baseUri, codec, transport);
+        authentication = authenticator.create(this.baseUri, codec, transport);
+        this.transport = RefreshOnUnauthorizedTransport.wrap(transport, authentication, codec);
+        eventMapper = new EventMapperImpl(codec);
     }
 
     private static URI resolveBaseUri(boolean discover, URI baseUri, JsonCodec codec, HttpTransport transport) {
         if (!discover) {
             return baseUri;
         }
-        URI discoveryUri = baseUri.resolve("/.well-known/matrix/client");
+        URI discoveryUri = UriBuilder.fromBase(baseUri).path("/.well-known/matrix/client").build();
         HttpResponse response = transport.get(discoveryUri, null);
         if (response.isSuccess()) {
             ServerDiscoveryInformation wellknown = codec.deserialize(response.body(), ServerDiscoveryInformation.class);
@@ -82,152 +102,326 @@ public class MatrixClientImpl implements MatrixClient {
     }
 
     @Override
+    public EventMapper eventMapper() {
+        return eventMapper;
+    }
+
+    @Override
     public ServerDiscoveryInformation getServerDiscoveryInformation() {
-        URI discoveryUri = wellknownUri.resolve("/.well-known/matrix/client");
-        try {
-            HttpResponse response = transport.get(discoveryUri, null);
-            if (response.isSuccess()) {
-                return codec.deserialize(response.body(), ServerDiscoveryInformation.class);
-            }
-            return null;
-        } catch (NotFoundMatrixException e) {
-            return null;
+        URI discoveryUri = UriBuilder.fromBase(wellknownUri).path("/.well-known/matrix/client").build();
+        HttpResponse response = transport.get(discoveryUri, null);
+        if (response.isSuccess()) {
+            return codec.deserialize(response.body(), ServerDiscoveryInformation.class);
         }
+        return errorHandler.handleNotFound(response, null);
     }
 
     @Override
     public ServerSupportInformation getServerSupportInformation() {
-        URI supportUri = wellknownUri.resolve("/.well-known/matrix/support");
-        try {
-            HttpResponse response = transport.get(supportUri, null);
-            if (response.isSuccess()) {
-                return codec.deserialize(response.body(), ServerSupportInformation.class);
-            }
-            return null;
-        } catch (NotFoundMatrixException e) {
-            return null;
+        URI supportUri = UriBuilder.fromBase(wellknownUri).path("/.well-known/matrix/support").build();
+        HttpResponse response = transport.get(supportUri, null);
+        if (response.isSuccess()) {
+            return codec.deserialize(response.body(), ServerSupportInformation.class);
         }
+        return errorHandler.handleNotFound(response, null);
     }
 
     @Override
     public PolicyServerInformation getPolicyServer() {
-        URI supportUri = wellknownUri.resolve("/.well-known/matrix/policy_server");
-        try {
-            HttpResponse response = transport.get(supportUri, null);
-            if (response.isSuccess()) {
-                return codec.deserialize(response.body(), PolicyServerInformation.class);
-            }
-            return null;
-        } catch (NotFoundMatrixException e) {
-            return null;
+        URI supportUri = UriBuilder.fromBase(wellknownUri).path("/.well-known/matrix/policy_server").build();
+        HttpResponse response = transport.get(supportUri, null);
+        if (response.isSuccess()) {
+            return codec.deserialize(response.body(), PolicyServerInformation.class);
         }
+        return errorHandler.handleNotFound(response, null);
     }
 
     @Override
     public VersionsResponse getVersions() {
-        URI versionsUri = baseUri.resolve("_matrix/client/versions");
-        try {
-            Map<String, String> authHeaders = getAuthenticationHeaders(false);
-            HttpResponse response = transport.get(versionsUri, authHeaders);
-            if (response.isSuccess()) {
-                return codec.deserialize(response.body(), VersionsResponse.class);
-            }
-            return null;
-        } catch (NotFoundMatrixException e) {
-            return null;
+        URI versionsUri = UriBuilder.fromBase(baseUri).path("_matrix/client/versions").build();
+        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
+        HttpResponse response = transport.get(versionsUri, authHeaders);
+        if (response.isSuccess()) {
+            return codec.deserialize(response.body(), VersionsResponse.class);
         }
-    }
-
-    private Map<String, String> getAuthenticationHeaders(boolean required) {
-        return authentication.buildAuthenticationHeaders(required);
+        throw errorHandler.handleException(response);
     }
 
     @Override
     public CapabilitiesResponse getCapabilities() {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getCapabilities'");
+        URI capabilityUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/capabilities").build();
+        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
+        HttpResponse response = transport.get(capabilityUri, authHeaders);
+        if (response.isSuccess()) {
+            return codec.deserialize(response.body(), CapabilitiesResponse.class);
+        }
+        throw errorHandler.handleException(response);
     }
 
     @Override
     public LoginFlowsResponse getLegacyLogins() {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getLegacyLogins'");
+        URI loginUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/login").build();
+        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
+        HttpResponse response = transport.get(loginUri, authHeaders);
+        if (response.isSuccess()) {
+            return codec.deserialize(response.body(), LoginFlowsResponse.class);
+        } else if (response.isNotFound()) {
+            throw new LegacyAuthenticationMatrixException();
+        }
+        throw errorHandler.handleException(response);
     }
 
     @Override
     public AuthMetadataResponse getAuthMetadata() {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getAuthMetadata'");
+        URI authmetadataUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v1/auth_metadata").build();
+        HttpResponse response = transport.get(authmetadataUri, null);
+        if (response.isSuccess()) {
+            return codec.deserialize(response.body(), AuthMetadataResponse.class);
+        } else if (response.isNotFound()) {
+            throw new OAuth2AuthenticationMatrixException();
+        }
+        throw errorHandler.handleException(response);
     }
 
     @Override
     public UserManagement userManagement() {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'userManagement'");
+        return new UserManagementImpl(baseUri, transport, codec, authentication);
+    }
+
+    @Override
+    public UserDirectoryManagement userDirectoryManagement() {
+        return new UserDirectoryManagementImpl(baseUri, transport, codec, authentication);
+    }
+
+    @Override
+    public AccountManagement accountManagement() {
+        return new AccountManagementImpl(baseUri, transport, codec, authentication);
+    }
+
+    @Override
+    public DeviceManagement deviceManagement() {
+        return new DeviceManagementImpl(baseUri, transport, codec, authentication);
+    }
+
+    @Override
+    public EncryptionManagement encryptionManagement() {
+        return new EncryptionManagementImpl(baseUri, transport, codec, authentication);
+    }
+
+    @Override
+    public MessageSearchManagement messageSearchManagement() {
+        return new MessageSearchManagementImpl(baseUri, transport, codec, authentication);
+    }
+
+    @Override
+    public SpaceManagement spaceManagement() {
+        return new SpaceManagementImpl(baseUri, transport, codec, authentication);
+    }
+
+    @Override
+    public ProfileManagement profileManagement() {
+        return new ProfileManagementImpl(baseUri, transport, codec, authentication);
+    }
+
+    @Override
+    public PresenceManagement presenceManagement() {
+        return new PresenceManagementImpl(baseUri, transport, codec, authentication);
+    }
+
+    @Override
+    public PushManagement pushManagement() {
+        return new PushManagementImpl(baseUri, transport, codec, authentication);
+    }
+
+    @Override
+    public ThirdPartyManagement thirdPartyManagement() {
+        return new ThirdPartyManagementImpl(baseUri, transport, codec, authentication);
+    }
+
+    @Override
+    public ServerAdminManagement serverAdminManagement() {
+        return new ServerAdminManagementImpl(baseUri, transport, codec, authentication);
+    }
+
+    @Override
+    public VoipManagement voipManagement() {
+        return new VoipManagementImpl(baseUri, transport, codec, authentication);
+    }
+
+    @Override
+    public MediaManagement mediaManagement() {
+        return new MediaManagementImpl(baseUri, transport, codec, authentication);
     }
 
     @Override
     public Synchronizer syncClient() {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'syncClient'");
+        return new SynchronizerImpl(baseUri, transport, codec, authentication);
     }
 
     @Override
-    public RoomManagement createRoom(Create creationContent, List<StateEvent> initialState, List<UserId> invite,
-            List<Invite3pid> invite3pid, boolean isDirect, String name, PowerLevels powerLevelContentOverride,
-            Preset preset, String roomAliasName, String roomVersion, String topic, Visibility visibility) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'createRoom'");
+    public UserDataManagement userDataManagement() {
+        return new UserDataManagementImpl(baseUri, transport, codec, authentication);
+    }
+
+    @Override
+    public RoomManagement createRoom(CreateRoomRequest createRoomRequest) {
+        URI createRoomUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/createRoom").build();
+        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
+        String body = codec.serialize(createRoomRequest);
+        HttpResponse response = transport.post(createRoomUri, authHeaders, body);
+        if (response.isSuccess()) {
+            RoomId roomId = codec.deserialize(response.body(), RoomIdBody.class).roomId();
+            return createRoomManagement(roomId);
+        }
+        throw errorHandler.handleException(response);
     }
 
     @Override
     public RoomManagement getRoomById(RoomId roomId) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getRoomById'");
+        return createRoomManagement(roomId);
     }
 
     @Override
     public RoomManagement getRoomByAlias(RoomAlias roomAlias) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getRoomByAlias'");
+        URI aliasUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/directory/room/{roomAlias}", roomAlias)
+                .build();
+        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
+        HttpResponse response = transport.get(aliasUri, authHeaders);
+        if (response.isSuccess()) {
+            RoomId roomId = codec.deserialize(response.body(), RoomIdBody.class).roomId();
+            return createRoomManagement(roomId);
+        }
+        return errorHandler.handleNotFound(response, null);
     }
 
     @Override
     public List<RoomManagement> getJoinedRooms() {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getJoinedRooms'");
+        URI joinedRoomUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/joined_rooms").build();
+        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
+        HttpResponse response = transport.get(joinedRoomUri, authHeaders);
+        if (response.isSuccess()) {
+            JoinedRoomsResponse roomsResponse = codec.deserialize(response.body(), JoinedRoomsResponse.class);
+            return roomsResponse.joinedRooms().stream().map(this::createRoomManagement).toList();
+        }
+        throw errorHandler.handleException(response);
     }
 
     @Override
     public PublicRoomsResponse getPublicRooms(int limit, String server, String since) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getPublicRooms'");
+        if (limit < 0) {
+            throw new IllegalArgumentException("limit must not be negative");
+        }
+        UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/publicRooms").queryParam("limit",
+                limit);
+        if (server != null) {
+            builder.queryParam("server", server);
+        }
+        if (since != null) {
+            builder.queryParam("since", since);
+        }
+        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
+        HttpResponse response = transport.get(builder.build(), authHeaders);
+        if (response.isSuccess()) {
+            return codec.deserialize(response.body(), PublicRoomsResponse.class);
+        }
+        throw errorHandler.handleException(response);
     }
 
     @Override
-    public PublicRoomsResponse findPublicRooms(PublicRoomsRequest.Filter filter, boolean includeAllNetwork, int limit,
-            String server, String since, String thirdPartyInstanceId) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'findPublicRooms'");
+    public PublicRoomsResponse findPublicRooms(String server, PublicRoomsRequest publicRoomsRequest) {
+        UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/publicRooms");
+        if (server != null) {
+            builder.queryParam("server", server);
+        }
+        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
+        String body = codec.serialize(publicRoomsRequest);
+        HttpResponse response = transport.post(builder.build(), authHeaders, body);
+        if (response.isSuccess()) {
+            return codec.deserialize(response.body(), PublicRoomsResponse.class);
+        }
+        throw errorHandler.handleException(response);
     }
 
     @Override
-    public RoomSummary getRoomSummary(RoomIdOrAlias roomIdOrAlias, List<String> via) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getRoomSummary'");
+    public RoomSummaryResponse getRoomSummary(RoomIdOrAlias roomIdOrAlias, List<String> via) {
+        UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v1/room_summary/{roomIdOrAlias}",
+                roomIdOrAlias);
+        if (via != null) {
+            builder.queryParam("via", via);
+        }
+        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
+        HttpResponse response = transport.get(builder.build(), authHeaders);
+        if (response.isSuccess()) {
+            return codec.deserialize(response.body(), RoomSummaryResponse.class);
+        }
+        return errorHandler.handleNotFound(response, null);
     }
 
     @Override
     public RoomManagement joinRoom(RoomIdOrAlias roomIdOrAlias, String reason, ThirdPartySigned thirdPartySigned,
             List<String> via) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'joinRoom'");
+        UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/join/{roomIdOrAlias}",
+                roomIdOrAlias);
+        if (via != null) {
+            builder.queryParam("via", via);
+        }
+        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
+        JoinRoomRequest request = new JoinRoomRequest(reason, thirdPartySigned);
+        String body = codec.serialize(request);
+        HttpResponse response = transport.post(builder.build(), authHeaders, body);
+        if (response.isSuccess()) {
+            RoomId roomId = codec.deserialize(response.body(), RoomIdBody.class).roomId();
+            return createRoomManagement(roomId);
+        }
+        throw errorHandler.handleException(response);
     }
 
     @Override
-    public RoomManagement knockRoom(RoomIdOrAlias roomIdOrAlias, String reason, ThirdPartySigned thirdPartySigned,
-            List<String> via) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'knockRoom'");
+    public RoomManagement knockRoom(RoomIdOrAlias roomIdOrAlias, String reason, List<String> via) {
+        UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/knock/{roomIdOrAlias}",
+                roomIdOrAlias);
+        if (via != null) {
+            builder.queryParam("via", via);
+        }
+        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
+        ReasonBody request = new ReasonBody(reason);
+        String body = codec.serialize(request);
+        HttpResponse response = transport.post(builder.build(), authHeaders, body);
+        if (response.isSuccess()) {
+            RoomId roomId = codec.deserialize(response.body(), RoomIdBody.class).roomId();
+            return createRoomManagement(roomId);
+        }
+        throw errorHandler.handleException(response);
+    }
+
+    @Override
+    public void logout() {
+        if (authentication instanceof Disconnectable disconnectable) {
+            disconnectable.logout();
+        } else {
+            logout("/_matrix/client/v3/logout");
+        }
+    }
+
+    @Override
+    public void logoutAllDevices() {
+        if (authentication instanceof Disconnectable disconnectable) {
+            disconnectable.logoutAllDevices();
+        } else {
+            logout("/_matrix/client/v3/logout/all");
+        }
+    }
+
+    private void logout(String path) {
+        URI logoutUri = UriBuilder.fromBase(baseUri).path(path).build();
+        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
+        HttpResponse response = transport.post(logoutUri, authHeaders, null);
+        if (!response.isSuccess()) {
+            throw errorHandler.handleException(response);
+        }
+    }
+
+    private RoomManagement createRoomManagement(RoomId roomId) {
+        return new RoomManagementImpl(baseUri, roomId, transport, codec, authentication, eventMapper);
     }
 }

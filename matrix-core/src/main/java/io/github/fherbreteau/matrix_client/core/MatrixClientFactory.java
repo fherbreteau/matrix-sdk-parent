@@ -11,8 +11,10 @@ import io.github.fherbreteau.matrix_client.core.internal.MatrixClientImpl;
 import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
 
 /**
- *
- * @author FrancoisHERBRETEAU
+ * Configures and creates a {@link MatrixClient}.
+ * <p>
+ * This builder and its SPI configuration are SDK abstractions and have no direct Matrix specification references.
+ * Instances are mutable and are not specified as thread-safe.
  */
 public class MatrixClientFactory {
 
@@ -26,38 +28,105 @@ public class MatrixClientFactory {
         this.baseUrl = Objects.requireNonNull(baseUrl);
     }
 
-    public MatrixClientFactory jsonCodex(JsonCodec codec) {
+    /**
+     * Selects the JSON codec used by the client; passing {@code null} restores service-loader selection at build time.
+     *
+     * @param codec codec to use, or {@code null} to select an implementation with {@link ServiceLoader}
+     * @return this factory for method chaining
+     */
+    public MatrixClientFactory jsonCodec(JsonCodec codec) {
         jsonCodec = codec;
         return this;
     }
 
+    /**
+     * Selects the JSON codec used by the client; this compatibility alias is equivalent to
+     * {@link #jsonCodec(JsonCodec)}.
+     *
+     * @param codec codec to use, or {@code null} to select an implementation with {@link ServiceLoader}
+     * @return this factory for method chaining
+     */
+    public MatrixClientFactory jsonCodex(JsonCodec codec) {
+        return jsonCodec(codec);
+    }
+
+    /**
+     * Selects the HTTP transport used by the client; passing {@code null} restores service-loader selection at build
+     * time.
+     *
+     * @param transport transport to use, or {@code null} to select an implementation with {@link ServiceLoader}
+     * @return this factory for method chaining
+     */
     public MatrixClientFactory transport(HttpTransport transport) {
         this.transport = transport;
         return this;
     }
 
+    /**
+     * Enables or disables Matrix server discovery.
+     *
+     * @param discover whether discovery is enabled
+     * @return this factory for method chaining
+     */
     public MatrixClientFactory discover(boolean discover) {
         this.discover = discover;
         return this;
     }
 
+    /**
+     * Selects the authentication provider used by the client; a {@code null} value causes {@link #build()} to fail.
+     *
+     * @param authenticator authentication provider to use, or {@code null} to leave it unconfigured
+     * @return this factory for method chaining
+     */
     public MatrixClientFactory authenticator(MatrixAuthenticationProvider authenticator) {
         this.authenticator = authenticator;
         return this;
     }
 
+    /**
+     * Configures username-and-password authentication without token refresh.
+     *
+     * @param username Matrix account username
+     * @param password account password
+     * @return this factory for method chaining
+     */
     public MatrixClientFactory withUsernamePassword(String username, String password) {
         return withUsernamePassword(username, password, false);
     }
 
+    /**
+     * Configures username-and-password authentication, optionally enabling token refresh.
+     *
+     * @param username Matrix account username
+     * @param password account password
+     * @param refresh  whether to use refreshable authentication tokens
+     * @return this factory for method chaining
+     */
     public MatrixClientFactory withUsernamePassword(String username, String password, boolean refresh) {
         return authenticator(MatrixAuthenticationProvider.withUsernamePassword(username, password, refresh));
     }
 
-    public MatrixClientFactory withAccessToken(String accessToken) {
-        return authenticator(MatrixAuthenticationProvider.withFixedToken(accessToken));
+    /**
+     * Configures authentication with a fixed access token.
+     *
+     * @param userId      Matrix user identifier associated with the token
+     * @param accessToken access token
+     * @return this factory for method chaining
+     */
+    public MatrixClientFactory withAccessToken(String userId, String accessToken) {
+        return authenticator(MatrixAuthenticationProvider.withFixedToken(userId, accessToken));
     }
 
+    /**
+     * Builds the configured client, loading a JSON codec and HTTP transport with {@link ServiceLoader} when not
+     * explicitly selected.
+     *
+     * @return a configured Matrix client
+     * @throws IllegalStateException               if no authenticator is configured, or if automatic discovery finds
+     *                                                 zero or multiple implementations of an SPI
+     * @throws java.util.ServiceConfigurationError if an SPI provider cannot be loaded
+     */
     public MatrixClient build() {
         if (jsonCodec == null) {
             jsonCodec = loadCodecFromServices();
@@ -99,6 +168,14 @@ public class MatrixClientFactory {
         return executors.getFirst();
     }
 
+    /**
+     * Creates a client factory for an HTTP or HTTPS homeserver base URI.
+     *
+     * @param baseUri base URI of the homeserver
+     * @return a factory configured with the supplied base URI
+     * @throws IllegalArgumentException if {@code baseUri} is {@code null} or uses a scheme other than {@code http} or
+     *                                      {@code https}
+     */
     public static MatrixClientFactory factory(URI baseUri) {
         if (baseUri == null) {
             throw new IllegalArgumentException("baseUrl is required");
@@ -109,6 +186,14 @@ public class MatrixClientFactory {
         return new MatrixClientFactory(baseUri);
     }
 
+    /**
+     * Creates a client factory from an HTTP or HTTPS homeserver URL.
+     *
+     * @param baseUrl absolute base URL of the homeserver
+     * @return a factory configured with the parsed URL
+     * @throws IllegalArgumentException if {@code baseUrl} is {@code null}, blank, syntactically invalid, or uses a
+     *                                      scheme other than {@code http} or {@code https}
+     */
     public static MatrixClientFactory factory(String baseUrl) {
         if (baseUrl == null || baseUrl.isBlank()) {
             throw new IllegalArgumentException("baseUrl is required");

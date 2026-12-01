@@ -10,15 +10,17 @@ import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
  */
 class FixedTokenAuthenticationProvider implements MatrixAuthenticationProvider {
 
+    private final String userId;
     private final String accessToken;
 
-    FixedTokenAuthenticationProvider(String accessToken) {
+    FixedTokenAuthenticationProvider(String userId, String accessToken) {
         this.accessToken = accessToken;
+        this.userId = userId;
     }
 
     @Override
     public MatrixAuthentication create(URI baseUri, JsonCodec codec, HttpTransport transport) {
-        return new FixedTokenMatrixAuthentication(accessToken);
+        return new FixedTokenMatrixAuthentication(userId, accessToken);
     }
 
 }

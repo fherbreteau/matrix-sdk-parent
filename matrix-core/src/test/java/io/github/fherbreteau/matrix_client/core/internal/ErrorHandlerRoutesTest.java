@@ -1,0 +1,101 @@
+package io.github.fherbreteau.matrix_client.core.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredException;
+import io.github.fherbreteau.matrix_client.core.exception.ConflictMatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.ForbiddenMatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.InvalidRequestMatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.NotFoundMatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.RateLimitMatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.ResponseMatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.UnauthorizedMatrixException;
+import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
+import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
+import io.github.fherbreteau.matrix_client.model.auth.AuthenticationResponse;
+
+class ErrorHandlerRoutesTest {
+    @Test
+    void classifiesStatusCodesAndRetryAfterValues() {
+        ErrorHandler handler = new ErrorHandler(codec(new ErrorBody("M_UNKNOWN", "error", null), null));
+
+        assertThat(handler.handleException(new HttpResponse(403, Map.of(), "error")))
+                .isInstanceOf(ForbiddenMatrixException.class);
+        assertThat(handler.handleException(new HttpResponse(404, Map.of(), "error")))
+                .isInstanceOf(NotFoundMatrixException.class);
+        assertThat(handler.handleException(new HttpResponse(401, Map.of(), "error")))
+                .isInstanceOf(UnauthorizedMatrixException.class);
+        assertThat(handler.handleException(new HttpResponse(400, Map.of(), "error")))
+                .isInstanceOf(InvalidRequestMatrixException.class);
+        assertThat(handler.handleException(new HttpResponse(409, Map.of(), "error")))
+                .isInstanceOf(ConflictMatrixException.class);
+        assertThat(((ResponseMatrixException) handler.handleException(new HttpResponse(418, Map.of(), "error")))
+                .httpStatus()).isEqualTo(418);
+        assertThat(((RateLimitMatrixException) handler
+                .handleException(new HttpResponse(429, Map.of("Retry-After", "3"), "error"))).retryAfterMs())
+                .isEqualTo(3000);
+        assertThat(((RateLimitMatrixException) handler
+                .handleException(new HttpResponse(429, Map.of("Retry-After", "not a date"), "error"))).retryAfterMs())
+                .isZero();
+        assertThat(((RateLimitMatrixException) handler.handleException(new HttpResponse(429, Map.of(), "error")))
+                .retryAfterMs()).isZero();
+    }
+
+    @Test
+    void classifiesMatrixCodesBeforeStatuses() {
+        assertThat(new ErrorHandler(codec(new ErrorBody("M_FORBIDDEN", "denied", null), null))
+                .handleException(new HttpResponse(400, Map.of(), "error")))
+                .isInstanceOf(ForbiddenMatrixException.class);
+        assertThat(new ErrorHandler(codec(new ErrorBody("M_UNKNOWN_TOKEN", "expired", null), null))
+                .handleException(new HttpResponse(400, Map.of(), "error")))
+                .isInstanceOf(UnauthorizedMatrixException.class);
+        assertThat(new ErrorHandler(codec(new ErrorBody("M_MISSING_TOKEN", "missing", null), null))
+                .handleException(new HttpResponse(400, Map.of(), "error")))
+                .isInstanceOf(UnauthorizedMatrixException.class);
+    }
+
+    @Test
+    void handlesInteractiveAuthenticationRoutesAndNotFoundFallback() {
+        AuthenticationResponse auth = new AuthenticationResponse(null, "M_FORBIDDEN", "denied", List.of(), null, "s");
+        ErrorHandler handler = new ErrorHandler(codec(new ErrorBody("M_LIMIT_EXCEEDED", "limited", null), auth));
+
+        assertThat(handler.handleUIAException(new HttpResponse(400, Map.of(), "error")))
+                .isInstanceOf(InvalidRequestMatrixException.class);
+        assertThat(handler.handleUIAException(new HttpResponse(401, Map.of(), "error")))
+                .isInstanceOf(AdditionalAuthenticationRequiredException.class);
+        assertThat(handler.handleUIAException(new HttpResponse(403, Map.of(), "error")))
+                .isInstanceOf(ForbiddenMatrixException.class);
+        assertThat(handler.handleUIAException(new HttpResponse(404, Map.of(), "error")))
+                .isInstanceOf(NotFoundMatrixException.class);
+        assertThat(handler.handleUIAException(new HttpResponse(409, Map.of(), "error")))
+                .isInstanceOf(ConflictMatrixException.class);
+        assertThat(((ResponseMatrixException) handler.handleUIAException(new HttpResponse(500, Map.of(), "error")))
+                .httpStatus()).isEqualTo(500);
+        assertThat(((RateLimitMatrixException) handler.handleUIAException(new HttpResponse(429, Map.of(), "error")))
+                .retryAfterMs()).isZero();
+        assertThat(handler.handleNotFound(new HttpResponse(404, Map.of(), "error"), "fallback")).isEqualTo("fallback");
+        assertThatThrownBy(() -> handler.handleNotFound(new HttpResponse(400, Map.of(), "error"), "fallback"))
+                .isInstanceOf(RateLimitMatrixException.class);
+    }
+
+    private static JsonCodec codec(ErrorBody error, AuthenticationResponse authentication) {
+        return new JsonCodec() {
+            @Override
+            public <T> T deserialize(String json, Class<T> type) {
+                return type.cast(type == ErrorBody.class ? error : authentication);
+            }
+
+            @Override
+            public <T> String serialize(T value) {
+                throw new UnsupportedOperationException();
+            }
+        };
+    }
+}
