@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -44,8 +43,9 @@ class PushManagementImplTest extends ManagementTestSupport {
         assertThat(management.getPushRule("override", "rule")).isEqualTo(rule);
         management.setPushRule("override", "new", "before", null, new SetPushRuleRequest(List.of(), null, null));
         assertThat(transport.request.url().getRawQuery()).isEqualTo("before=before");
-        assertThatThrownBy(() -> management.setPushRule("override", "new", "a", "b",
-                new SetPushRuleRequest(List.of(), null, null))).isInstanceOf(IllegalArgumentException.class);
+        SetPushRuleRequest request = new SetPushRuleRequest(List.of(), null, null);
+        assertThatThrownBy(() -> management.setPushRule("override", "new", "a", "b", request))
+                .isInstanceOf(IllegalArgumentException.class);
         management.deletePushRule("override", "rule");
         assertThat(management.getPushRuleActions("override", "rule")).isEmpty();
         management.setPushRuleActions("override", "rule", List.of());
@@ -67,11 +67,12 @@ class PushManagementImplTest extends ManagementTestSupport {
     void mapsFailuresAndValidatesRuleFields() {
         PushManagementImpl management = management();
         assertThatThrownBy(() -> management.getPushRule(" ", "rule")).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(
-                () -> management.sendReceipt(new RoomId("!room:example.org"), " ", new EventId("$event"), null))
+        RoomId roomId = new RoomId("!room:example.org");
+        EventId eventId = new EventId("$event");
+        assertThatThrownBy(() -> management.sendReceipt(roomId, " ", eventId, null))
                 .isInstanceOf(IllegalArgumentException.class);
         failWithForbidden();
-        assertThatThrownBy(() -> management.getPushers()).isInstanceOf(ForbiddenMatrixException.class);
+        assertThatThrownBy(management::getPushers).isInstanceOf(ForbiddenMatrixException.class);
         assertThatThrownBy(() -> management.deletePushRule("override", "rule"))
                 .isInstanceOf(ForbiddenMatrixException.class);
     }

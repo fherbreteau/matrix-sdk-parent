@@ -47,7 +47,12 @@ import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.ClientEvent;
+import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegister;
+import io.github.fherbreteau.matrix_client.model.events.e2ee.Encrypted;
+import io.github.fherbreteau.matrix_client.model.events.message.RoomMessage;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
+import io.github.fherbreteau.matrix_client.model.events.verification.VerificationStart;
 import io.github.fherbreteau.matrix_client.model.message.EventContextResponse;
 import io.github.fherbreteau.matrix_client.model.message.MessagesResponse;
 import io.github.fherbreteau.matrix_client.model.message.TimestampToEventResponse;
@@ -320,6 +325,7 @@ class RoomManagementImplTest {
     }
 
     @Test
+    @SuppressWarnings("java:S5961")
     void mapsEveryRequestFailureToAMatrixException() {
         codec.registerDeserialization("error", new ErrorBody("M_FORBIDDEN", "denied", null));
         transport.respond(403, "error");
@@ -430,12 +436,14 @@ class RoomManagementImplTest {
             if (!SERVICE.equals(name)) {
                 return super.getResources(name);
             }
-            URL service = new URL(null, "memory:" + SERVICE, new URLStreamHandler() {
+            URI serviceUri = URI.create("memory:///" + SERVICE);
+            URL service = URL.of(serviceUri, new URLStreamHandler() {
                 @Override
                 protected URLConnection openConnection(URL url) {
                     return new URLConnection(url) {
                         @Override
                         public void connect() {
+                            // Not used, as the connection is in-memory and does not require actual network access.
                         }
 
                         @Override
@@ -449,26 +457,30 @@ class RoomManagementImplTest {
         }
     }
 
-    public static final class TestEventRegister
-            implements io.github.fherbreteau.matrix_client.model.events.EventRegister {
+    public static final class TestEventRegister implements EventRegister {
         @Override
-        public void registerEvent(String type,
-                Class<? extends io.github.fherbreteau.matrix_client.model.events.EventContent> eventClass) {
+        public void registerEvent(String type, Class<? extends EventContent> eventClass) {
+            // Not needed for this test, as the EventMapperImpl is already configured in the setUp() method of the test
+            // class.
         }
 
         @Override
-        public void registerMessage(String type, String messageType,
-                Class<? extends io.github.fherbreteau.matrix_client.model.events.message.RoomMessage> messageClass) {
+        public void registerMessage(String type, String messageType, Class<? extends RoomMessage> messageClass) {
+            // Not needed for this test, as the EventMapperImpl is already configured in the setUp() method of the test
+            // class.
         }
 
         @Override
-        public void registerEncrypted(String type, String encryptedType,
-                Class<? extends io.github.fherbreteau.matrix_client.model.events.e2ee.Encrypted> encryptedClass) {
+        public void registerEncrypted(String type, String encryptedType, Class<? extends Encrypted> encryptedClass) {
+            // Not needed for this test, as the EventMapperImpl is already configured in the setUp() method of the test
+            // class.
         }
 
         @Override
         public void registerVerification(String type, String verificationType,
-                Class<? extends io.github.fherbreteau.matrix_client.model.events.verification.VerificationStart> verificationClass) {
+                Class<? extends VerificationStart> verificationClass) {
+            // Not needed for this test, as the EventMapperImpl is already configured in the setUp() method of the test
+            // class.
         }
     }
 
