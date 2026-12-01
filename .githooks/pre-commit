@@ -6,7 +6,12 @@ files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.java')
 [ -z "$files" ] && exit 0
 
 # Re-staging a file that also has unstaged changes would silently commit them.
-partial=$(git diff --name-only -- $files)
+partial=$(printf '%s\n' "$files" | while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    if ! git diff --quiet -- "$file"; then
+        printf '%s\n' "$file"
+    fi
+done)
 if [ -n "$partial" ]; then
     echo "pre-commit: these staged Java files also have unstaged changes:" >&2
     echo "$partial" | sed 's/^/  /' >&2

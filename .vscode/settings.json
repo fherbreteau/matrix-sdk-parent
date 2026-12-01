@@ -3,5 +3,5 @@
     "[java]": {
         "editor.detectIndentation": false
     },
-    "java.configuration.updateBuildConfiguration": "interactive"
+    "java.configuration.updateBuildConfiguration": "automatic"
 }

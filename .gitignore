@@ -9,3 +9,5 @@ target/
 
 # MkDocs output of the project site
 /matrix-docs/site/
+
+.vscode/mcp.json

@@ -50,9 +50,9 @@ On Windows: `mvnw.cmd`. JDK 21 required.
 
 Code style: every build runs `spotless:check` (profile `.vscode/java-formatter.xml`) during `validate`, before compilation. After editing Java files, run `./mvnw spotless:apply` (or `-DspotlessFiles=<regex>` to limit it to the edited files) so that the build does not fail on formatting.
 
-Coverage: `verify` writes a JaCoCo report per module (`target/site/jacoco/jacoco.xml`), read by the SonarCloud analysis.
+Coverage: `verify` writes JaCoCo reports (`target/site/jacoco/jacoco.xml`) and enforces at least 80% line coverage independently for every non-empty module. Empty placeholder modules are skipped until they contain production classes.
 
-Javadoc: `./mvnw compile javadoc:javadoc` (the `compile` phase puts the upstream modules on the Javadoc classpath). `matrix-model` fails on any Javadoc warning (`failOnWarnings`); keep it that way.
+Javadoc: `./mvnw compile javadoc:javadoc` (the `compile` phase puts the upstream modules on the Javadoc classpath). `matrix-model` fails on any Javadoc warning (`failOnWarnings`); keep it that way. The parent Maven Javadoc configuration excludes `matrix-core`'s non-public `core.internal` packages.
 
 CI and release (GitHub Actions, see [`docs/ci-and-release.md`](docs/ci-and-release.md)): `build.yml` (JDK 21 and 25, Javadoc check, SonarCloud only when the repository is public and `SONAR_TOKEN` is defined), `security.yml` (CodeQL, Trivy; CodeQL and the Security tab upload only when the repository is public), `pages.yml` (project site, only deployed when the repository is public), `prepare-release.yml` then `release.yml` (tag, then publication to Maven Central with the `release` profile of the parent POM). Every action is pinned to a full commit SHA. Each `CHANGELOG.md` entry is a single line under `[Unreleased]`.
 
