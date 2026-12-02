@@ -18,7 +18,7 @@ import io.github.fherbreteau.matrix_client.core.exception.RateLimitMatrixExcepti
 import io.github.fherbreteau.matrix_client.core.exception.ResponseMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.UnauthorizedMatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.model.auth.AuthenticationResponse;
 
 class ErrorHandlerRoutesTest {
@@ -26,39 +26,37 @@ class ErrorHandlerRoutesTest {
     void classifiesStatusCodesAndRetryAfterValues() {
         ErrorHandler handler = new ErrorHandler(codec(new ErrorBody("M_UNKNOWN", "error", null), null));
 
-        assertThat(handler.handleException(new HttpResponse(403, Map.of(), "error")))
+        assertThat(handler.handleException(new Response(403, Map.of(), "error")))
                 .isInstanceOf(ForbiddenMatrixException.class);
-        assertThat(handler.handleException(new HttpResponse(404, Map.of(), "error")))
+        assertThat(handler.handleException(new Response(404, Map.of(), "error")))
                 .isInstanceOf(NotFoundMatrixException.class);
-        assertThat(handler.handleException(new HttpResponse(401, Map.of(), "error")))
+        assertThat(handler.handleException(new Response(401, Map.of(), "error")))
                 .isInstanceOf(UnauthorizedMatrixException.class);
-        assertThat(handler.handleException(new HttpResponse(400, Map.of(), "error")))
+        assertThat(handler.handleException(new Response(400, Map.of(), "error")))
                 .isInstanceOf(InvalidRequestMatrixException.class);
-        assertThat(handler.handleException(new HttpResponse(409, Map.of(), "error")))
+        assertThat(handler.handleException(new Response(409, Map.of(), "error")))
                 .isInstanceOf(ConflictMatrixException.class);
-        assertThat(((ResponseMatrixException) handler.handleException(new HttpResponse(418, Map.of(), "error")))
-                .httpStatus()).isEqualTo(418);
+        assertThat(
+                ((ResponseMatrixException) handler.handleException(new Response(418, Map.of(), "error"))).httpStatus())
+                .isEqualTo(418);
         assertThat(((RateLimitMatrixException) handler
-                .handleException(new HttpResponse(429, Map.of("Retry-After", "3"), "error"))).retryAfterMs())
+                .handleException(new Response(429, Map.of("Retry-After", "3"), "error"))).retryAfterMs())
                 .isEqualTo(3000);
         assertThat(((RateLimitMatrixException) handler
-                .handleException(new HttpResponse(429, Map.of("Retry-After", "not a date"), "error"))).retryAfterMs())
+                .handleException(new Response(429, Map.of("Retry-After", "not a date"), "error"))).retryAfterMs())
                 .isZero();
-        assertThat(((RateLimitMatrixException) handler.handleException(new HttpResponse(429, Map.of(), "error")))
+        assertThat(((RateLimitMatrixException) handler.handleException(new Response(429, Map.of(), "error")))
                 .retryAfterMs()).isZero();
     }
 
     @Test
     void classifiesMatrixCodesBeforeStatuses() {
         assertThat(new ErrorHandler(codec(new ErrorBody("M_FORBIDDEN", "denied", null), null))
-                .handleException(new HttpResponse(400, Map.of(), "error")))
-                .isInstanceOf(ForbiddenMatrixException.class);
+                .handleException(new Response(400, Map.of(), "error"))).isInstanceOf(ForbiddenMatrixException.class);
         assertThat(new ErrorHandler(codec(new ErrorBody("M_UNKNOWN_TOKEN", "expired", null), null))
-                .handleException(new HttpResponse(400, Map.of(), "error")))
-                .isInstanceOf(UnauthorizedMatrixException.class);
+                .handleException(new Response(400, Map.of(), "error"))).isInstanceOf(UnauthorizedMatrixException.class);
         assertThat(new ErrorHandler(codec(new ErrorBody("M_MISSING_TOKEN", "missing", null), null))
-                .handleException(new HttpResponse(400, Map.of(), "error")))
-                .isInstanceOf(UnauthorizedMatrixException.class);
+                .handleException(new Response(400, Map.of(), "error"))).isInstanceOf(UnauthorizedMatrixException.class);
     }
 
     @Test
@@ -66,22 +64,22 @@ class ErrorHandlerRoutesTest {
         AuthenticationResponse auth = new AuthenticationResponse(null, "M_FORBIDDEN", "denied", List.of(), null, "s");
         ErrorHandler handler = new ErrorHandler(codec(new ErrorBody("M_LIMIT_EXCEEDED", "limited", null), auth));
 
-        assertThat(handler.handleUIAException(new HttpResponse(400, Map.of(), "error")))
+        assertThat(handler.handleUIAException(new Response(400, Map.of(), "error")))
                 .isInstanceOf(InvalidRequestMatrixException.class);
-        assertThat(handler.handleUIAException(new HttpResponse(401, Map.of(), "error")))
+        assertThat(handler.handleUIAException(new Response(401, Map.of(), "error")))
                 .isInstanceOf(AdditionalAuthenticationRequiredException.class);
-        assertThat(handler.handleUIAException(new HttpResponse(403, Map.of(), "error")))
+        assertThat(handler.handleUIAException(new Response(403, Map.of(), "error")))
                 .isInstanceOf(ForbiddenMatrixException.class);
-        assertThat(handler.handleUIAException(new HttpResponse(404, Map.of(), "error")))
+        assertThat(handler.handleUIAException(new Response(404, Map.of(), "error")))
                 .isInstanceOf(NotFoundMatrixException.class);
-        assertThat(handler.handleUIAException(new HttpResponse(409, Map.of(), "error")))
+        assertThat(handler.handleUIAException(new Response(409, Map.of(), "error")))
                 .isInstanceOf(ConflictMatrixException.class);
-        assertThat(((ResponseMatrixException) handler.handleUIAException(new HttpResponse(500, Map.of(), "error")))
+        assertThat(((ResponseMatrixException) handler.handleUIAException(new Response(500, Map.of(), "error")))
                 .httpStatus()).isEqualTo(500);
-        assertThat(((RateLimitMatrixException) handler.handleUIAException(new HttpResponse(429, Map.of(), "error")))
+        assertThat(((RateLimitMatrixException) handler.handleUIAException(new Response(429, Map.of(), "error")))
                 .retryAfterMs()).isZero();
-        assertThat(handler.handleNotFound(new HttpResponse(404, Map.of(), "error"), "fallback")).isEqualTo("fallback");
-        assertThatThrownBy(() -> handler.handleNotFound(new HttpResponse(400, Map.of(), "error"), "fallback"))
+        assertThat(handler.handleNotFound(new Response(404, Map.of(), "error"), "fallback")).isEqualTo("fallback");
+        assertThatThrownBy(() -> handler.handleNotFound(new Response(400, Map.of(), "error"), "fallback"))
                 .isInstanceOf(RateLimitMatrixException.class);
     }
 

@@ -7,6 +7,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.fherbreteau.matrix_client.core.ServerAdminManagement;
 import io.github.fherbreteau.matrix_client.core.exception.ForbiddenMatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.model.LockedBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.SuspendedBody;
@@ -39,7 +40,8 @@ class ServerAdminManagementImplTest extends ManagementTestSupport {
     @Test
     void mapsErrorsForReadAndWriteEndpoints() {
         failWithForbidden();
-        assertThatThrownBy(() -> management().isLocked(userId)).isInstanceOf(ForbiddenMatrixException.class);
-        assertThatThrownBy(() -> management().setSuspended(userId, true)).isInstanceOf(ForbiddenMatrixException.class);
+        ServerAdminManagement management = management();
+        assertThatThrownBy(() -> management.isLocked(userId)).isInstanceOf(ForbiddenMatrixException.class);
+        assertThatThrownBy(() -> management.setSuspended(userId, true)).isInstanceOf(ForbiddenMatrixException.class);
     }
 }

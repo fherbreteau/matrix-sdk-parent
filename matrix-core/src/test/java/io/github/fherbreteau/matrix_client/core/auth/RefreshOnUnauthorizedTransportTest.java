@@ -15,10 +15,10 @@ import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
-import io.github.fherbreteau.matrix_client.core.transport.HttpMethod;
-import io.github.fherbreteau.matrix_client.core.transport.HttpRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Method;
+import io.github.fherbreteau.matrix_client.core.transport.Request;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.auth.LoginResponse;
@@ -35,10 +35,10 @@ class RefreshOnUnauthorizedTransportTest {
         LoginMatrixAuthentication authentication = new LoginMatrixAuthentication(URI.create("https://matrix.example"),
                 codec, delegate, new LoginAuthenticationProvider("alice", "password", true));
         authentication.buildAuthenticationHeaders(true);
-        HttpTransport transport = RefreshOnUnauthorizedTransport.wrap(delegate, authentication, codec);
+        Transport transport = RefreshOnUnauthorizedTransport.wrap(delegate, authentication, codec);
         URI uri = URI.create("https://matrix.example/_matrix/client/v3/account/whoami");
 
-        HttpResponse response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
+        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(delegate.requests).hasSize(4);
@@ -54,10 +54,10 @@ class RefreshOnUnauthorizedTransportTest {
         LoginMatrixAuthentication authentication = new LoginMatrixAuthentication(URI.create("https://matrix.example"),
                 codec, delegate, new LoginAuthenticationProvider("alice", "password", true));
         authentication.buildAuthenticationHeaders(true);
-        HttpTransport transport = RefreshOnUnauthorizedTransport.wrap(delegate, authentication, codec);
+        Transport transport = RefreshOnUnauthorizedTransport.wrap(delegate, authentication, codec);
         URI uri = URI.create("https://matrix.example/_matrix/client/v3/account/whoami");
 
-        HttpResponse response = transport.getAsync(uri, authentication.buildAuthenticationHeaders(true)).join();
+        Response response = transport.getAsync(uri, authentication.buildAuthenticationHeaders(true)).join();
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(delegate.requests).hasSize(4);
@@ -67,9 +67,9 @@ class RefreshOnUnauthorizedTransportTest {
     @Test
     void leavesOtherAuthenticationStrategiesAndNonUnknownTokenResponsesUntouched() {
         JsonCodec codec = codec();
-        ScriptedRecordingTransport delegate = new ScriptedRecordingTransport(
-                new HttpResponse(401, Map.of(), "not-json"), new HttpResponse(401, Map.of(), "other-error"),
-                new HttpResponse(200, Map.of(), ""), new HttpResponse(401, Map.of(), "unknown"));
+        ScriptedRecordingTransport delegate = new ScriptedRecordingTransport(new Response(401, Map.of(), "not-json"),
+                new Response(401, Map.of(), "other-error"), new Response(200, Map.of(), ""),
+                new Response(401, Map.of(), "unknown"));
         MatrixAuthentication fixedAuthentication = new FixedTokenAuthenticationProvider("@alice:example.org", "token")
                 .create(URI.create("https://matrix.example"), codec, delegate);
 
@@ -78,7 +78,7 @@ class RefreshOnUnauthorizedTransportTest {
         LoginMatrixAuthentication loginAuthentication = new LoginMatrixAuthentication(
                 URI.create("https://matrix.example"), codec, delegate,
                 new LoginAuthenticationProvider("alice", "password", true));
-        HttpTransport wrapper = RefreshOnUnauthorizedTransport.wrap(delegate, loginAuthentication, codec);
+        Transport wrapper = RefreshOnUnauthorizedTransport.wrap(delegate, loginAuthentication, codec);
         for (int i = 0; i < 4; i++) {
             assertThat(wrapper.get(URI_VALUE, Map.of())).isSameAs(delegate.responses.get(i));
         }
@@ -88,17 +88,16 @@ class RefreshOnUnauthorizedTransportTest {
     @Test
     void doesNotRefreshWithoutAValidMatchingSessionOrWhenRefreshIsDisabled() {
         JsonCodec codec = codec();
-        ScriptedRecordingTransport delegate = new ScriptedRecordingTransport(
-                new HttpResponse(401, Map.of(), "unknown"));
+        ScriptedRecordingTransport delegate = new ScriptedRecordingTransport(new Response(401, Map.of(), "unknown"));
         LoginMatrixAuthentication refreshing = new LoginMatrixAuthentication(URI.create("https://matrix.example"),
                 codec, delegate, new LoginAuthenticationProvider("alice", "password", true));
-        HttpTransport wrapper = RefreshOnUnauthorizedTransport.wrap(delegate, refreshing, codec);
+        Transport wrapper = RefreshOnUnauthorizedTransport.wrap(delegate, refreshing, codec);
 
         assertThat(wrapper.get(URI_VALUE, Map.of())).isSameAs(delegate.responses.getFirst());
         assertThat(delegate.requests).hasSize(1);
 
         ScriptedRecordingTransport noRefreshDelegate = new ScriptedRecordingTransport(
-                new HttpResponse(401, Map.of(), "unknown"));
+                new Response(401, Map.of(), "unknown"));
         LoginMatrixAuthentication noRefresh = new LoginMatrixAuthentication(URI.create("https://matrix.example"), codec,
                 noRefreshDelegate, new LoginAuthenticationProvider("alice", "password", false));
         assertThat(RefreshOnUnauthorizedTransport.wrap(noRefreshDelegate, noRefresh, codec).get(URI_VALUE,
@@ -109,22 +108,22 @@ class RefreshOnUnauthorizedTransportTest {
     @Test
     void preservesRequestPropertiesWhenRetryingAndReturnsRetryResponse() {
         JsonCodec codec = codec();
-        ScriptedRecordingTransport delegate = new ScriptedRecordingTransport(new HttpResponse(200, Map.of(), "login"),
-                new HttpResponse(401, Map.of(), "unknown"), new HttpResponse(200, Map.of(), "refresh"),
-                new HttpResponse(200, Map.of(), "retried"));
+        ScriptedRecordingTransport delegate = new ScriptedRecordingTransport(new Response(200, Map.of(), "login"),
+                new Response(401, Map.of(), "unknown"), new Response(200, Map.of(), "refresh"),
+                new Response(200, Map.of(), "retried"));
         LoginMatrixAuthentication authentication = new LoginMatrixAuthentication(URI.create("https://matrix.example"),
                 codec, delegate, new LoginAuthenticationProvider("alice", "password", true));
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
-        HttpTransport wrapper = RefreshOnUnauthorizedTransport.wrap(delegate, authentication, codec);
-        HttpRequest request = new HttpRequest(HttpMethod.PUT, URI_VALUE,
+        Transport wrapper = RefreshOnUnauthorizedTransport.wrap(delegate, authentication, codec);
+        Request request = new Request(Method.PUT, URI_VALUE,
                 Map.of("Authorization", headers.get("Authorization"), "X-Test", "value"), null, new byte[] { 1, 2 });
 
-        HttpResponse result = wrapper.execute(request);
+        Response result = wrapper.execute(request);
 
         assertThat(result.body()).isEqualTo("retried");
         assertThat(delegate.requests).hasSize(4);
-        HttpRequest retry = delegate.requests.get(3);
-        assertThat(retry.method()).isEqualTo(HttpMethod.PUT);
+        Request retry = delegate.requests.get(3);
+        assertThat(retry.method()).isEqualTo(Method.PUT);
         assertThat(retry.url()).isEqualTo(URI_VALUE);
         assertThat(retry.body()).isNull();
         assertThat(retry.binaryBody()).containsExactly(1, 2);
@@ -135,21 +134,21 @@ class RefreshOnUnauthorizedTransportTest {
     void asynchronouslyReturnsOriginalResponseWhenNoRefreshMatchesAndRetriesWhenRefreshMatches() {
         JsonCodec codec = codec();
         ScriptedRecordingTransport noRefreshTransport = new ScriptedRecordingTransport(
-                new HttpResponse(401, Map.of(), "unknown"));
+                new Response(401, Map.of(), "unknown"));
         LoginMatrixAuthentication noSession = new LoginMatrixAuthentication(URI.create("https://matrix.example"), codec,
                 noRefreshTransport, new LoginAuthenticationProvider("alice", "password", true));
-        HttpTransport noSessionWrapper = RefreshOnUnauthorizedTransport.wrap(noRefreshTransport, noSession, codec);
+        Transport noSessionWrapper = RefreshOnUnauthorizedTransport.wrap(noRefreshTransport, noSession, codec);
         assertThat(noSessionWrapper.getAsync(URI_VALUE, Map.of()).join())
                 .isSameAs(noRefreshTransport.responses.getFirst());
         assertThat(noRefreshTransport.requests).hasSize(1);
 
-        ScriptedRecordingTransport delegate = new ScriptedRecordingTransport(new HttpResponse(200, Map.of(), "login"),
-                new HttpResponse(401, Map.of(), "unknown"), new HttpResponse(200, Map.of(), "refresh"),
-                new HttpResponse(200, Map.of(), "retried"));
+        ScriptedRecordingTransport delegate = new ScriptedRecordingTransport(new Response(200, Map.of(), "login"),
+                new Response(401, Map.of(), "unknown"), new Response(200, Map.of(), "refresh"),
+                new Response(200, Map.of(), "retried"));
         LoginMatrixAuthentication authentication = new LoginMatrixAuthentication(URI.create("https://matrix.example"),
                 codec, delegate, new LoginAuthenticationProvider("alice", "password", true));
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
-        HttpTransport wrapper = RefreshOnUnauthorizedTransport.wrap(delegate, authentication, codec);
+        Transport wrapper = RefreshOnUnauthorizedTransport.wrap(delegate, authentication, codec);
 
         assertThat(wrapper.getAsync(URI_VALUE, headers).join().body()).isEqualTo("retried");
         assertThat(delegate.requests).hasSize(4);
@@ -159,21 +158,21 @@ class RefreshOnUnauthorizedTransportTest {
     @Test
     void propagatesSynchronousAndAsynchronousTransportFailures() {
         RuntimeException failure = new IllegalStateException("transport failed");
-        HttpTransport broken = new HttpTransport() {
+        Transport broken = new Transport() {
             @Override
-            public HttpResponse execute(HttpRequest request) {
+            public Response execute(Request request) {
                 throw failure;
             }
 
             @Override
-            public CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
+            public CompletableFuture<Response> executeAsync(Request request) {
                 return CompletableFuture.failedFuture(failure);
             }
         };
         JsonCodec codec = codec();
         LoginMatrixAuthentication authentication = new LoginMatrixAuthentication(URI.create("https://matrix.example"),
                 codec, broken, new LoginAuthenticationProvider("alice", "password", true));
-        HttpTransport wrapper = RefreshOnUnauthorizedTransport.wrap(broken, authentication, codec);
+        Transport wrapper = RefreshOnUnauthorizedTransport.wrap(broken, authentication, codec);
 
         assertThatExceptionOfType(IllegalStateException.class).isThrownBy(() -> wrapper.get(URI_VALUE, Map.of()))
                 .withMessage("transport failed");
@@ -211,46 +210,46 @@ class RefreshOnUnauthorizedTransportTest {
         };
     }
 
-    private static final class RecordingTransport implements HttpTransport {
+    private static final class RecordingTransport implements Transport {
 
-        private final List<HttpRequest> requests = new ArrayList<>();
+        private final List<Request> requests = new ArrayList<>();
 
         @Override
-        public HttpResponse execute(HttpRequest request) {
+        public Response execute(Request request) {
             requests.add(request);
             if (request.url().getPath().endsWith("/login")) {
-                return new HttpResponse(200, Map.of(), "login");
+                return new Response(200, Map.of(), "login");
             }
             if (request.url().getPath().endsWith("/refresh")) {
-                return new HttpResponse(200, Map.of(), "refresh");
+                return new Response(200, Map.of(), "refresh");
             }
             if (request.headers().get("Authorization").equals("Bearer old-token")) {
-                return new HttpResponse(401, Map.of(), "unknown");
+                return new Response(401, Map.of(), "unknown");
             }
-            return new HttpResponse(200, Map.of(), "ok");
+            return new Response(200, Map.of(), "ok");
         }
 
         @Override
-        public CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
+        public CompletableFuture<Response> executeAsync(Request request) {
             return CompletableFuture.completedFuture(execute(request));
         }
     }
 
-    private static final class ScriptedRecordingTransport implements HttpTransport {
+    private static final class ScriptedRecordingTransport implements Transport {
 
-        private final Queue<HttpResponse> queuedResponses = new ArrayDeque<>();
-        private final List<HttpRequest> requests = new ArrayList<>();
-        private final List<HttpResponse> responses = new ArrayList<>();
+        private final Queue<Response> queuedResponses = new ArrayDeque<>();
+        private final List<Request> requests = new ArrayList<>();
+        private final List<Response> responses = new ArrayList<>();
 
-        private ScriptedRecordingTransport(HttpResponse... responses) {
+        private ScriptedRecordingTransport(Response... responses) {
             this.responses.addAll(List.of(responses));
             queuedResponses.addAll(List.of(responses));
         }
 
         @Override
-        public HttpResponse execute(HttpRequest request) {
+        public Response execute(Request request) {
             requests.add(request);
-            HttpResponse response = queuedResponses.poll();
+            Response response = queuedResponses.poll();
             if (response == null) {
                 throw new IllegalStateException("No response configured");
             }
@@ -258,7 +257,7 @@ class RefreshOnUnauthorizedTransportTest {
         }
 
         @Override
-        public CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
+        public CompletableFuture<Response> executeAsync(Request request) {
             try {
                 return CompletableFuture.completedFuture(execute(request));
             } catch (RuntimeException failure) {

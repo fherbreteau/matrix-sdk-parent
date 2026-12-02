@@ -7,8 +7,8 @@ import java.util.Objects;
 import io.github.fherbreteau.matrix_client.core.MessageSearchManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.relations.RelationsResponse;
@@ -19,12 +19,12 @@ import io.github.fherbreteau.matrix_client.model.search.SearchResponse;
 public class MessageSearchManagementImpl implements MessageSearchManagement {
 
     private final URI baseUri;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
 
-    public MessageSearchManagementImpl(URI baseUri, HttpTransport transport, JsonCodec codec,
+    public MessageSearchManagementImpl(URI baseUri, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
         this.baseUri = baseUri;
         this.transport = transport;
@@ -41,7 +41,7 @@ public class MessageSearchManagementImpl implements MessageSearchManagement {
         }
         String body = codec.serialize(Objects.requireNonNull(request));
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.post(builder.build(), authHeaders, body);
+        Response response = transport.post(builder.build(), authHeaders, body);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), SearchResponse.class);
         }
@@ -73,7 +73,7 @@ public class MessageSearchManagementImpl implements MessageSearchManagement {
             builder.queryParam("limit", limit);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(builder.build(), authHeaders);
+        Response response = transport.get(builder.build(), authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), RelationsResponse.class);
         }
@@ -91,7 +91,7 @@ public class MessageSearchManagementImpl implements MessageSearchManagement {
             builder.queryParam("limit", limit);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(builder.build(), authHeaders);
+        Response response = transport.get(builder.build(), authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), ThreadsResponse.class);
         }

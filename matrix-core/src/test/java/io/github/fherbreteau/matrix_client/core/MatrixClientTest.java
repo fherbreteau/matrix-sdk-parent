@@ -13,9 +13,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.internal.MatrixClientImpl;
-import io.github.fherbreteau.matrix_client.core.transport.HttpMethod;
-import io.github.fherbreteau.matrix_client.core.transport.HttpRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
+import io.github.fherbreteau.matrix_client.core.transport.Method;
+import io.github.fherbreteau.matrix_client.core.transport.Request;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.model.account.EmailAddress;
 import io.github.fherbreteau.matrix_client.model.discovery.VersionsResponse;
 import io.github.fherbreteau.matrix_client.model.UserId;
@@ -58,8 +58,8 @@ class MatrixClientTest {
         codec.registerDeserialization("response", new ServerDiscoveryInformation(
                 new HomeServerInfo(URI.create("https://api.mtrix.org")), null, Map.of()));
         URI wellknown = URI.create("https://matrix.org/.well-known/matrix/client");
-        transport.registerRequestResponse(new HttpRequest(HttpMethod.GET, wellknown, Map.of(), null),
-                new HttpResponse(200, Map.of(), "response"));
+        transport.registerRequestResponse(new Request(Method.GET, wellknown, Map.of(), null),
+                new Response(200, Map.of(), "response"));
 
         MatrixClient client = MatrixClientFactory.factory("https://matrix.org").jsonCodex(codec).transport(transport)
                 .withUsernamePassword("alice", "password").discover(true).build();
@@ -74,8 +74,8 @@ class MatrixClientTest {
         codec.registerDeserialization("response", new ServerDiscoveryInformation(
                 new HomeServerInfo(URI.create("https://api.mtrix.org")), null, Map.of()));
         URI wellknown = URI.create("https://matrix.org/.well-known/matrix/client");
-        transport.registerRequestResponse(new HttpRequest(HttpMethod.GET, wellknown, Map.of(), null),
-                new HttpResponse(200, Map.of(), "response"));
+        transport.registerRequestResponse(new Request(Method.GET, wellknown, Map.of(), null),
+                new Response(200, Map.of(), "response"));
 
         MatrixClient client = MatrixClientFactory.factory("https://matrix.org").jsonCodex(codec).transport(transport)
                 .withUsernamePassword("alice", "password").build();
@@ -89,9 +89,9 @@ class MatrixClientTest {
 
     @Test
     void returnNullWhenServerDiscoveryIsNotDefined() {
-        transport.registerRequestResponse(new HttpRequest(HttpMethod.GET,
-                URI.create("https://matrix.org/.well-known/matrix/client"), Map.of(), null),
-                new HttpResponse(404, Map.of(), "Not found"));
+        transport.registerRequestResponse(
+                new Request(Method.GET, URI.create("https://matrix.org/.well-known/matrix/client"), Map.of(), null),
+                new Response(404, Map.of(), "Not found"));
         MatrixClient client = MatrixClientFactory.factory("https://matrix.org").jsonCodex(codec).transport(transport)
                 .withUsernamePassword("alice", "password").build();
 
@@ -103,8 +103,8 @@ class MatrixClientTest {
     void returnNullWhenServerDiscoveryRequestIsNotFound() {
 
         URI wellknown = URI.create("https://matrix.org/.well-known/matrix/client");
-        transport.registerRequestResponse(new HttpRequest(HttpMethod.GET, wellknown, Map.of(), null),
-                new HttpResponse(404, Map.of(), "Not found"));
+        transport.registerRequestResponse(new Request(Method.GET, wellknown, Map.of(), null),
+                new Response(404, Map.of(), "Not found"));
 
         MatrixClient client = MatrixClientFactory.factory("https://matrix.org").jsonCodex(codec).transport(transport)
                 .withUsernamePassword("alice", "password").build();
@@ -121,8 +121,8 @@ class MatrixClientTest {
         codec.registerDeserialization("response",
                 new ServerSupportInformation(List.of(admin), URI.create("https://matrix.org/support.html")));
         URI support = URI.create("https://matrix.org/.well-known/matrix/support");
-        transport.registerRequestResponse(new HttpRequest(HttpMethod.GET, support, Map.of(), null),
-                new HttpResponse(200, Map.of(), "response"));
+        transport.registerRequestResponse(new Request(Method.GET, support, Map.of(), null),
+                new Response(200, Map.of(), "response"));
 
         MatrixClient client = MatrixClientFactory.factory("https://matrix.org").jsonCodex(codec).transport(transport)
                 .withUsernamePassword("alice", "password").build();
@@ -137,9 +137,9 @@ class MatrixClientTest {
 
     @Test
     void returnNullWhenSupportInfoIsNotDefined() {
-        transport.registerRequestResponse(new HttpRequest(HttpMethod.GET,
-                URI.create("https://matrix.org/.well-known/matrix/support"), Map.of(), null),
-                new HttpResponse(404, Map.of(), "Not found"));
+        transport.registerRequestResponse(
+                new Request(Method.GET, URI.create("https://matrix.org/.well-known/matrix/support"), Map.of(), null),
+                new Response(404, Map.of(), "Not found"));
         MatrixClient client = MatrixClientFactory.factory("https://matrix.org").jsonCodex(codec).transport(transport)
                 .withUsernamePassword("alice", "password").build();
 
@@ -151,8 +151,8 @@ class MatrixClientTest {
     void returnNullWhenSupportRequestIsNotFound() {
 
         URI support = URI.create("https://matrix.org/.well-known/matrix/support");
-        transport.registerRequestResponse(new HttpRequest(HttpMethod.GET, support, Map.of(), null),
-                new HttpResponse(404, Map.of(), "Not found"));
+        transport.registerRequestResponse(new Request(Method.GET, support, Map.of(), null),
+                new Response(404, Map.of(), "Not found"));
 
         MatrixClient client = MatrixClientFactory.factory("https://matrix.org").jsonCodex(codec).transport(transport)
                 .withUsernamePassword("alice", "password").build();
@@ -166,8 +166,8 @@ class MatrixClientTest {
         // Server Discovery extraction
         codec.registerDeserialization("response", new PolicyServerInformation(Map.of()));
         URI support = URI.create("https://matrix.org/.well-known/matrix/policy_server");
-        transport.registerRequestResponse(new HttpRequest(HttpMethod.GET, support, Map.of(), null),
-                new HttpResponse(200, Map.of(), "response"));
+        transport.registerRequestResponse(new Request(Method.GET, support, Map.of(), null),
+                new Response(200, Map.of(), "response"));
 
         MatrixClient client = MatrixClientFactory.factory("https://matrix.org").jsonCodex(codec).transport(transport)
                 .withUsernamePassword("alice", "password").build();
@@ -178,11 +178,9 @@ class MatrixClientTest {
 
     @Test
     void returnNullWhenPolicyServerIsNotDefined() {
-        transport
-                .registerRequestResponse(
-                        new HttpRequest(HttpMethod.GET,
-                                URI.create("https://matrix.org/.well-known/matrix/policy_server"), Map.of(), null),
-                        new HttpResponse(404, Map.of(), "Not found"));
+        transport.registerRequestResponse(new Request(Method.GET,
+                URI.create("https://matrix.org/.well-known/matrix/policy_server"), Map.of(), null),
+                new Response(404, Map.of(), "Not found"));
         MatrixClient client = MatrixClientFactory.factory("https://matrix.org").jsonCodex(codec).transport(transport)
                 .withUsernamePassword("alice", "password").build();
 
@@ -193,8 +191,8 @@ class MatrixClientTest {
     @Test
     void returnNullWhenPolicyServerRequestIsNotFound() {
         URI support = URI.create("https://matrix.org/.well-known/matrix/policy_server");
-        transport.registerRequestResponse(new HttpRequest(HttpMethod.GET, support, Map.of(), null),
-                new HttpResponse(404, Map.of(), "Not found"));
+        transport.registerRequestResponse(new Request(Method.GET, support, Map.of(), null),
+                new Response(404, Map.of(), "Not found"));
 
         MatrixClient client = MatrixClientFactory.factory("https://matrix.org").jsonCodex(codec).transport(transport)
                 .withUsernamePassword("alice", "password").build();
@@ -206,8 +204,8 @@ class MatrixClientTest {
     @Test
     void shouldExtractApiVersionsWhenUnauthenticated() {
         URI versions = URI.create("https://chat.example.org/_matrix/client/versions");
-        transport.registerRequestResponse(new HttpRequest(HttpMethod.GET, versions, Map.of(), null),
-                new HttpResponse(200, Map.of(), "versions"));
+        transport.registerRequestResponse(new Request(Method.GET, versions, Map.of(), null),
+                new Response(200, Map.of(), "versions"));
         codec.registerDeserialization("versions",
                 new VersionsResponse(Map.of("org.example.my_feature", true), List.of("r0.0.1", "v1.1")));
 

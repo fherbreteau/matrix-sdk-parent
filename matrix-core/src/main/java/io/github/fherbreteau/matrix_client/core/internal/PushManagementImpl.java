@@ -13,8 +13,8 @@ import io.github.fherbreteau.matrix_client.core.internal.model.EnabledBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.PushRulesResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.PushersResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.ReceiptRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.push.NotificationsResponse;
@@ -30,13 +30,12 @@ import io.github.fherbreteau.matrix_client.model.typing.SetTypingRequest;
 public class PushManagementImpl implements PushManagement {
 
     private final URI baseUri;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
 
-    public PushManagementImpl(URI baseUri, HttpTransport transport, JsonCodec codec,
-            MatrixAuthentication authentication) {
+    public PushManagementImpl(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication) {
         this.baseUri = Objects.requireNonNull(baseUri);
         this.transport = Objects.requireNonNull(transport);
         this.codec = Objects.requireNonNull(codec);
@@ -47,7 +46,7 @@ public class PushManagementImpl implements PushManagement {
     @Override
     public PushRuleset getPushRules() {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/pushrules/").build();
-        HttpResponse response = transport.get(uri, headers());
+        Response response = transport.get(uri, headers());
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), PushRulesResponse.class).global();
         }
@@ -57,7 +56,7 @@ public class PushManagementImpl implements PushManagement {
     @Override
     public PushRule getPushRule(String kind, String ruleId) {
         URI uri = pushRuleUri(kind, ruleId, null).build();
-        HttpResponse response = transport.get(uri, headers());
+        Response response = transport.get(uri, headers());
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), PushRule.class);
         }
@@ -77,7 +76,7 @@ public class PushManagementImpl implements PushManagement {
         if (after != null) {
             builder.queryParam("after", after);
         }
-        HttpResponse response = transport.put(builder.build(), headers(), codec.serialize(request));
+        Response response = transport.put(builder.build(), headers(), codec.serialize(request));
         if (!response.isSuccess()) {
             throw handler.handleException(response);
         }
@@ -85,7 +84,7 @@ public class PushManagementImpl implements PushManagement {
 
     @Override
     public void deletePushRule(String kind, String ruleId) {
-        HttpResponse response = transport.delete(pushRuleUri(kind, ruleId, null).build(), headers());
+        Response response = transport.delete(pushRuleUri(kind, ruleId, null).build(), headers());
         if (!response.isSuccess()) {
             throw handler.handleException(response);
         }
@@ -94,7 +93,7 @@ public class PushManagementImpl implements PushManagement {
     @Override
     public List<PushAction> getPushRuleActions(String kind, String ruleId) {
         URI uri = pushRuleUri(kind, ruleId, "actions").build();
-        HttpResponse response = transport.get(uri, headers());
+        Response response = transport.get(uri, headers());
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), ActionsBody.class).actions();
         }
@@ -103,7 +102,7 @@ public class PushManagementImpl implements PushManagement {
 
     @Override
     public void setPushRuleActions(String kind, String ruleId, List<PushAction> actions) {
-        HttpResponse response = transport.put(pushRuleUri(kind, ruleId, "actions").build(), headers(),
+        Response response = transport.put(pushRuleUri(kind, ruleId, "actions").build(), headers(),
                 codec.serialize(new ActionsBody(Objects.requireNonNull(actions))));
         if (!response.isSuccess()) {
             throw handler.handleException(response);
@@ -112,7 +111,7 @@ public class PushManagementImpl implements PushManagement {
 
     @Override
     public boolean isPushRuleEnabled(String kind, String ruleId) {
-        HttpResponse response = transport.get(pushRuleUri(kind, ruleId, "enabled").build(), headers());
+        Response response = transport.get(pushRuleUri(kind, ruleId, "enabled").build(), headers());
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), EnabledBody.class).enabled();
         }
@@ -121,7 +120,7 @@ public class PushManagementImpl implements PushManagement {
 
     @Override
     public void setPushRuleEnabled(String kind, String ruleId, boolean enabled) {
-        HttpResponse response = transport.put(pushRuleUri(kind, ruleId, "enabled").build(), headers(),
+        Response response = transport.put(pushRuleUri(kind, ruleId, "enabled").build(), headers(),
                 codec.serialize(new EnabledBody(enabled)));
         if (!response.isSuccess()) {
             throw handler.handleException(response);
@@ -131,7 +130,7 @@ public class PushManagementImpl implements PushManagement {
     @Override
     public List<Pusher> getPushers() {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/pushers").build();
-        HttpResponse response = transport.get(uri, headers());
+        Response response = transport.get(uri, headers());
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), PushersResponse.class).pushers();
         }
@@ -140,9 +139,8 @@ public class PushManagementImpl implements PushManagement {
 
     @Override
     public void setPusher(SetPusherRequest request) {
-        HttpResponse response = transport.post(
-                UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/pushers/set").build(), headers(),
-                codec.serialize(Objects.requireNonNull(request)));
+        Response response = transport.post(UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/pushers/set").build(),
+                headers(), codec.serialize(Objects.requireNonNull(request)));
         if (!response.isSuccess()) {
             throw handler.handleException(response);
         }
@@ -160,7 +158,7 @@ public class PushManagementImpl implements PushManagement {
         if (only != null) {
             builder.queryParam("only", only);
         }
-        HttpResponse response = transport.get(builder.build(), headers());
+        Response response = transport.get(builder.build(), headers());
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), NotificationsResponse.class);
         }
@@ -174,7 +172,7 @@ public class PushManagementImpl implements PushManagement {
                         Objects.requireNonNull(roomId), requireText(receiptType, "receiptType"),
                         Objects.requireNonNull(eventId))
                 .build();
-        HttpResponse response = transport.post(uri, headers(), codec.serialize(new ReceiptRequest(threadId)));
+        Response response = transport.post(uri, headers(), codec.serialize(new ReceiptRequest(threadId)));
         if (!response.isSuccess()) {
             throw handler.handleException(response);
         }
@@ -184,7 +182,7 @@ public class PushManagementImpl implements PushManagement {
     public void setReadMarkers(RoomId roomId, SetReadMarkersRequest request) {
         URI uri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/rooms/{roomId}/read_markers", Objects.requireNonNull(roomId)).build();
-        HttpResponse response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
+        Response response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
         if (!response.isSuccess()) {
             throw handler.handleException(response);
         }
@@ -194,7 +192,7 @@ public class PushManagementImpl implements PushManagement {
     public void setTyping(RoomId roomId, SetTypingRequest request) {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/typing/{userId}",
                 Objects.requireNonNull(roomId), Objects.requireNonNull(authentication.userId())).build();
-        HttpResponse response = transport.put(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
+        Response response = transport.put(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
         if (!response.isSuccess()) {
             throw handler.handleException(response);
         }

@@ -14,8 +14,8 @@ import io.github.fherbreteau.matrix_client.core.internal.model.KeysQueryBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.KeysUploadResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.SignaturesUploadResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.ToDeviceRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.UserId;
@@ -36,13 +36,18 @@ import io.github.fherbreteau.matrix_client.model.e2ee.backup.UpdateKeyBackupVers
 
 public class EncryptionManagementImpl implements EncryptionManagement {
 
+    private static final String VERSION_QUERY_PARAM = "version";
+    private static final String ROOM_KEYS_URI = "/_matrix/client/v3/room_keys/keys";
+    private static final String ROOM_KEYS_BY_ROOM_ID_URI = "/_matrix/client/v3/room_keys/keys/{roomId}";
+    private static final String ROOM_KEYS_VERSION_URI = "/_matrix/client/v3/room_keys/version/{version}";
+    private static final String ROOM_KEYS_BY_ROOM_ID_SESSION_ID_URI = "/_matrix/client/v3/room_keys/keys/{roomId}/{sessionId}";
     private final URI baseUri;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
 
-    public EncryptionManagementImpl(URI baseUri, HttpTransport transport, JsonCodec codec,
+    public EncryptionManagementImpl(URI baseUri, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
         this.baseUri = Objects.requireNonNull(baseUri);
         this.transport = Objects.requireNonNull(transport);
@@ -54,7 +59,7 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     @Override
     public Map<String, Object> getKeyUploadStatus() {
         URI uri = uri("/_matrix/client/v3/keys/upload");
-        HttpResponse response = transport.get(uri, headers());
+        Response response = transport.get(uri, headers());
         if (response.isSuccess()) {
             return deserializeMap(response.body());
         }
@@ -64,7 +69,7 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     @Override
     public Map<KeyAlgorithm, Integer> uploadKeys(KeysUploadRequest request) {
         URI uri = uri("/_matrix/client/v3/keys/upload");
-        HttpResponse response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
+        Response response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), KeysUploadResponse.class).oneTimeKeyCounts();
         }
@@ -76,7 +81,7 @@ public class EncryptionManagementImpl implements EncryptionManagement {
         Objects.requireNonNull(request);
         URI uri = uri("/_matrix/client/v3/keys/query");
         KeysQueryBody body = new KeysQueryBody(request.deviceKeys(), timeoutMillis(request.timeout()));
-        HttpResponse response = transport.post(uri, headers(), codec.serialize(body));
+        Response response = transport.post(uri, headers(), codec.serialize(body));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), KeysQueryResponse.class);
         }
@@ -88,7 +93,7 @@ public class EncryptionManagementImpl implements EncryptionManagement {
         Objects.requireNonNull(request);
         URI uri = uri("/_matrix/client/v3/keys/claim");
         KeysClaimBody body = new KeysClaimBody(request.oneTimeKeys(), timeoutMillis(request.timeout()));
-        HttpResponse response = transport.post(uri, headers(), codec.serialize(body));
+        Response response = transport.post(uri, headers(), codec.serialize(body));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), KeysClaimResponse.class);
         }
@@ -103,7 +108,7 @@ public class EncryptionManagementImpl implements EncryptionManagement {
             builder.queryParam("to", to);
         }
         URI uri = builder.build();
-        HttpResponse response = transport.get(uri, headers());
+        Response response = transport.get(uri, headers());
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), KeysChangesResponse.class);
         }
@@ -113,7 +118,7 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     @Override
     public void uploadCrossSigningKeys(CrossSigningKeysUploadRequest request) {
         URI uri = uri("/_matrix/client/v3/keys/device_signing/upload");
-        HttpResponse response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
+        Response response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
         if (!response.isSuccess()) {
             throw handler.handleUIAException(response);
         }
@@ -122,7 +127,7 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     @Override
     public Map<UserId, Map<String, Map<String, Object>>> uploadSignatures(Map<UserId, Map<String, Object>> signatures) {
         URI uri = uri("/_matrix/client/v3/keys/signatures/upload");
-        HttpResponse response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(signatures)));
+        Response response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(signatures)));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), SignaturesUploadResponse.class).failures();
         }
@@ -133,7 +138,7 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     public void sendToDevice(String eventType, String txnId, Map<UserId, Map<DeviceId, Map<String, Object>>> messages) {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/sendToDevice/{eventType}/{txnId}",
                 Objects.requireNonNull(eventType), Objects.requireNonNull(txnId)).build();
-        HttpResponse response = transport.put(uri, headers(),
+        Response response = transport.put(uri, headers(),
                 codec.serialize(new ToDeviceRequest(Objects.requireNonNull(messages))));
         if (!response.isSuccess()) {
             throw handler.handleException(response);
@@ -143,7 +148,7 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     @Override
     public KeyBackupVersionResponse getKeyBackupVersion() {
         URI uri = uri("/_matrix/client/v3/room_keys/version");
-        HttpResponse response = transport.get(uri, headers());
+        Response response = transport.get(uri, headers());
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), KeyBackupVersionResponse.class);
         }
@@ -152,9 +157,8 @@ public class EncryptionManagementImpl implements EncryptionManagement {
 
     @Override
     public KeyBackupVersionResponse getKeyBackupVersion(String version) {
-        URI uri = UriBuilder.fromBase(baseUri)
-                .path("/_matrix/client/v3/room_keys/version/{version}", Objects.requireNonNull(version)).build();
-        HttpResponse response = transport.get(uri, headers());
+        URI uri = UriBuilder.fromBase(baseUri).path(ROOM_KEYS_VERSION_URI, Objects.requireNonNull(version)).build();
+        Response response = transport.get(uri, headers());
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), KeyBackupVersionResponse.class);
         }
@@ -164,7 +168,7 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     @Override
     public String createKeyBackupVersion(CreateKeyBackupVersionRequest request) {
         URI uri = uri("/_matrix/client/v3/room_keys/version");
-        HttpResponse response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
+        Response response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), KeyBackupVersionCreatedResponse.class).version();
         }
@@ -173,9 +177,8 @@ public class EncryptionManagementImpl implements EncryptionManagement {
 
     @Override
     public KeyBackupVersionResponse updateKeyBackupVersion(String version, UpdateKeyBackupVersionRequest request) {
-        URI uri = UriBuilder.fromBase(baseUri)
-                .path("/_matrix/client/v3/room_keys/version/{version}", Objects.requireNonNull(version)).build();
-        HttpResponse response = transport.put(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
+        URI uri = UriBuilder.fromBase(baseUri).path(ROOM_KEYS_VERSION_URI, Objects.requireNonNull(version)).build();
+        Response response = transport.put(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), KeyBackupVersionResponse.class);
         }
@@ -184,9 +187,8 @@ public class EncryptionManagementImpl implements EncryptionManagement {
 
     @Override
     public void deleteKeyBackupVersion(String version) {
-        URI uri = UriBuilder.fromBase(baseUri)
-                .path("/_matrix/client/v3/room_keys/version/{version}", Objects.requireNonNull(version)).build();
-        HttpResponse response = transport.delete(uri, headers());
+        URI uri = UriBuilder.fromBase(baseUri).path(ROOM_KEYS_VERSION_URI, Objects.requireNonNull(version)).build();
+        Response response = transport.delete(uri, headers());
         if (!response.isSuccess()) {
             throw handler.handleException(response);
         }
@@ -194,9 +196,9 @@ public class EncryptionManagementImpl implements EncryptionManagement {
 
     @Override
     public Map<String, Object> getRoomKeys(String version) {
-        URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/room_keys/keys")
-                .queryParam("version", Objects.requireNonNull(version)).build();
-        HttpResponse response = transport.get(uri, headers());
+        URI uri = UriBuilder.fromBase(baseUri).path(ROOM_KEYS_URI)
+                .queryParam(VERSION_QUERY_PARAM, Objects.requireNonNull(version)).build();
+        Response response = transport.get(uri, headers());
         if (response.isSuccess()) {
             return deserializeMap(response.body());
         }
@@ -205,10 +207,9 @@ public class EncryptionManagementImpl implements EncryptionManagement {
 
     @Override
     public Map<String, Object> getRoomKeys(String version, RoomId roomId) {
-        URI uri = UriBuilder.fromBase(baseUri)
-                .path("/_matrix/client/v3/room_keys/keys/{roomId}", Objects.requireNonNull(roomId))
-                .queryParam("version", Objects.requireNonNull(version)).build();
-        HttpResponse response = transport.get(uri, headers());
+        URI uri = UriBuilder.fromBase(baseUri).path(ROOM_KEYS_BY_ROOM_ID_URI, Objects.requireNonNull(roomId))
+                .queryParam(VERSION_QUERY_PARAM, Objects.requireNonNull(version)).build();
+        Response response = transport.get(uri, headers());
         if (response.isSuccess()) {
             return deserializeMap(response.body());
         }
@@ -218,10 +219,10 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     @Override
     public Map<String, Object> getRoomKey(String version, RoomId roomId, String sessionId) {
         URI uri = UriBuilder.fromBase(baseUri)
-                .path("/_matrix/client/v3/room_keys/keys/{roomId}/{sessionId}", Objects.requireNonNull(roomId),
+                .path(ROOM_KEYS_BY_ROOM_ID_SESSION_ID_URI, Objects.requireNonNull(roomId),
                         Objects.requireNonNull(sessionId))
-                .queryParam("version", Objects.requireNonNull(version)).build();
-        HttpResponse response = transport.get(uri, headers());
+                .queryParam(VERSION_QUERY_PARAM, Objects.requireNonNull(version)).build();
+        Response response = transport.get(uri, headers());
         if (response.isSuccess()) {
             return deserializeMap(response.body());
         }
@@ -230,10 +231,10 @@ public class EncryptionManagementImpl implements EncryptionManagement {
 
     @Override
     public RoomKeysUpdateResponse storeRoomKeys(String version, Map<RoomId, RoomKeyBackup> rooms) {
-        URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/room_keys/keys")
-                .queryParam("version", Objects.requireNonNull(version)).build();
+        URI uri = UriBuilder.fromBase(baseUri).path(ROOM_KEYS_URI)
+                .queryParam(VERSION_QUERY_PARAM, Objects.requireNonNull(version)).build();
         String body = codec.serialize(Objects.requireNonNull(rooms));
-        HttpResponse response = transport.put(uri, headers(), body);
+        Response response = transport.put(uri, headers(), body);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), RoomKeysUpdateResponse.class);
         }
@@ -242,10 +243,9 @@ public class EncryptionManagementImpl implements EncryptionManagement {
 
     @Override
     public RoomKeysUpdateResponse storeRoomKeys(String version, RoomId roomId, RoomKeyBackup roomKeys) {
-        URI uri = UriBuilder.fromBase(baseUri)
-                .path("/_matrix/client/v3/room_keys/keys/{roomId}", Objects.requireNonNull(roomId))
-                .queryParam("version", Objects.requireNonNull(version)).build();
-        HttpResponse response = transport.put(uri, headers(), codec.serialize(Objects.requireNonNull(roomKeys)));
+        URI uri = UriBuilder.fromBase(baseUri).path(ROOM_KEYS_BY_ROOM_ID_URI, Objects.requireNonNull(roomId))
+                .queryParam(VERSION_QUERY_PARAM, Objects.requireNonNull(version)).build();
+        Response response = transport.put(uri, headers(), codec.serialize(Objects.requireNonNull(roomKeys)));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), RoomKeysUpdateResponse.class);
         }
@@ -255,10 +255,10 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     @Override
     public RoomKeysUpdateResponse storeRoomKey(String version, RoomId roomId, String sessionId, KeyBackupData roomKey) {
         URI uri = UriBuilder.fromBase(baseUri)
-                .path("/_matrix/client/v3/room_keys/keys/{roomId}/{sessionId}", Objects.requireNonNull(roomId),
+                .path(ROOM_KEYS_BY_ROOM_ID_SESSION_ID_URI, Objects.requireNonNull(roomId),
                         Objects.requireNonNull(sessionId))
-                .queryParam("version", Objects.requireNonNull(version)).build();
-        HttpResponse response = transport.put(uri, headers(), codec.serialize(Objects.requireNonNull(roomKey)));
+                .queryParam(VERSION_QUERY_PARAM, Objects.requireNonNull(version)).build();
+        Response response = transport.put(uri, headers(), codec.serialize(Objects.requireNonNull(roomKey)));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), RoomKeysUpdateResponse.class);
         }
@@ -267,12 +267,12 @@ public class EncryptionManagementImpl implements EncryptionManagement {
 
     @Override
     public RoomKeysUpdateResponse deleteRoomKeys(String version, String etag) {
-        UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/room_keys/keys")
-                .queryParam("version", Objects.requireNonNull(version));
+        UriBuilder builder = UriBuilder.fromBase(baseUri).path(ROOM_KEYS_URI).queryParam(VERSION_QUERY_PARAM,
+                Objects.requireNonNull(version));
         if (etag != null) {
             builder.queryParam("etag", etag);
         }
-        HttpResponse response = transport.delete(builder.build(), headers());
+        Response response = transport.delete(builder.build(), headers());
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), RoomKeysUpdateResponse.class);
         }
@@ -281,13 +281,12 @@ public class EncryptionManagementImpl implements EncryptionManagement {
 
     @Override
     public RoomKeysUpdateResponse deleteRoomKeys(String version, RoomId roomId, String etag) {
-        UriBuilder builder = UriBuilder.fromBase(baseUri)
-                .path("/_matrix/client/v3/room_keys/keys/{roomId}", Objects.requireNonNull(roomId))
-                .queryParam("version", Objects.requireNonNull(version));
+        UriBuilder builder = UriBuilder.fromBase(baseUri).path(ROOM_KEYS_BY_ROOM_ID_URI, Objects.requireNonNull(roomId))
+                .queryParam(VERSION_QUERY_PARAM, Objects.requireNonNull(version));
         if (etag != null) {
             builder.queryParam("etag", etag);
         }
-        HttpResponse response = transport.delete(builder.build(), headers());
+        Response response = transport.delete(builder.build(), headers());
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), RoomKeysUpdateResponse.class);
         }
@@ -296,14 +295,14 @@ public class EncryptionManagementImpl implements EncryptionManagement {
 
     @Override
     public RoomKeysUpdateResponse deleteRoomKey(String version, RoomId roomId, String sessionId, String etag) {
-        UriBuilder builder = UriBuilder
-                .fromBase(baseUri).path("/_matrix/client/v3/room_keys/keys/{roomId}/{sessionId}",
-                        Objects.requireNonNull(roomId), Objects.requireNonNull(sessionId))
-                .queryParam("version", Objects.requireNonNull(version));
+        UriBuilder builder = UriBuilder.fromBase(baseUri)
+                .path(ROOM_KEYS_BY_ROOM_ID_SESSION_ID_URI, Objects.requireNonNull(roomId),
+                        Objects.requireNonNull(sessionId))
+                .queryParam(VERSION_QUERY_PARAM, Objects.requireNonNull(version));
         if (etag != null) {
             builder.queryParam("etag", etag);
         }
-        HttpResponse response = transport.delete(builder.build(), headers());
+        Response response = transport.delete(builder.build(), headers());
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), RoomKeysUpdateResponse.class);
         }

@@ -9,10 +9,10 @@ import java.net.URI;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.HttpMethod;
-import io.github.fherbreteau.matrix_client.core.transport.HttpRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Method;
+import io.github.fherbreteau.matrix_client.core.transport.Request;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.auth.LoginRequest;
 import io.github.fherbreteau.matrix_client.model.auth.LoginRequest.Identifier;
@@ -30,13 +30,12 @@ class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Di
     private final URI logoutAllUri;
     private final LoginRequest login;
     private final JsonCodec codec;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final SessionHolder holder;
     private final ErrorHandler handler;
     private volatile LoginResponse previousSession;
 
-    LoginMatrixAuthentication(URI baseUri, JsonCodec codec, HttpTransport transport,
-            LoginAuthenticationProvider provider) {
+    LoginMatrixAuthentication(URI baseUri, JsonCodec codec, Transport transport, LoginAuthenticationProvider provider) {
         loginUri = resolveEndpoint(baseUri, "_matrix/client/v3/login");
         refreshUri = provider.isRefresh() ? resolveEndpoint(baseUri, "_matrix/client/v3/refresh") : null;
         logoutUri = resolveEndpoint(baseUri, "_matrix/client/v3/logout");
@@ -113,8 +112,8 @@ class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Di
 
     private LoginResponse login(JsonCodec codec) {
         String body = codec.serialize(login);
-        HttpRequest request = new HttpRequest(HttpMethod.POST, loginUri, null, body);
-        HttpResponse response = transport.execute(request);
+        Request request = new Request(Method.POST, loginUri, null, body);
+        Response response = transport.execute(request);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), LoginResponse.class);
         }
@@ -124,7 +123,7 @@ class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Di
     private java.util.concurrent.CompletableFuture<LoginResponse> refreshAsync(LoginResponse oldSession) {
         RefreshRequest input = new RefreshRequest(oldSession.refreshToken());
         String body = codec.serialize(input);
-        HttpRequest request = new HttpRequest(HttpMethod.POST, refreshUri, null, body);
+        Request request = new Request(Method.POST, refreshUri, null, body);
         return transport.executeAsync(request).thenApply(response -> {
             if (response.isSuccess()) {
                 RefreshResponse output = codec.deserialize(response.body(), RefreshResponse.class);
@@ -144,8 +143,8 @@ class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Di
         }
         RefreshRequest input = new RefreshRequest(oldSession.refreshToken());
         String body = codec.serialize(input);
-        HttpRequest request = new HttpRequest(HttpMethod.POST, refreshUri, null, body);
-        HttpResponse response = transport.execute(request);
+        Request request = new Request(Method.POST, refreshUri, null, body);
+        Response response = transport.execute(request);
         if (response.isSuccess()) {
             RefreshResponse output = codec.deserialize(response.body(), RefreshResponse.class);
             LoginResponse refreshedSession = new LoginResponse(output.accessToken(), oldSession.userId(),
@@ -159,7 +158,7 @@ class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Di
 
     @Override
     public void logout() {
-        HttpResponse response = transport.post(logoutUri, buildAuthenticationHeaders(true), "");
+        Response response = transport.post(logoutUri, buildAuthenticationHeaders(true), "");
         if (response.isSuccess()) {
             holder.clear();
             return;
@@ -169,7 +168,7 @@ class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Di
 
     @Override
     public void logoutAllDevices() {
-        HttpResponse response = transport.post(logoutAllUri, buildAuthenticationHeaders(true), "");
+        Response response = transport.post(logoutAllUri, buildAuthenticationHeaders(true), "");
         if (response.isSuccess()) {
             holder.clear();
             return;

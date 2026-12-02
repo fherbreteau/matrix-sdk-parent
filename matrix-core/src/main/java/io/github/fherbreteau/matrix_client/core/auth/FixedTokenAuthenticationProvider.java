@@ -3,7 +3,7 @@ package io.github.fherbreteau.matrix_client.core.auth;
 import java.net.URI;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 
 /**
  * FixedTokenAuthenticationProvider
@@ -19,7 +19,7 @@ class FixedTokenAuthenticationProvider implements MatrixAuthenticationProvider {
     }
 
     @Override
-    public MatrixAuthentication create(URI baseUri, JsonCodec codec, HttpTransport transport) {
+    public MatrixAuthentication create(URI baseUri, JsonCodec codec, Transport transport) {
         return new FixedTokenMatrixAuthentication(userId, accessToken);
     }
 

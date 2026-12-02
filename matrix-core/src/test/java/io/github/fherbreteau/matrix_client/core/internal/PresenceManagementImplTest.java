@@ -24,17 +24,23 @@ class PresenceManagementImplTest extends ManagementTestSupport {
         assertPath("/_matrix/client/v3/presence/%40alice%3Aexample.org/status");
         management.setPresence(new UserId("@alice:example.org"), new SetPresenceRequest(Presence.ONLINE, "here"));
         assertThat(transport.request.body()).isEqualTo("{}");
-        assertThatThrownBy(() -> management.setPresence(null, new SetPresenceRequest(Presence.OFFLINE, null)))
-                .isInstanceOf(NullPointerException.class);
+        SetPresenceRequest request = new SetPresenceRequest(Presence.OFFLINE, null);
+        assertThatThrownBy(() -> {
+            management.setPresence(null, request);
+        }).isInstanceOf(NullPointerException.class);
     }
 
     @Test
     void mapsServerErrors() {
         PresenceManagementImpl management = new PresenceManagementImpl(BASE_URI, transport, codec, authentication);
         failWithForbidden();
-        assertThatThrownBy(() -> management.getPresence(new UserId("@alice:example.org")))
-                .isInstanceOf(ForbiddenMatrixException.class);
-        assertThatThrownBy(() -> management.setPresence(new UserId("@alice:example.org"),
-                new SetPresenceRequest(Presence.OFFLINE, null))).isInstanceOf(ForbiddenMatrixException.class);
+        UserId userId = new UserId("@alice:example.org");
+        assertThatThrownBy(() -> {
+            management.getPresence(userId);
+        }).isInstanceOf(ForbiddenMatrixException.class);
+        SetPresenceRequest request = new SetPresenceRequest(Presence.OFFLINE, null);
+        assertThatThrownBy(() -> {
+            management.setPresence(userId, request);
+        }).isInstanceOf(ForbiddenMatrixException.class);
     }
 }

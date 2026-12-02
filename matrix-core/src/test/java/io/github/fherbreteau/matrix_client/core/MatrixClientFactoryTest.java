@@ -14,9 +14,9 @@ import org.junit.jupiter.api.Test;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.MatrixClientImpl;
-import io.github.fherbreteau.matrix_client.core.transport.HttpRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Request;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 
 class MatrixClientFactoryTest {
 
@@ -93,15 +93,15 @@ class MatrixClientFactoryTest {
             public <T> String serialize(T value) {
                 return null;
             }
-        }).transport(new HttpTransport() {
+        }).transport(new Transport() {
             @Override
-            public HttpResponse execute(HttpRequest request) throws MatrixException {
-                return new HttpResponse(200, Map.of(), "{}");
+            public Response execute(Request request) throws MatrixException {
+                return new Response(200, Map.of(), "{}");
             }
 
             @Override
-            public CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
-                HttpResponse response = new HttpResponse(200, Map.of(), "{}");
+            public CompletableFuture<Response> executeAsync(Request request) {
+                Response response = new Response(200, Map.of(), "{}");
                 return CompletableFuture.completedFuture(response);
             }
         });
@@ -121,15 +121,15 @@ class MatrixClientFactoryTest {
             public <T> String serialize(T value) {
                 return null;
             }
-        }).transport(new HttpTransport() {
+        }).transport(new Transport() {
             @Override
-            public HttpResponse execute(HttpRequest request) throws MatrixException {
-                return new HttpResponse(200, Map.of(), "{}");
+            public Response execute(Request request) throws MatrixException {
+                return new Response(200, Map.of(), "{}");
             }
 
             @Override
-            public CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
-                HttpResponse response = new HttpResponse(200, Map.of(), "{}");
+            public CompletableFuture<Response> executeAsync(Request request) {
+                Response response = new Response(200, Map.of(), "{}");
                 return CompletableFuture.completedFuture(response);
             }
         }).withAccessToken("@user:domain.com", "accessToken");
@@ -164,15 +164,15 @@ class MatrixClientFactoryTest {
                 return "{}";
             }
         };
-        HttpTransport transport = new HttpTransport() {
+        Transport transport = new Transport() {
             @Override
-            public HttpResponse execute(HttpRequest request) throws MatrixException {
+            public Response execute(Request request) throws MatrixException {
                 String body = request.url().getPath().endsWith(".well-known/matrix/client") ? "discovery" : "{}";
-                return new HttpResponse(200, Map.of(), body);
+                return new Response(200, Map.of(), body);
             }
 
             @Override
-            public CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
+            public CompletableFuture<Response> executeAsync(Request request) {
                 return CompletableFuture.completedFuture(execute(request));
             }
         };
@@ -218,15 +218,15 @@ class MatrixClientFactoryTest {
                 return "{}";
             }
         };
-        HttpTransport transport = new HttpTransport() {
+        Transport transport = new Transport() {
             @Override
-            public HttpResponse execute(HttpRequest request) {
-                return new HttpResponse(200, Map.of(), "{}");
+            public Response execute(Request request) {
+                return new Response(200, Map.of(), "{}");
             }
 
             @Override
-            public CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
-                return CompletableFuture.completedFuture(new HttpResponse(200, Map.of(), "{}"));
+            public CompletableFuture<Response> executeAsync(Request request) {
+                return CompletableFuture.completedFuture(new Response(200, Map.of(), "{}"));
             }
         };
         MatrixClientFactory factory = MatrixClientFactory.factory("https://matrix.example").jsonCodec(codec)

@@ -4,7 +4,7 @@ import java.net.URI;
 
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.RateLimitMatrixException;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.model.media.CreateContentResponse;
 import io.github.fherbreteau.matrix_client.model.media.UrlPreviewResponse;
 
@@ -37,14 +37,14 @@ public interface MediaManagement {
      * @param allowRemote whether the homeserver may fetch media from a remote server, or {@code null} to omit the
      *                        parameter
      * @return the HTTP response, including headers and status; the downloaded bytes are returned by
-     *         {@link HttpResponse#binaryBody()}
+     *         {@link Response#binaryBody()}
      * @throws NullPointerException if {@code serverName} or {@code mediaId} is {@code null}
      * @throws MatrixException      if the homeserver rejects the request, including for rate limiting
      * @matrix.added v1.11
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv1mediadownloadservernamemediaid GET
      *       /_matrix/client/v1/media/download/{serverName}/{mediaId}
      */
-    HttpResponse download(String serverName, String mediaId, Boolean allowRemote);
+    Response download(String serverName, String mediaId, Boolean allowRemote);
 
     /**
      * Downloads media using a caller-supplied filename in the response disposition.
@@ -55,14 +55,14 @@ public interface MediaManagement {
      * @param allowRemote whether the homeserver may fetch media from a remote server, or {@code null} to omit the
      *                        parameter
      * @return the HTTP response, including headers and status; the downloaded bytes are returned by
-     *         {@link HttpResponse#binaryBody()}
+     *         {@link Response#binaryBody()}
      * @throws NullPointerException if any path parameter is {@code null}
      * @throws MatrixException      if the homeserver rejects the request, including for rate limiting
      * @matrix.added v1.11
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv1mediadownloadservernamemediaidfilename
      *       GET /_matrix/client/v1/media/download/{serverName}/{mediaId}/{fileName}
      */
-    HttpResponse download(String serverName, String mediaId, String fileName, Boolean allowRemote);
+    Response download(String serverName, String mediaId, String fileName, Boolean allowRemote);
 
     /**
      * Gets a thumbnail for media from a remote or local media repository.
@@ -77,7 +77,7 @@ public interface MediaManagement {
      * @param animated    whether the homeserver may return an animated thumbnail, or {@code null} to omit the
      *                        parameter. Added in Matrix v1.11.
      * @return the HTTP response, including headers and status; thumbnail bytes are returned by
-     *         {@link HttpResponse#binaryBody()}
+     *         {@link Response#binaryBody()}
      * @throws NullPointerException     if {@code serverName}, {@code mediaId}, or {@code method} is {@code null}
      * @throws IllegalArgumentException if {@code width} or {@code height} is not positive
      * @throws MatrixException          if the homeserver rejects the request, including for rate limiting
@@ -85,7 +85,7 @@ public interface MediaManagement {
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv1mediathumbnailservernamemediaid GET
      *       /_matrix/client/v1/media/thumbnail/{serverName}/{mediaId}
      */
-    HttpResponse thumbnail(String serverName, String mediaId, int width, int height, String method, Boolean allowRemote,
+    Response thumbnail(String serverName, String mediaId, int width, int height, String method, Boolean allowRemote,
             Boolean animated);
 
     /**

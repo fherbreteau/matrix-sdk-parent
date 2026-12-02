@@ -8,8 +8,8 @@ import io.github.fherbreteau.matrix_client.core.Synchronizer;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.internal.model.FilterIdBody;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.filter.Filter;
 import io.github.fherbreteau.matrix_client.model.presence.Presence;
 import io.github.fherbreteau.matrix_client.model.sync.SyncResponse;
@@ -20,13 +20,12 @@ import io.github.fherbreteau.matrix_client.model.sync.SyncResponse;
 public class SynchronizerImpl implements Synchronizer {
 
     private final URI baseUri;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
 
-    public SynchronizerImpl(URI baseUri, HttpTransport transport, JsonCodec codec,
-            MatrixAuthentication authentication) {
+    public SynchronizerImpl(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication) {
         this.baseUri = baseUri;
         this.transport = transport;
         this.codec = codec;
@@ -41,7 +40,7 @@ public class SynchronizerImpl implements Synchronizer {
         queryParams(builder, filter, fullState, presence, since, useStateAfter);
         builder.queryParam("timeout", 0);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(builder.build(), authHeaders);
+        Response response = transport.get(builder.build(), authHeaders);
         return processResponse(response);
     }
 
@@ -52,11 +51,11 @@ public class SynchronizerImpl implements Synchronizer {
         queryParams(builder, filter, fullState, presence, since, useStateAfter);
         builder.queryParam("timeout", timeout);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        CompletableFuture<HttpResponse> response = transport.getAsync(builder.build(), authHeaders);
+        CompletableFuture<Response> response = transport.getAsync(builder.build(), authHeaders);
         return response.thenApply(this::processResponse);
     }
 
-    private SyncResponse processResponse(HttpResponse response) {
+    private SyncResponse processResponse(Response response) {
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), SyncResponse.class);
         }
@@ -69,7 +68,7 @@ public class SynchronizerImpl implements Synchronizer {
                 .path("/_matrix/client/v3/user/{userId}/filter", authentication.userId()).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(filter);
-        HttpResponse response = transport.post(filterUri, authHeaders, body);
+        Response response = transport.post(filterUri, authHeaders, body);
         if (response.isSuccess()) {
             FilterIdBody filterId = codec.deserialize(response.body(), FilterIdBody.class);
             return filterId.filterId();
@@ -82,7 +81,7 @@ public class SynchronizerImpl implements Synchronizer {
         URI filterUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/user/{userId}/filter/{filterId}", authentication.userId(), filderId).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(filterUri, authHeaders);
+        Response response = transport.get(filterUri, authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), Filter.class);
         }

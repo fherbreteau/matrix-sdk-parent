@@ -11,10 +11,10 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.internal.model.AuthBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.DevicesResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.UpdateDeviceRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpMethod;
-import io.github.fherbreteau.matrix_client.core.transport.HttpRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Method;
+import io.github.fherbreteau.matrix_client.core.transport.Request;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.auth.AuthenticationData;
 import io.github.fherbreteau.matrix_client.model.device.DeleteDevicesRequest;
@@ -24,12 +24,12 @@ public class DeviceManagementImpl implements DeviceManagement {
 
     private static final String DEVICES_BY_ID_URI = "/_matrix/client/v3/devices/{deviceId}";
     private final URI baseUri;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
 
-    public DeviceManagementImpl(URI baseUri, HttpTransport transport, JsonCodec codec,
+    public DeviceManagementImpl(URI baseUri, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
         this.baseUri = Objects.requireNonNull(baseUri);
         this.transport = Objects.requireNonNull(transport);
@@ -42,7 +42,7 @@ public class DeviceManagementImpl implements DeviceManagement {
     public List<Device> listDevices() {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/devices").build();
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(uri, headers);
+        Response response = transport.get(uri, headers);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), DevicesResponse.class).devices();
         }
@@ -53,7 +53,7 @@ public class DeviceManagementImpl implements DeviceManagement {
     public Device getDevice(DeviceId deviceId) {
         URI uri = UriBuilder.fromBase(baseUri).path(DEVICES_BY_ID_URI, Objects.requireNonNull(deviceId)).build();
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(uri, headers);
+        Response response = transport.get(uri, headers);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), Device.class);
         }
@@ -65,7 +65,7 @@ public class DeviceManagementImpl implements DeviceManagement {
         URI uri = UriBuilder.fromBase(baseUri).path(DEVICES_BY_ID_URI, Objects.requireNonNull(deviceId)).build();
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(new UpdateDeviceRequest(displayName));
-        HttpResponse response = transport.put(uri, headers, body);
+        Response response = transport.put(uri, headers, body);
         if (!response.isSuccess()) {
             throw handler.handleException(response);
         }
@@ -76,7 +76,7 @@ public class DeviceManagementImpl implements DeviceManagement {
         URI uri = UriBuilder.fromBase(baseUri).path(DEVICES_BY_ID_URI, Objects.requireNonNull(deviceId)).build();
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(new AuthBody(auth));
-        HttpResponse response = transport.execute(new HttpRequest(HttpMethod.DELETE, uri, headers, body));
+        Response response = transport.execute(new Request(Method.DELETE, uri, headers, body));
         if (!response.isSuccess()) {
             throw handler.handleUIAException(response);
         }
@@ -88,7 +88,7 @@ public class DeviceManagementImpl implements DeviceManagement {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/delete_devices").build();
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(request);
-        HttpResponse response = transport.post(uri, headers, body);
+        Response response = transport.post(uri, headers, body);
         if (!response.isSuccess()) {
             throw handler.handleUIAException(response);
         }

@@ -31,7 +31,9 @@ class SpaceManagementImplTest extends ManagementTestSupport {
     void mapsServerFailures() {
         SpaceManagementImpl management = new SpaceManagementImpl(BASE_URI, transport, codec, authentication);
         failWithForbidden();
-        assertThatThrownBy(() -> management.getHierarchy(new RoomId("!space:example.org"), null, null, null, null))
-                .isInstanceOf(ForbiddenMatrixException.class);
+        RoomId roomId = new RoomId("!space:example.org");
+        assertThatThrownBy(() -> {
+            management.getHierarchy(roomId, null, null, null, null);
+        }).isInstanceOf(ForbiddenMatrixException.class);
     }
 }

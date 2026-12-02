@@ -19,7 +19,7 @@ import io.github.fherbreteau.matrix_client.core.exception.RateLimitMatrixExcepti
 import io.github.fherbreteau.matrix_client.core.exception.ResponseMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.UnauthorizedMatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.model.auth.AuthenticationResponse;
 
 public class ErrorHandler {
@@ -33,7 +33,7 @@ public class ErrorHandler {
         this.codec = codec;
     }
 
-    public MatrixException handleException(HttpResponse response) {
+    public MatrixException handleException(Response response) {
         ErrorBody body = codec.deserialize(response.body(), ErrorBody.class);
         String errcode = body.errcode();
         String error = body.error();
@@ -58,7 +58,7 @@ public class ErrorHandler {
         return new ResponseMatrixException(response.statusCode(), errcode, error);
     }
 
-    public MatrixException handleUIAException(HttpResponse response) {
+    public MatrixException handleUIAException(Response response) {
         if (response.statusCode() == 429) {
             ErrorBody errorBody = codec.deserialize(response.body(), ErrorBody.class);
             return rateLimitException(errorBody.errcode(), errorBody.error(), errorBody.retry_after_ms(), response);
@@ -81,7 +81,7 @@ public class ErrorHandler {
         }
     }
 
-    public <T> T handleNotFound(HttpResponse response, T defaultValue) throws MatchException {
+    public <T> T handleNotFound(Response response, T defaultValue) throws MatchException {
         if (response.isNotFound()) {
             return defaultValue;
         }
@@ -89,7 +89,7 @@ public class ErrorHandler {
     }
 
     private RateLimitMatrixException rateLimitException(String errcode, String error, Long retryAfterMs,
-            HttpResponse response) {
+            Response response) {
         long retryDelay = retryAfterMs != null ? retryAfterMs : parseRetryAfter(response.getHeader("Retry-After"));
         return new RateLimitMatrixException(errcode, error, retryDelay);
     }

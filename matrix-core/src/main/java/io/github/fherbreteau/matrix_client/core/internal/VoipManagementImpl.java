@@ -5,20 +5,19 @@ import java.net.URI;
 import io.github.fherbreteau.matrix_client.core.VoipManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.voip.TurnServerResponse;
 
 public class VoipManagementImpl implements VoipManagement {
 
     private final URI baseUri;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
 
-    public VoipManagementImpl(URI baseUri, HttpTransport transport, JsonCodec codec,
-            MatrixAuthentication authentication) {
+    public VoipManagementImpl(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication) {
         this.baseUri = baseUri;
         this.transport = transport;
         this.codec = codec;
@@ -29,7 +28,7 @@ public class VoipManagementImpl implements VoipManagement {
     @Override
     public TurnServerResponse getTurnServer() {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/voip/turnServer").build();
-        HttpResponse response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
+        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), TurnServerResponse.class);
         }

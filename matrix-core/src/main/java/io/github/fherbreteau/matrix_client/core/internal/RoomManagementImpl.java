@@ -20,8 +20,8 @@ import io.github.fherbreteau.matrix_client.core.internal.model.RoomAliasesRespon
 import io.github.fherbreteau.matrix_client.core.internal.model.RoomIdBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.UpgradeRoomResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.VisibilityBody;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
@@ -56,18 +56,18 @@ public class RoomManagementImpl implements RoomManagement {
 
     private final URI baseUri;
     private final RoomId roomId;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final EventMapperImpl eventMapper;
     private final ErrorHandler handler;
 
-    public RoomManagementImpl(URI baseUri, RoomId roomId, HttpTransport transport, JsonCodec codec,
+    public RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
         this(baseUri, roomId, transport, codec, authentication, new EventMapperImpl(codec));
     }
 
-    RoomManagementImpl(URI baseUri, RoomId roomId, HttpTransport transport, JsonCodec codec,
+    RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication, EventMapperImpl eventMapper) {
         this.baseUri = baseUri;
         this.roomId = roomId;
@@ -89,7 +89,7 @@ public class RoomManagementImpl implements RoomManagement {
                 .path("/_matrix/client/v3/directory/room/{roomAlias}", Objects.requireNonNull(roomAlias)).build();
         String body = codec.serialize(new RoomIdBody(roomId));
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.put(aliasUri, authHeaders, body);
+        Response response = transport.put(aliasUri, authHeaders, body);
         if (response.isSuccess()) {
             return;
         }
@@ -101,7 +101,7 @@ public class RoomManagementImpl implements RoomManagement {
         URI aliasUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/directory/room/{roomAlias}", Objects.requireNonNull(roomAlias)).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.delete(aliasUri, authHeaders);
+        Response response = transport.delete(aliasUri, authHeaders);
         if (response.isSuccess()) {
             return;
         }
@@ -112,7 +112,7 @@ public class RoomManagementImpl implements RoomManagement {
     public List<RoomAlias> getAliases() {
         URI aliasesUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/aliases", roomId).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(aliasesUri, authHeaders);
+        Response response = transport.get(aliasesUri, authHeaders);
         if (response.isSuccess()) {
             RoomAliasesResponse roomAliases = codec.deserialize(response.body(), RoomAliasesResponse.class);
             return roomAliases.aliases();
@@ -126,7 +126,7 @@ public class RoomManagementImpl implements RoomManagement {
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         InviteUserRequest request = new InviteUserRequest(reason, userId);
         String body = codec.serialize(request);
-        HttpResponse response = transport.post(inviteUri, authHeaders, body);
+        Response response = transport.post(inviteUri, authHeaders, body);
         if (response.isSuccess()) {
             return;
         }
@@ -138,7 +138,7 @@ public class RoomManagementImpl implements RoomManagement {
         URI inviteUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/invite", roomId).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(new Invite3pidRequest(invite3pid));
-        HttpResponse response = transport.post(inviteUri, authHeaders, body);
+        Response response = transport.post(inviteUri, authHeaders, body);
         if (response.isSuccess()) {
             return;
         }
@@ -151,7 +151,7 @@ public class RoomManagementImpl implements RoomManagement {
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         JoinRoomRequest request = new JoinRoomRequest(reason, thirdPartySigned);
         String body = codec.serialize(request);
-        HttpResponse response = transport.post(joinUri, authHeaders, body);
+        Response response = transport.post(joinUri, authHeaders, body);
         if (response.isSuccess()) {
             return;
         }
@@ -162,7 +162,7 @@ public class RoomManagementImpl implements RoomManagement {
     public void forget() {
         URI forgetUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/forget", roomId).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.post(forgetUri, authHeaders, "{}");
+        Response response = transport.post(forgetUri, authHeaders, "{}");
         if (response.isSuccess()) {
             return;
         }
@@ -175,7 +175,7 @@ public class RoomManagementImpl implements RoomManagement {
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         ReasonBody request = new ReasonBody(reason);
         String body = codec.serialize(request);
-        HttpResponse response = transport.post(leaveUri, authHeaders, body);
+        Response response = transport.post(leaveUri, authHeaders, body);
         if (response.isSuccess()) {
             return;
         }
@@ -188,7 +188,7 @@ public class RoomManagementImpl implements RoomManagement {
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         KickRequest request = new KickRequest(reason, userId);
         String body = codec.serialize(request);
-        HttpResponse response = transport.post(kickUri, authHeaders, body);
+        Response response = transport.post(kickUri, authHeaders, body);
         if (response.isSuccess()) {
             return;
         }
@@ -201,7 +201,7 @@ public class RoomManagementImpl implements RoomManagement {
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         BanRequest request = new BanRequest(reason, userId);
         String body = codec.serialize(request);
-        HttpResponse response = transport.post(banUri, authHeaders, body);
+        Response response = transport.post(banUri, authHeaders, body);
         if (response.isSuccess()) {
             return;
         }
@@ -214,7 +214,7 @@ public class RoomManagementImpl implements RoomManagement {
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         UnbanRequest request = new UnbanRequest(reason, userId);
         String body = codec.serialize(request);
-        HttpResponse response = transport.post(unbanUri, authHeaders, body);
+        Response response = transport.post(unbanUri, authHeaders, body);
         if (response.isSuccess()) {
             return;
         }
@@ -226,7 +226,7 @@ public class RoomManagementImpl implements RoomManagement {
         URI visibilityUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/directory/list/room/{roomId}", roomId)
                 .build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(visibilityUri, authHeaders);
+        Response response = transport.get(visibilityUri, authHeaders);
         if (response.isSuccess()) {
             VisibilityBody visibility = codec.deserialize(response.body(), VisibilityBody.class);
             return visibility.visibility();
@@ -241,7 +241,7 @@ public class RoomManagementImpl implements RoomManagement {
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         VisibilityBody input = new VisibilityBody(visibility);
         String body = codec.serialize(input);
-        HttpResponse response = transport.put(visibilityUri, authHeaders, body);
+        Response response = transport.put(visibilityUri, authHeaders, body);
         if (response.isSuccess()) {
             return;
         }
@@ -254,7 +254,7 @@ public class RoomManagementImpl implements RoomManagement {
         UpgradeRoomRequest request = new UpgradeRoomRequest(additionalCreators, newVersion);
         String body = codec.serialize(request);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.post(upgradeUri, authHeaders, body);
+        Response response = transport.post(upgradeUri, authHeaders, body);
         if (response.isSuccess()) {
             UpgradeRoomResponse output = codec.deserialize(response.body(), UpgradeRoomResponse.class);
             return new RoomManagementImpl(baseUri, output.replacementRoom(), transport, codec, authentication,
@@ -269,7 +269,7 @@ public class RoomManagementImpl implements RoomManagement {
                 .path("/_matrix/client/v3/rooms/{roomId}/event/{eventId}", roomId, Objects.requireNonNull(eventId))
                 .build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(eventUri, authHeaders);
+        Response response = transport.get(eventUri, authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), ClientEvent.class);
         }
@@ -281,7 +281,7 @@ public class RoomManagementImpl implements RoomManagement {
         URI membersUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/joined_members", roomId)
                 .build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(membersUri, authHeaders);
+        Response response = transport.get(membersUri, authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), JoinedMembersResponse.class).joined();
         }
@@ -301,7 +301,7 @@ public class RoomManagementImpl implements RoomManagement {
             builder.queryParam("not_membership", notMembership.name().toLowerCase(Locale.ROOT));
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(builder.build(), authHeaders);
+        Response response = transport.get(builder.build(), authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), MembersResponse.class).chunk();
         }
@@ -312,7 +312,7 @@ public class RoomManagementImpl implements RoomManagement {
     public List<ClientEvent> getStates() {
         URI statesUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/state", roomId).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(statesUri, authHeaders);
+        Response response = transport.get(statesUri, authHeaders);
         if (response.isSuccess()) {
             return List.of(codec.deserialize(response.body(), ClientEvent[].class));
         }
@@ -327,7 +327,7 @@ public class RoomManagementImpl implements RoomManagement {
                 .path("/_matrix/client/v3/rooms/{roomId}/state/{eventType}/{stateKey}", roomId, eventType, stateKey)
                 .build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(contentUri, authHeaders);
+        Response response = transport.get(contentUri, authHeaders);
         if (response.isSuccess()) {
             Map<String, Object> content = deserializeContent(response.body());
             EventContent mappedContent = eventMapper.map(eventType, content);
@@ -382,7 +382,7 @@ public class RoomManagementImpl implements RoomManagement {
             builder.queryParam("to", to);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(builder.build(), authHeaders);
+        Response response = transport.get(builder.build(), authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), MessagesResponse.class);
         }
@@ -396,7 +396,7 @@ public class RoomManagementImpl implements RoomManagement {
                 .queryParam("dir", Objects.requireNonNull(direction))
                 .queryParam("ts", Objects.requireNonNull(instant).toEpochMilli()).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(timestampUri, authHeaders);
+        Response response = transport.get(timestampUri, authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), TimestampToEventResponse.class);
         }
@@ -408,7 +408,7 @@ public class RoomManagementImpl implements RoomManagement {
         URI initialSyncUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/initialSync", roomId)
                 .build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(initialSyncUri, authHeaders);
+        Response response = transport.get(initialSyncUri, authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), InitialSyncResponse.class);
         }
@@ -424,7 +424,7 @@ public class RoomManagementImpl implements RoomManagement {
                 .build();
         String body = serializeEventContent(content);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.put(stateUri, authHeaders, body);
+        Response response = transport.put(stateUri, authHeaders, body);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), EventIdBody.class).eventId();
         }
@@ -438,7 +438,7 @@ public class RoomManagementImpl implements RoomManagement {
                 roomId, content.eventType(), Objects.requireNonNull(transactionId)).build();
         String body = serializeEventContent(content);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.put(sendUri, authHeaders, body);
+        Response response = transport.put(sendUri, authHeaders, body);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), EventIdBody.class).eventId();
         }
@@ -452,7 +452,7 @@ public class RoomManagementImpl implements RoomManagement {
                 roomId, content.eventType(), Objects.requireNonNull(transactionId)).build();
         String body = serializeEventContent(content);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.put(sendUri, authHeaders, body);
+        Response response = transport.put(sendUri, authHeaders, body);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), EventIdBody.class).eventId();
         }
@@ -465,7 +465,7 @@ public class RoomManagementImpl implements RoomManagement {
                 roomId, Objects.requireNonNull(eventId), Objects.requireNonNull(transactionId)).build();
         String body = codec.serialize(new ReasonBody(reason));
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.put(redactUri, authHeaders, body);
+        Response response = transport.put(redactUri, authHeaders, body);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), EventIdBody.class).eventId();
         }
@@ -483,7 +483,7 @@ public class RoomManagementImpl implements RoomManagement {
             builder.queryParam("limit", limit);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(builder.build(), authHeaders);
+        Response response = transport.get(builder.build(), authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), EventContextResponse.class);
         }
@@ -495,7 +495,7 @@ public class RoomManagementImpl implements RoomManagement {
         URI reportUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/report", roomId).build();
         String body = codec.serialize(new ReportRequest(-100, reason));
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.post(reportUri, authHeaders, body);
+        Response response = transport.post(reportUri, authHeaders, body);
         if (response.isSuccess()) {
             return;
         }
@@ -509,7 +509,7 @@ public class RoomManagementImpl implements RoomManagement {
                 .build();
         String body = codec.serialize(new ReportRequest(-100, reason));
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.post(reportUri, authHeaders, body);
+        Response response = transport.post(reportUri, authHeaders, body);
         if (response.isSuccess()) {
             return;
         }

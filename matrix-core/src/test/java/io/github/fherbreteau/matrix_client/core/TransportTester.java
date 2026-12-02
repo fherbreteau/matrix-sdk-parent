@@ -5,15 +5,15 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
-import io.github.fherbreteau.matrix_client.core.transport.HttpRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Request;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 
-public class TransportTester implements HttpTransport {
+public class TransportTester implements Transport {
 
-    private Map<HttpRequest, HttpResponse> responses = new HashMap<>();
+    private Map<Request, Response> responses = new HashMap<>();
 
-    public void registerRequestResponse(HttpRequest request, HttpResponse response) {
+    public void registerRequestResponse(Request request, Response response) {
         responses.put(request, response);
     }
 
@@ -22,17 +22,17 @@ public class TransportTester implements HttpTransport {
     }
 
     @Override
-    public HttpResponse execute(HttpRequest request) throws MatrixException {
-        HttpResponse found = responses.get(request);
+    public Response execute(Request request) throws MatrixException {
+        Response found = responses.get(request);
         if (found == null) {
-            return new HttpResponse(404, Map.of(), "");
+            return new Response(404, Map.of(), "");
         }
         return found;
     }
 
     @Override
-    public CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
-        HttpResponse response = execute(request);
+    public CompletableFuture<Response> executeAsync(Request request) {
+        Response response = execute(request);
         return CompletableFuture.completedFuture(response);
     }
 }

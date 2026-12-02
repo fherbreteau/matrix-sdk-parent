@@ -10,8 +10,8 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.internal.model.LoginTokenRequest;
 import io.github.fherbreteau.matrix_client.core.internal.model.RoomTagsBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.TagBody;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.account.WhoAmIResponse;
 import io.github.fherbreteau.matrix_client.model.auth.AuthenticationData;
@@ -26,12 +26,12 @@ import io.github.fherbreteau.matrix_client.model.events.account.Tag;
 public class UserDataManagementImpl implements UserDataManagement {
 
     private final URI baseUri;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
 
-    public UserDataManagementImpl(URI baseUri, HttpTransport transport, JsonCodec codec,
+    public UserDataManagementImpl(URI baseUri, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
         this.baseUri = baseUri;
         this.transport = transport;
@@ -45,7 +45,7 @@ public class UserDataManagementImpl implements UserDataManagement {
         URI accountDataUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/user/{userId}/account_data/{type}", authentication.userId(), type).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(accountDataUri, authHeaders);
+        Response response = transport.get(accountDataUri, authHeaders);
         if (response.isSuccess()) {
             return deserializeEventContent(type, response.body());
         }
@@ -58,7 +58,7 @@ public class UserDataManagementImpl implements UserDataManagement {
         URI accountDataUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/user/{userId}/account_data/{type}",
                 authentication.userId(), event.eventType()).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.put(accountDataUri, authHeaders, serializeEventContent(event));
+        Response response = transport.put(accountDataUri, authHeaders, serializeEventContent(event));
         if (response.isSuccess()) {
             return;
         }
@@ -72,7 +72,7 @@ public class UserDataManagementImpl implements UserDataManagement {
                         Objects.requireNonNull(roomId), type)
                 .build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(accountDataUri, authHeaders);
+        Response response = transport.get(accountDataUri, authHeaders);
         if (response.isSuccess()) {
             return deserializeEventContent(type, response.body());
         }
@@ -87,7 +87,7 @@ public class UserDataManagementImpl implements UserDataManagement {
                         Objects.requireNonNull(roomId), event.eventType())
                 .build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.put(accountDataUri, authHeaders, serializeEventContent(event));
+        Response response = transport.put(accountDataUri, authHeaders, serializeEventContent(event));
         if (response.isSuccess()) {
             return;
         }
@@ -99,7 +99,7 @@ public class UserDataManagementImpl implements UserDataManagement {
         URI tagsUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/user/{userId}/rooms/{roomId}/tags", authentication.userId(), roomId).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(tagsUri, authHeaders);
+        Response response = transport.get(tagsUri, authHeaders);
         if (response.isSuccess()) {
             RoomTagsBody result = codec.deserialize(response.body(), RoomTagsBody.class);
             return result.tags();
@@ -114,7 +114,7 @@ public class UserDataManagementImpl implements UserDataManagement {
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         TagBody input = new TagBody(order);
         String body = codec.serialize(input);
-        HttpResponse response = transport.put(tagUri, authHeaders, body);
+        Response response = transport.put(tagUri, authHeaders, body);
         if (response.isSuccess()) {
             return;
         }
@@ -126,7 +126,7 @@ public class UserDataManagementImpl implements UserDataManagement {
         URI tagUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/user/{userId}/rooms/{roomId}/tags/{tag}",
                 authentication.userId(), roomId, tag).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.delete(tagUri, authHeaders);
+        Response response = transport.delete(tagUri, authHeaders);
         if (response.isSuccess()) {
             return;
         }
@@ -139,7 +139,7 @@ public class UserDataManagementImpl implements UserDataManagement {
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         LoginTokenRequest request = new LoginTokenRequest(data);
         String body = codec.serialize(request);
-        HttpResponse response = transport.post(tagUri, authHeaders, body);
+        Response response = transport.post(tagUri, authHeaders, body);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), LoginTokenResponse.class);
         }
@@ -150,7 +150,7 @@ public class UserDataManagementImpl implements UserDataManagement {
     public WhoAmIResponse whoAmI() {
         URI whoAmIUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/whoami").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(whoAmIUri, authHeaders);
+        Response response = transport.get(whoAmIUri, authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), WhoAmIResponse.class);
         }

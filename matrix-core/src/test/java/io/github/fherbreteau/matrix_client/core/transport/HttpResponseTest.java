@@ -10,7 +10,7 @@ class HttpResponseTest {
 
     @Test
     void getsHeaderWithoutCaseSensitivity() {
-        HttpResponse response = new HttpResponse(200, Map.of("Retry-After", "2"), "");
+        Response response = new Response(200, Map.of("Retry-After", "2"), "");
 
         assertThat(response.getHeader("retry-after")).isEqualTo("2");
     }
@@ -18,7 +18,7 @@ class HttpResponseTest {
     @Test
     void defensivelyCopiesBinaryBody() {
         byte[] bytes = { 1, 2, 3 };
-        HttpResponse response = new HttpResponse(200, Map.of(), null, bytes);
+        Response response = new Response(200, Map.of(), null, bytes);
         bytes[0] = 9;
 
         assertThat(response.binaryBody()).containsExactly(1, 2, 3);

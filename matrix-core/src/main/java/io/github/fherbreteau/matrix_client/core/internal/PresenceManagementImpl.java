@@ -7,8 +7,8 @@ import java.util.Objects;
 import io.github.fherbreteau.matrix_client.core.PresenceManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.presence.PresenceResponse;
 import io.github.fherbreteau.matrix_client.model.presence.SetPresenceRequest;
@@ -16,12 +16,12 @@ import io.github.fherbreteau.matrix_client.model.presence.SetPresenceRequest;
 public class PresenceManagementImpl implements PresenceManagement {
 
     private final URI baseUri;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
 
-    public PresenceManagementImpl(URI baseUri, HttpTransport transport, JsonCodec codec,
+    public PresenceManagementImpl(URI baseUri, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
         this.baseUri = baseUri;
         this.transport = transport;
@@ -35,7 +35,7 @@ public class PresenceManagementImpl implements PresenceManagement {
         URI presenceUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/presence/{userId}/status", Objects.requireNonNull(userId)).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(presenceUri, authHeaders);
+        Response response = transport.get(presenceUri, authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), PresenceResponse.class);
         }
@@ -48,7 +48,7 @@ public class PresenceManagementImpl implements PresenceManagement {
                 .path("/_matrix/client/v3/presence/{userId}/status", Objects.requireNonNull(userId)).build();
         String body = codec.serialize(Objects.requireNonNull(request));
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.put(presenceUri, authHeaders, body);
+        Response response = transport.put(presenceUri, authHeaders, body);
         if (response.isSuccess()) {
             return;
         }

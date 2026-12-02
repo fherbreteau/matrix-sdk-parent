@@ -3,7 +3,7 @@ package io.github.fherbreteau.matrix_client.core.auth;
 import java.net.URI;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 
 /**
  * Creates authentication strategies configured for a Matrix homeserver connection.
@@ -22,7 +22,7 @@ public interface MatrixAuthenticationProvider {
      * @param transport transport used for authentication requests
      * @return an authentication strategy
      */
-    public MatrixAuthentication create(URI baseUri, JsonCodec codec, HttpTransport transport);
+    public MatrixAuthentication create(URI baseUri, JsonCodec codec, Transport transport);
 
     /**
      * Creates a provider that authenticates with a username and password.

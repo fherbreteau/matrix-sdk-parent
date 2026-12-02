@@ -13,7 +13,7 @@ import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
  * This SDK SPI has no direct Matrix specification counterpart; individual requests correspond to endpoint definitions
  * in the Client-Server API.
  */
-public interface HttpTransport {
+public interface Transport {
 
     /**
      * Sends a GET request.
@@ -23,8 +23,8 @@ public interface HttpTransport {
      * @return the HTTP response
      * @throws MatrixException if the request cannot be completed
      */
-    default HttpResponse get(URI url, Map<String, String> headers) {
-        return execute(new HttpRequest(HttpMethod.GET, url, headers, null));
+    default Response get(URI url, Map<String, String> headers) {
+        return execute(new Request(Method.GET, url, headers, null));
     }
 
     /**
@@ -36,8 +36,8 @@ public interface HttpTransport {
      * @return the HTTP response
      * @throws MatrixException if the request cannot be completed
      */
-    default HttpResponse post(URI url, Map<String, String> headers, String body) {
-        return execute(new HttpRequest(HttpMethod.POST, url, headers, body));
+    default Response post(URI url, Map<String, String> headers, String body) {
+        return execute(new Request(Method.POST, url, headers, body));
     }
 
     /**
@@ -49,8 +49,8 @@ public interface HttpTransport {
      * @return the HTTP response
      * @throws MatrixException if the request cannot be completed
      */
-    default HttpResponse postBinary(URI url, Map<String, String> headers, byte[] body) {
-        return execute(new HttpRequest(HttpMethod.POST, url, headers, null, body));
+    default Response postBinary(URI url, Map<String, String> headers, byte[] body) {
+        return execute(new Request(Method.POST, url, headers, null, body));
     }
 
     /**
@@ -62,8 +62,8 @@ public interface HttpTransport {
      * @return the HTTP response
      * @throws MatrixException if the request cannot be completed
      */
-    default HttpResponse put(URI url, Map<String, String> headers, String body) {
-        return execute(new HttpRequest(HttpMethod.PUT, url, headers, body));
+    default Response put(URI url, Map<String, String> headers, String body) {
+        return execute(new Request(Method.PUT, url, headers, body));
     }
 
     /**
@@ -75,8 +75,8 @@ public interface HttpTransport {
      * @return the HTTP response
      * @throws MatrixException if the request cannot be completed
      */
-    default HttpResponse putBinary(URI url, Map<String, String> headers, byte[] body) {
-        return execute(new HttpRequest(HttpMethod.PUT, url, headers, null, body));
+    default Response putBinary(URI url, Map<String, String> headers, byte[] body) {
+        return execute(new Request(Method.PUT, url, headers, null, body));
     }
 
     /**
@@ -88,8 +88,8 @@ public interface HttpTransport {
      * @return the HTTP response
      * @throws MatrixException if the request cannot be completed
      */
-    default HttpResponse patch(URI url, Map<String, String> headers, String body) {
-        return execute(new HttpRequest(HttpMethod.PATCH, url, headers, body));
+    default Response patch(URI url, Map<String, String> headers, String body) {
+        return execute(new Request(Method.PATCH, url, headers, body));
     }
 
     /**
@@ -100,8 +100,8 @@ public interface HttpTransport {
      * @return the HTTP response
      * @throws MatrixException if the request cannot be completed
      */
-    default HttpResponse delete(URI url, Map<String, String> headers) {
-        return execute(new HttpRequest(HttpMethod.DELETE, url, headers, null));
+    default Response delete(URI url, Map<String, String> headers) {
+        return execute(new Request(Method.DELETE, url, headers, null));
     }
 
     /**
@@ -111,7 +111,7 @@ public interface HttpTransport {
      * @return the HTTP response
      * @throws MatrixException if the request cannot be completed
      */
-    HttpResponse execute(HttpRequest request) throws MatrixException;
+    Response execute(Request request) throws MatrixException;
 
     /**
      * Sends a GET request asynchronously.
@@ -120,8 +120,8 @@ public interface HttpTransport {
      * @param headers request headers
      * @return a future completed with the HTTP response
      */
-    default CompletableFuture<HttpResponse> getAsync(URI url, Map<String, String> headers) {
-        return executeAsync(new HttpRequest(HttpMethod.GET, url, headers, null));
+    default CompletableFuture<Response> getAsync(URI url, Map<String, String> headers) {
+        return executeAsync(new Request(Method.GET, url, headers, null));
     }
 
     /**
@@ -132,8 +132,8 @@ public interface HttpTransport {
      * @param body    textual request body
      * @return a future completed with the HTTP response
      */
-    default CompletableFuture<HttpResponse> postAsync(URI url, Map<String, String> headers, String body) {
-        return executeAsync(new HttpRequest(HttpMethod.POST, url, headers, body));
+    default CompletableFuture<Response> postAsync(URI url, Map<String, String> headers, String body) {
+        return executeAsync(new Request(Method.POST, url, headers, body));
     }
 
     /**
@@ -144,8 +144,8 @@ public interface HttpTransport {
      * @param body    binary request body
      * @return a future completed with the HTTP response
      */
-    default CompletableFuture<HttpResponse> postBinaryAsync(URI url, Map<String, String> headers, byte[] body) {
-        return executeAsync(new HttpRequest(HttpMethod.POST, url, headers, null, body));
+    default CompletableFuture<Response> postBinaryAsync(URI url, Map<String, String> headers, byte[] body) {
+        return executeAsync(new Request(Method.POST, url, headers, null, body));
     }
 
     /**
@@ -156,8 +156,8 @@ public interface HttpTransport {
      * @param body    textual request body
      * @return a future completed with the HTTP response
      */
-    default CompletableFuture<HttpResponse> putAsync(URI url, Map<String, String> headers, String body) {
-        return executeAsync(new HttpRequest(HttpMethod.PUT, url, headers, body));
+    default CompletableFuture<Response> putAsync(URI url, Map<String, String> headers, String body) {
+        return executeAsync(new Request(Method.PUT, url, headers, body));
     }
 
     /**
@@ -168,8 +168,8 @@ public interface HttpTransport {
      * @param body    binary request body
      * @return a future completed with the HTTP response
      */
-    default CompletableFuture<HttpResponse> putBinaryAsync(URI url, Map<String, String> headers, byte[] body) {
-        return executeAsync(new HttpRequest(HttpMethod.PUT, url, headers, null, body));
+    default CompletableFuture<Response> putBinaryAsync(URI url, Map<String, String> headers, byte[] body) {
+        return executeAsync(new Request(Method.PUT, url, headers, null, body));
     }
 
     /**
@@ -180,8 +180,8 @@ public interface HttpTransport {
      * @param body    textual request body
      * @return a future completed with the HTTP response
      */
-    default CompletableFuture<HttpResponse> patchAsync(URI url, Map<String, String> headers, String body) {
-        return executeAsync(new HttpRequest(HttpMethod.PATCH, url, headers, body));
+    default CompletableFuture<Response> patchAsync(URI url, Map<String, String> headers, String body) {
+        return executeAsync(new Request(Method.PATCH, url, headers, body));
     }
 
     /**
@@ -191,8 +191,8 @@ public interface HttpTransport {
      * @param headers request headers
      * @return a future completed with the HTTP response
      */
-    default CompletableFuture<HttpResponse> deleteAsync(URI url, Map<String, String> headers) {
-        return executeAsync(new HttpRequest(HttpMethod.DELETE, url, headers, null));
+    default CompletableFuture<Response> deleteAsync(URI url, Map<String, String> headers) {
+        return executeAsync(new Request(Method.DELETE, url, headers, null));
     }
 
     /**
@@ -201,5 +201,5 @@ public interface HttpTransport {
      * @param request request to send
      * @return a future completed with the HTTP response
      */
-    CompletableFuture<HttpResponse> executeAsync(HttpRequest request);
+    CompletableFuture<Response> executeAsync(Request request);
 }

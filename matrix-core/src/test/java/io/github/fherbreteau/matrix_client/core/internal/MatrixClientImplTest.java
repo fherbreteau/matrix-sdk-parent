@@ -17,10 +17,10 @@ import io.github.fherbreteau.matrix_client.core.exception.LegacyAuthenticationMa
 import io.github.fherbreteau.matrix_client.core.exception.NotFoundMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.OAuth2AuthenticationMatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
-import io.github.fherbreteau.matrix_client.core.transport.HttpMethod;
-import io.github.fherbreteau.matrix_client.core.transport.HttpRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Method;
+import io.github.fherbreteau.matrix_client.core.transport.Request;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.auth.AuthMetadataResponse;
 import io.github.fherbreteau.matrix_client.model.auth.LoginFlowsResponse;
 import io.github.fherbreteau.matrix_client.model.capabilities.CapabilitiesResponse;
@@ -49,16 +49,16 @@ class MatrixClientImplTest {
         JsonCodecTester codec = new JsonCodecTester();
         TransportTester transport = new TransportTester();
         URI wellKnownUri = URI.create("https://matrix.example/.well-known/matrix/client");
-        transport.registerRequestResponse(new HttpRequest(HttpMethod.GET, wellKnownUri, Map.of(), null),
-                new HttpResponse(200, Map.of(), "missing-home-server"));
+        transport.registerRequestResponse(new Request(Method.GET, wellKnownUri, Map.of(), null),
+                new Response(200, Map.of(), "missing-home-server"));
         codec.registerDeserialization("missing-home-server", new ServerDiscoveryInformation(
                 new ServerDiscoveryInformation.HomeServerInfo(URI.create("https://matrix.example")), null, Map.of()));
         MatrixClientImpl noHomeServer = client(true, codec, transport);
         assertThat(noHomeServer.baseUri()).isEqualTo(BASE);
 
         transport.reset();
-        transport.registerRequestResponse(new HttpRequest(HttpMethod.GET, wellKnownUri, Map.of(), null),
-                new HttpResponse(200, Map.of(), "missing-base-url"));
+        transport.registerRequestResponse(new Request(Method.GET, wellKnownUri, Map.of(), null),
+                new Response(200, Map.of(), "missing-base-url"));
         codec.registerDeserialization("missing-base-url",
                 new ServerDiscoveryInformation(
                         new ServerDiscoveryInformation.HomeServerInfo(URI.create("https://discovered.example")), null,
@@ -67,8 +67,8 @@ class MatrixClientImplTest {
         assertThat(discovered.baseUri()).isEqualTo(URI.create("https://discovered.example"));
 
         transport.reset();
-        transport.registerRequestResponse(new HttpRequest(HttpMethod.GET, wellKnownUri, Map.of(), null),
-                new HttpResponse(503, Map.of(), "unavailable"));
+        transport.registerRequestResponse(new Request(Method.GET, wellKnownUri, Map.of(), null),
+                new Response(503, Map.of(), "unavailable"));
         assertThat(client(true, codec, transport).baseUri()).isEqualTo(BASE);
         assertThat(client(false, codec, transport).baseUri()).isEqualTo(BASE);
     }
@@ -135,8 +135,8 @@ class MatrixClientImplTest {
     void returnsNullForOptionalWellKnownNotFoundAndThrowsForOtherFailures() {
         JsonCodecTester codec = new JsonCodecTester();
         RecordingTransport transport = new RecordingTransport(
-                request -> request.url().getPath().contains("support") ? new HttpResponse(500, Map.of(), "failure")
-                        : new HttpResponse(404, Map.of(), "not-found"));
+                request -> request.url().getPath().contains("support") ? new Response(500, Map.of(), "failure")
+                        : new Response(404, Map.of(), "not-found"));
         codec.registerDeserialization("not-found", new ErrorBody("M_NOT_FOUND", "Not found", null));
         codec.registerDeserialization("failure", new ErrorBody("M_UNKNOWN", "Failure", null));
         MatrixClient client = client(codec, transport);
@@ -147,24 +147,24 @@ class MatrixClientImplTest {
                 .isThrownBy(client::getServerSupportInformation);
     }
 
-    private static MatrixClientImpl client(JsonCodecTester codec, HttpTransport transport) {
+    private static MatrixClientImpl client(JsonCodecTester codec, Transport transport) {
         return new MatrixClientImpl(BASE, false, codec, transport,
                 MatrixAuthenticationProvider.withFixedToken("@alice:example.org", "token"));
     }
 
-    private static MatrixClientImpl client(boolean discover, JsonCodecTester codec, HttpTransport transport) {
+    private static MatrixClientImpl client(boolean discover, JsonCodecTester codec, Transport transport) {
         return new MatrixClientImpl(BASE, discover, codec, transport,
                 MatrixAuthenticationProvider.withFixedToken("@alice:example.org", "token"));
     }
 
-    private static HttpResponse responseFor(HttpRequest request, int status, String body) {
+    private static Response responseFor(Request request, int status, String body) {
         if (request.url().getPath().endsWith("/.well-known/matrix/client")) {
-            return new HttpResponse(status, Map.of(), "ok");
+            return new Response(status, Map.of(), "ok");
         }
-        if (!new HttpResponse(status, Map.of(), "").isSuccess()) {
-            return new HttpResponse(status, Map.of(), body);
+        if (!new Response(status, Map.of(), "").isSuccess()) {
+            return new Response(status, Map.of(), body);
         }
-        return new HttpResponse(status, Map.of(), switch (request.url().getPath()) {
+        return new Response(status, Map.of(), switch (request.url().getPath()) {
         case "/.well-known/matrix/support" -> "support";
         case "/.well-known/matrix/policy_server" -> "policy";
         case "/_matrix/client/versions" -> "versions";
@@ -175,21 +175,21 @@ class MatrixClientImplTest {
         });
     }
 
-    private static final class RecordingTransport implements HttpTransport {
+    private static final class RecordingTransport implements Transport {
 
-        private final java.util.function.Function<HttpRequest, HttpResponse> responder;
+        private final java.util.function.Function<Request, Response> responder;
 
-        private RecordingTransport(java.util.function.Function<HttpRequest, HttpResponse> responder) {
+        private RecordingTransport(java.util.function.Function<Request, Response> responder) {
             this.responder = responder;
         }
 
         @Override
-        public HttpResponse execute(HttpRequest request) {
+        public Response execute(Request request) {
             return responder.apply(request);
         }
 
         @Override
-        public CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
+        public CompletableFuture<Response> executeAsync(Request request) {
             return CompletableFuture.completedFuture(execute(request));
         }
     }

@@ -30,10 +30,10 @@ import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.RegisterAvailableResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.RoomTagsBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.TagBody;
-import io.github.fherbreteau.matrix_client.core.transport.HttpMethod;
-import io.github.fherbreteau.matrix_client.core.transport.HttpRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Method;
+import io.github.fherbreteau.matrix_client.core.transport.Request;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.UserId;
@@ -105,40 +105,39 @@ class ManagementImplementationsTest {
         AccountManagementValidityResponse validity = new AccountManagementValidityResponse(true);
         codec.decoded(AccountManagementValidityResponse.class, validity);
         assertThat(account.isRegistrationTokenValid("a b")).isTrue();
-        assertRequest(HttpMethod.GET,
-                "/root/_matrix/client/v1/register/m.login.registration_token/validity?token=a%20b", null, "optional");
+        assertRequest(Method.GET, "/root/_matrix/client/v1/register/m.login.registration_token/validity?token=a%20b",
+                null, "optional");
 
         ThirdPartyIdentifier identifier = new ThirdPartyIdentifier(Instant.EPOCH, "alice@example.org",
                 ThirdPartyMedium.EMAIL, Instant.EPOCH);
         List<ThirdPartyIdentifier> identifiers = List.of(identifier);
         codec.decoded(AccountManagementThreePidsResponse.class, new AccountManagementThreePidsResponse(identifiers));
         assertThat(account.getThirdPartyIdentifiers()).isEqualTo(identifiers);
-        assertRequest(HttpMethod.GET, "/root/_matrix/client/v3/account/3pid", null, "required");
+        assertRequest(Method.GET, "/root/_matrix/client/v3/account/3pid", null, "required");
 
         EmailValidationRequest emailRequest = new EmailValidationRequest("secret", EmailAddress.of("a@example.org"),
                 null, null, null, 1);
         RequestTokenResponse tokenResponse = new RequestTokenResponse("sid-email", null);
         codec.decoded(RequestTokenResponse.class, tokenResponse).serialized(EmailValidationRequest.class, "email-body");
         assertThat(account.requestEmailValidationToken(emailRequest)).isSameAs(tokenResponse);
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/account/3pid/email/requestToken", "email-body",
-                "optional");
+        assertRequest(Method.POST, "/root/_matrix/client/v3/account/3pid/email/requestToken", "email-body", "optional");
 
         MsisdnValidationRequest phoneRequest = new MsisdnValidationRequest("secret", "US", null, null, null,
                 "+15550001", 2);
         codec.serialized(MsisdnValidationRequest.class, "phone-body");
         assertThat(account.requestMsisdnValidationToken(phoneRequest)).isSameAs(tokenResponse);
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/account/3pid/msisdn/requestToken", "phone-body",
+        assertRequest(Method.POST, "/root/_matrix/client/v3/account/3pid/msisdn/requestToken", "phone-body",
                 "optional");
 
         Add3pidRequest addRequest = new Add3pidRequest(null, "secret", "sid");
         codec.serialized(Add3pidRequest.class, "add-body");
         account.addThirdPartyIdentifier(addRequest);
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/account/3pid/add", "add-body", "required");
+        assertRequest(Method.POST, "/root/_matrix/client/v3/account/3pid/add", "add-body", "required");
 
         Bind3pidRequest bindRequest = new Bind3pidRequest("secret", "id-token", "identity.example.org", "sid");
         codec.serialized(Bind3pidRequest.class, "bind-body");
         account.bindThirdPartyIdentifier(bindRequest);
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/account/3pid/bind", "bind-body", "required");
+        assertRequest(Method.POST, "/root/_matrix/client/v3/account/3pid/bind", "bind-body", "required");
 
         IdServerUnbindResult unbindResult = IdServerUnbindResult.SUCCESS;
         codec.decoded(AccountManagementUnbindResponse.class, new AccountManagementUnbindResponse(unbindResult))
@@ -146,13 +145,13 @@ class ManagementImplementationsTest {
         assertThat(account
                 .deleteThirdPartyIdentifier(new Delete3pidRequest("alice@example.org", null, ThirdPartyMedium.EMAIL)))
                 .isEqualTo(unbindResult);
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/account/3pid/delete", "delete-body", "required");
+        assertRequest(Method.POST, "/root/_matrix/client/v3/account/3pid/delete", "delete-body", "required");
 
         codec.serialized(Unbind3pidRequest.class, "unbind-body");
         assertThat(account
                 .unbindThirdPartyIdentifier(new Unbind3pidRequest("alice@example.org", null, ThirdPartyMedium.EMAIL)))
                 .isEqualTo(unbindResult);
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/account/3pid/unbind", "unbind-body", "required");
+        assertRequest(Method.POST, "/root/_matrix/client/v3/account/3pid/unbind", "unbind-body", "required");
     }
 
     @Test
@@ -165,13 +164,18 @@ class ManagementImplementationsTest {
                 List.of(new AuthenticationResponse.FlowInformation(List.of("m.login.password"))), Map.of(), "session");
         codec.decoded(AuthenticationResponse.class, challenge);
         transport.respond(401, "challenge");
-        assertThatExceptionOfType(AdditionalAuthenticationRequiredException.class)
-                .isThrownBy(() -> account.addThirdPartyIdentifier(new Add3pidRequest(null, "secret", "sid")));
+        Add3pidRequest request = new Add3pidRequest(null, "secret", "sid");
+        assertThatExceptionOfType(AdditionalAuthenticationRequiredException.class).isThrownBy(() -> {
+            account.addThirdPartyIdentifier(request);
+        });
 
         codec.decoded(ErrorBody.class, new ErrorBody("M_LIMIT_EXCEEDED", "Slow down", 1500L));
         transport.respond(429, "rate-limit");
-        assertThatExceptionOfType(RateLimitMatrixException.class).isThrownBy(() -> account.requestEmailValidationToken(
-                new EmailValidationRequest("secret", EmailAddress.of("a@example.org"), null, null, null, 1)));
+        EmailValidationRequest emailRequest = new EmailValidationRequest("secret", EmailAddress.of("a@example.org"),
+                null, null, null, 1);
+        assertThatExceptionOfType(RateLimitMatrixException.class).isThrownBy(() -> {
+            account.requestEmailValidationToken(emailRequest);
+        });
     }
 
     @Test
@@ -181,57 +185,56 @@ class ManagementImplementationsTest {
                 USER_ID);
         codec.serialized(RegisterRequest.class, "register-body").decoded(RegisterResponse.class, registerResponse);
         assertThat(user.registerGuest(registerRequest)).isSameAs(registerResponse);
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/register?kind=guest", "register-body", "optional");
+        assertRequest(Method.POST, "/root/_matrix/client/v3/register?kind=guest", "register-body", "optional");
 
         codec.decoded(RegisterAvailableResponse.class, new RegisterAvailableResponse(true));
         assertThat(user.checkAvailable("alice smith")).isTrue();
-        assertRequest(HttpMethod.GET, "/root/_matrix/client/v3/register/available?username=alice%20smith", null,
+        assertRequest(Method.GET, "/root/_matrix/client/v3/register/available?username=alice%20smith", null,
                 "optional");
 
         RequestTokenResponse tokenResponse = new RequestTokenResponse("sid", URI.create("https://id.example/submit"));
         codec.decoded(RequestTokenResponse.class, tokenResponse).serialized(EmailValidationRequest.class, "email-body");
         assertThat(user.requestTokenForEmail("secret", EmailAddress.of("a@example.org"), null, null, null, 1))
                 .isSameAs(tokenResponse);
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/register/email/requestToken", "email-body", "optional");
+        assertRequest(Method.POST, "/root/_matrix/client/v3/register/email/requestToken", "email-body", "optional");
 
         codec.serialized(MsisdnValidationRequest.class, "phone-body");
         assertThat(user.requestTokenForMsisdn("secret", "US", "+15550001", null, null, null, 1))
                 .isSameAs(tokenResponse);
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/register/msisdn/requestToken", "phone-body",
-                "optional");
+        assertRequest(Method.POST, "/root/_matrix/client/v3/register/msisdn/requestToken", "phone-body", "optional");
 
         AuthenticationData authData = new AuthenticationData("m.login.password", "session", Map.of("password", "pw"));
         codec.serialized(ChangePasswordRequest.class, "password-body");
         user.changePassword(authData, true, "new-password");
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/account/password", "password-body", "optional");
+        assertRequest(Method.POST, "/root/_matrix/client/v3/account/password", "password-body", "optional");
 
         OpenIdTokenResponse openId = new OpenIdTokenResponse("openid", Duration.ofSeconds(60), "example.org", "Bearer");
         codec.decoded(OpenIdTokenResponse.class, openId);
         assertThat(user.requestOpenIdToken(USER_ID)).isSameAs(openId);
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/user/%40alice%3Aexample.org/openid/request_token", "{}",
+        assertRequest(Method.POST, "/root/_matrix/client/v3/user/%40alice%3Aexample.org/openid/request_token", "{}",
                 "required");
 
         codec.serialized(io.github.fherbreteau.matrix_client.core.internal.model.ReportRequest.class, "report-body");
         user.report(USER_ID, "abuse");
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/users/%40alice%3Aexample.org/report", "report-body",
+        assertRequest(Method.POST, "/root/_matrix/client/v3/users/%40alice%3Aexample.org/report", "report-body",
                 "required");
 
         codec.serialized(EmailValidationRequest.class, "reset-email-body");
         assertThat(user.resetPasswordForEmail("secret", EmailAddress.of("a@example.org"), null, null, null, 3))
                 .isSameAs(tokenResponse);
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/account/password/email/requestToken",
-                "reset-email-body", "optional");
+        assertRequest(Method.POST, "/root/_matrix/client/v3/account/password/email/requestToken", "reset-email-body",
+                "optional");
 
         codec.serialized(MsisdnValidationRequest.class, "reset-phone-body");
         assertThat(user.resetPasswordForMsisdn("secret", "US", "+15550001", null, null, null, 4))
                 .isSameAs(tokenResponse);
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/account/password/msisdn/requestToken",
-                "reset-phone-body", "optional");
+        assertRequest(Method.POST, "/root/_matrix/client/v3/account/password/msisdn/requestToken", "reset-phone-body",
+                "optional");
 
         codec.serialized(DeactivateAccountRequest.class, "deactivate-body");
         codec.decoded(DeactivateAccountResponse.class, new DeactivateAccountResponse("success"));
         assertThat(user.deactivateAccount(authData, true, "identity.example.org")).isEqualTo("success");
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/account/deactivate", "deactivate-body", "optional");
+        assertRequest(Method.POST, "/root/_matrix/client/v3/account/deactivate", "deactivate-body", "optional");
     }
 
     @Test
@@ -239,8 +242,10 @@ class ManagementImplementationsTest {
         codec.decoded(AuthenticationResponse.class,
                 new AuthenticationResponse(List.of(), null, null, List.of(), Map.of(), "session"));
         transport.respond(401, "challenge");
-        assertThatExceptionOfType(AdditionalAuthenticationRequiredException.class).isThrownBy(
-                () -> user.register("user", new RegisterRequest(null, null, null, null, null, null, null, null)));
+        RegisterRequest request = new RegisterRequest(null, null, null, null, null, null, null, null);
+        assertThatExceptionOfType(AdditionalAuthenticationRequiredException.class).isThrownBy(() -> {
+            user.register("user", request);
+        });
 
         codec.decoded(ErrorBody.class, new ErrorBody("M_NOT_FOUND", "Missing", null));
         transport.respond(404, "error");
@@ -262,44 +267,42 @@ class ManagementImplementationsTest {
         UnknownEventContent accountContent = (UnknownEventContent) userData.getAccountData("org.example/data");
         assertThat(accountContent.type()).isEqualTo("org.example/data");
         assertThat(accountContent.content()).isEqualTo(content);
-        assertRequest(HttpMethod.GET,
-                "/root/_matrix/client/v3/user/%40alice%3Aexample.org/account_data/org.example%2Fdata", null,
-                "required");
+        assertRequest(Method.GET, "/root/_matrix/client/v3/user/%40alice%3Aexample.org/account_data/org.example%2Fdata",
+                null, "required");
 
         UnknownEventContent event = new UnknownEventContent("org.example.data", content);
         codec.serialized(Map.class, "event-body");
         userData.setAccountData(event);
-        assertRequest(HttpMethod.PUT,
-                "/root/_matrix/client/v3/user/%40alice%3Aexample.org/account_data/org.example.data", "event-body",
-                "required");
+        assertRequest(Method.PUT, "/root/_matrix/client/v3/user/%40alice%3Aexample.org/account_data/org.example.data",
+                "event-body", "required");
 
         codec.decoded(Map.class, content);
         assertThat(((UnknownEventContent) userData.getRoomAccountData(ROOM_ID, "org.example.data")).content())
                 .isEqualTo(content);
-        assertRequest(HttpMethod.GET,
+        assertRequest(Method.GET,
                 "/root/_matrix/client/v3/user/%40alice%3Aexample.org/rooms/%21room%3Aexample.org/account_data/org.example.data",
                 null, "required");
 
         userData.setRoomAccountData(ROOM_ID, event);
-        assertRequest(HttpMethod.PUT,
+        assertRequest(Method.PUT,
                 "/root/_matrix/client/v3/user/%40alice%3Aexample.org/rooms/%21room%3Aexample.org/account_data/org.example.data",
                 "event-body", "required");
 
         Map<String, io.github.fherbreteau.matrix_client.model.events.account.Tag> roomTags = Map.of();
         codec.decoded(RoomTagsBody.class, new RoomTagsBody(roomTags));
         assertThat(userData.getRoomTags(ROOM_ID)).isEqualTo(roomTags);
-        assertRequest(HttpMethod.GET,
+        assertRequest(Method.GET,
                 "/root/_matrix/client/v3/user/%40alice%3Aexample.org/rooms/%21room%3Aexample.org/tags", null,
                 "required");
 
         codec.serialized(TagBody.class, "tag-body");
         userData.addRoomTag(ROOM_ID, "custom tag", 0.25);
-        assertRequest(HttpMethod.PUT,
+        assertRequest(Method.PUT,
                 "/root/_matrix/client/v3/user/%40alice%3Aexample.org/rooms/%21room%3Aexample.org/tags/custom%20tag",
                 "tag-body", "required");
 
         userData.removeRoomTag(ROOM_ID, "custom tag");
-        assertRequest(HttpMethod.DELETE,
+        assertRequest(Method.DELETE,
                 "/root/_matrix/client/v3/user/%40alice%3Aexample.org/rooms/%21room%3Aexample.org/tags/custom%20tag",
                 null, "required");
 
@@ -308,12 +311,12 @@ class ManagementImplementationsTest {
         codec.serialized(io.github.fherbreteau.matrix_client.core.internal.model.LoginTokenRequest.class,
                 "login-token-body").decoded(LoginTokenResponse.class, loginToken);
         assertThat(userData.getLoginToken(authData)).isSameAs(loginToken);
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v1/login/get_token", "login-token-body", "required");
+        assertRequest(Method.POST, "/root/_matrix/client/v1/login/get_token", "login-token-body", "required");
 
         WhoAmIResponse whoAmI = new WhoAmIResponse(null, false, USER_ID);
         codec.decoded(WhoAmIResponse.class, whoAmI);
         assertThat(userData.whoAmI()).isSameAs(whoAmI);
-        assertRequest(HttpMethod.GET, "/root/_matrix/client/v3/account/whoami", null, "required");
+        assertRequest(Method.GET, "/root/_matrix/client/v3/account/whoami", null, "required");
     }
 
     @Test
@@ -327,8 +330,10 @@ class ManagementImplementationsTest {
         codec.decoded(AuthenticationResponse.class,
                 new AuthenticationResponse(List.of(), null, null, List.of(), Map.of(), "session"));
         transport.respond(401, "challenge");
-        assertThatExceptionOfType(AdditionalAuthenticationRequiredException.class)
-                .isThrownBy(() -> userData.getLoginToken(new AuthenticationData("m.login.password", null, Map.of())));
+        AuthenticationData data = new AuthenticationData("m.login.password", null, Map.of());
+        assertThatExceptionOfType(AdditionalAuthenticationRequiredException.class).isThrownBy(() -> {
+            userData.getLoginToken(data);
+        });
     }
 
     @Test
@@ -338,16 +343,16 @@ class ManagementImplementationsTest {
         codec.serialized(UserDirectorySearchRequest.class, "search-body").decoded(UserDirectorySearchResponse.class,
                 searchResponse);
         assertThat(directory.search(search)).isSameAs(searchResponse);
-        assertRequest(HttpMethod.POST, "/root/_matrix/client/v3/user_directory/search", "search-body", "required");
+        assertRequest(Method.POST, "/root/_matrix/client/v3/user_directory/search", "search-body", "required");
 
         MutualRoomsResponse mutualRooms = new MutualRoomsResponse(1, List.of(ROOM_ID), null);
         codec.decoded(MutualRoomsResponse.class, mutualRooms);
         assertThat(directory.getMutualRooms(USER_ID, null, null)).isSameAs(mutualRooms);
-        assertRequest(HttpMethod.GET, "/root/_matrix/client/v1/mutual_rooms?user_id=%40alice%3Aexample.org", null,
+        assertRequest(Method.GET, "/root/_matrix/client/v1/mutual_rooms?user_id=%40alice%3Aexample.org", null,
                 "required");
 
         directory.getMutualRooms(USER_ID, "next page", 20);
-        assertRequest(HttpMethod.GET,
+        assertRequest(Method.GET,
                 "/root/_matrix/client/v1/mutual_rooms?user_id=%40alice%3Aexample.org&from=next%20page&limit=20", null,
                 "required");
     }
@@ -356,42 +361,44 @@ class ManagementImplementationsTest {
     void userDirectoryPropagatesErrors() {
         codec.decoded(ErrorBody.class, new ErrorBody("M_FORBIDDEN", "Denied", null));
         transport.respond(403, "error");
-        assertThatExceptionOfType(ForbiddenMatrixException.class)
-                .isThrownBy(() -> directory.search(new UserDirectorySearchRequest("alice", null)));
+        UserDirectorySearchRequest request = new UserDirectorySearchRequest("alice", null);
+        assertThatExceptionOfType(ForbiddenMatrixException.class).isThrownBy(() -> {
+            directory.search(request);
+        });
 
         transport.respond(403, "error");
         assertThatExceptionOfType(ForbiddenMatrixException.class)
                 .isThrownBy(() -> directory.getMutualRooms(USER_ID, null, null));
     }
 
-    private void assertRequest(HttpMethod method, String relativeUri, String body, String authorization) {
-        HttpRequest request = transport.lastRequest();
+    private void assertRequest(Method method, String relativeUri, String body, String authorization) {
+        Request request = transport.lastRequest();
         assertThat(request.method()).isEqualTo(method);
         assertThat(request.url()).isEqualTo(URI.create("https://matrix.example.org" + relativeUri));
         assertThat(request.body()).isEqualTo(body);
         assertThat(request.headers()).containsEntry("Authorization", authorization);
     }
 
-    private static final class CapturingTransport implements HttpTransport {
-        private final List<HttpRequest> requests = new ArrayList<>();
-        private final Queue<HttpResponse> responses = new ArrayDeque<>();
+    private static final class CapturingTransport implements Transport {
+        private final List<Request> requests = new ArrayList<>();
+        private final Queue<Response> responses = new ArrayDeque<>();
 
         void respond(int status, String body) {
-            responses.add(new HttpResponse(status, Map.of(), body));
+            responses.add(new Response(status, Map.of(), body));
         }
 
-        HttpRequest lastRequest() {
+        Request lastRequest() {
             return requests.get(requests.size() - 1);
         }
 
         @Override
-        public HttpResponse execute(HttpRequest request) {
+        public Response execute(Request request) {
             requests.add(request);
-            return responses.isEmpty() ? new HttpResponse(200, Map.of(), "success") : responses.remove();
+            return responses.isEmpty() ? new Response(200, Map.of(), "success") : responses.remove();
         }
 
         @Override
-        public java.util.concurrent.CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
+        public java.util.concurrent.CompletableFuture<Response> executeAsync(Request request) {
             return java.util.concurrent.CompletableFuture.completedFuture(execute(request));
         }
     }

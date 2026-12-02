@@ -14,7 +14,7 @@ import java.util.Map;
  * @param body       textual response body, or {@code null} when absent
  * @param binaryBody binary response body, or {@code null} when absent; this array is defensively copied
  */
-public record HttpResponse(int statusCode, Map<String, String> headers, String body, byte[] binaryBody) {
+public record Response(int statusCode, Map<String, String> headers, String body, byte[] binaryBody) {
 
     /**
      * Creates a response with a textual body and no binary body.
@@ -23,7 +23,7 @@ public record HttpResponse(int statusCode, Map<String, String> headers, String b
      * @param headers    response headers; {@code null} is treated as an empty map
      * @param body       textual response body, or {@code null} when absent
      */
-    public HttpResponse(int statusCode, Map<String, String> headers, String body) {
+    public Response(int statusCode, Map<String, String> headers, String body) {
         this(statusCode, headers, body, null);
     }
 
@@ -36,7 +36,7 @@ public record HttpResponse(int statusCode, Map<String, String> headers, String b
      * @param binaryBody binary response body, or {@code null} when absent
      * @throws NullPointerException if {@code headers} contains a null key or value
      */
-    public HttpResponse {
+    public Response {
         headers = headers != null ? Map.copyOf(headers) : Map.of();
         binaryBody = binaryBody == null ? null : binaryBody.clone();
     }

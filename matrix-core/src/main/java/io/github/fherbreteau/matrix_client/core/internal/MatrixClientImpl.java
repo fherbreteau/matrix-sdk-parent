@@ -33,8 +33,8 @@ import io.github.fherbreteau.matrix_client.core.exception.OAuth2AuthenticationMa
 import io.github.fherbreteau.matrix_client.core.internal.model.JoinedRoomsResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.ReasonBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.RoomIdBody;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.discovery.VersionsResponse;
 import io.github.fherbreteau.matrix_client.model.events.EventMapper;
 import io.github.fherbreteau.matrix_client.model.capabilities.CapabilitiesResponse;
@@ -58,12 +58,12 @@ public class MatrixClientImpl implements MatrixClient {
     private final URI baseUri;
     private final URI wellknownUri;
     private final JsonCodec codec;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final MatrixAuthentication authentication;
     private final ErrorHandler errorHandler;
     private final EventMapperImpl eventMapper;
 
-    public MatrixClientImpl(URI baseUri, boolean discover, JsonCodec codec, HttpTransport transport,
+    public MatrixClientImpl(URI baseUri, boolean discover, JsonCodec codec, Transport transport,
             MatrixAuthenticationProvider authenticator) {
         this.codec = requireNonNull(codec, "Json codec is required");
         requireNonNull(transport, "Http transport is required");
@@ -76,12 +76,12 @@ public class MatrixClientImpl implements MatrixClient {
         eventMapper = new EventMapperImpl(codec);
     }
 
-    private static URI resolveBaseUri(boolean discover, URI baseUri, JsonCodec codec, HttpTransport transport) {
+    private static URI resolveBaseUri(boolean discover, URI baseUri, JsonCodec codec, Transport transport) {
         if (!discover) {
             return baseUri;
         }
         URI discoveryUri = UriBuilder.fromBase(baseUri).path("/.well-known/matrix/client").build();
-        HttpResponse response = transport.get(discoveryUri, null);
+        Response response = transport.get(discoveryUri, null);
         if (response.isSuccess()) {
             ServerDiscoveryInformation wellknown = codec.deserialize(response.body(), ServerDiscoveryInformation.class);
             ServerDiscoveryInformation.HomeServerInfo server = wellknown.homeServer();
@@ -109,7 +109,7 @@ public class MatrixClientImpl implements MatrixClient {
     @Override
     public ServerDiscoveryInformation getServerDiscoveryInformation() {
         URI discoveryUri = UriBuilder.fromBase(wellknownUri).path("/.well-known/matrix/client").build();
-        HttpResponse response = transport.get(discoveryUri, null);
+        Response response = transport.get(discoveryUri, null);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), ServerDiscoveryInformation.class);
         }
@@ -119,7 +119,7 @@ public class MatrixClientImpl implements MatrixClient {
     @Override
     public ServerSupportInformation getServerSupportInformation() {
         URI supportUri = UriBuilder.fromBase(wellknownUri).path("/.well-known/matrix/support").build();
-        HttpResponse response = transport.get(supportUri, null);
+        Response response = transport.get(supportUri, null);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), ServerSupportInformation.class);
         }
@@ -129,7 +129,7 @@ public class MatrixClientImpl implements MatrixClient {
     @Override
     public PolicyServerInformation getPolicyServer() {
         URI supportUri = UriBuilder.fromBase(wellknownUri).path("/.well-known/matrix/policy_server").build();
-        HttpResponse response = transport.get(supportUri, null);
+        Response response = transport.get(supportUri, null);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), PolicyServerInformation.class);
         }
@@ -140,7 +140,7 @@ public class MatrixClientImpl implements MatrixClient {
     public VersionsResponse getVersions() {
         URI versionsUri = UriBuilder.fromBase(baseUri).path("_matrix/client/versions").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
-        HttpResponse response = transport.get(versionsUri, authHeaders);
+        Response response = transport.get(versionsUri, authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), VersionsResponse.class);
         }
@@ -151,7 +151,7 @@ public class MatrixClientImpl implements MatrixClient {
     public CapabilitiesResponse getCapabilities() {
         URI capabilityUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/capabilities").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
-        HttpResponse response = transport.get(capabilityUri, authHeaders);
+        Response response = transport.get(capabilityUri, authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), CapabilitiesResponse.class);
         }
@@ -162,7 +162,7 @@ public class MatrixClientImpl implements MatrixClient {
     public LoginFlowsResponse getLegacyLogins() {
         URI loginUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/login").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
-        HttpResponse response = transport.get(loginUri, authHeaders);
+        Response response = transport.get(loginUri, authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), LoginFlowsResponse.class);
         } else if (response.isNotFound()) {
@@ -174,7 +174,7 @@ public class MatrixClientImpl implements MatrixClient {
     @Override
     public AuthMetadataResponse getAuthMetadata() {
         URI authmetadataUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v1/auth_metadata").build();
-        HttpResponse response = transport.get(authmetadataUri, null);
+        Response response = transport.get(authmetadataUri, null);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), AuthMetadataResponse.class);
         } else if (response.isNotFound()) {
@@ -268,7 +268,7 @@ public class MatrixClientImpl implements MatrixClient {
         URI createRoomUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/createRoom").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(createRoomRequest);
-        HttpResponse response = transport.post(createRoomUri, authHeaders, body);
+        Response response = transport.post(createRoomUri, authHeaders, body);
         if (response.isSuccess()) {
             RoomId roomId = codec.deserialize(response.body(), RoomIdBody.class).roomId();
             return createRoomManagement(roomId);
@@ -286,7 +286,7 @@ public class MatrixClientImpl implements MatrixClient {
         URI aliasUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/directory/room/{roomAlias}", roomAlias)
                 .build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(aliasUri, authHeaders);
+        Response response = transport.get(aliasUri, authHeaders);
         if (response.isSuccess()) {
             RoomId roomId = codec.deserialize(response.body(), RoomIdBody.class).roomId();
             return createRoomManagement(roomId);
@@ -298,7 +298,7 @@ public class MatrixClientImpl implements MatrixClient {
     public List<RoomManagement> getJoinedRooms() {
         URI joinedRoomUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/joined_rooms").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(joinedRoomUri, authHeaders);
+        Response response = transport.get(joinedRoomUri, authHeaders);
         if (response.isSuccess()) {
             JoinedRoomsResponse roomsResponse = codec.deserialize(response.body(), JoinedRoomsResponse.class);
             return roomsResponse.joinedRooms().stream().map(this::createRoomManagement).toList();
@@ -320,7 +320,7 @@ public class MatrixClientImpl implements MatrixClient {
             builder.queryParam("since", since);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(builder.build(), authHeaders);
+        Response response = transport.get(builder.build(), authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), PublicRoomsResponse.class);
         }
@@ -335,7 +335,7 @@ public class MatrixClientImpl implements MatrixClient {
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(publicRoomsRequest);
-        HttpResponse response = transport.post(builder.build(), authHeaders, body);
+        Response response = transport.post(builder.build(), authHeaders, body);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), PublicRoomsResponse.class);
         }
@@ -350,7 +350,7 @@ public class MatrixClientImpl implements MatrixClient {
             builder.queryParam("via", via);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(builder.build(), authHeaders);
+        Response response = transport.get(builder.build(), authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), RoomSummaryResponse.class);
         }
@@ -368,7 +368,7 @@ public class MatrixClientImpl implements MatrixClient {
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         JoinRoomRequest request = new JoinRoomRequest(reason, thirdPartySigned);
         String body = codec.serialize(request);
-        HttpResponse response = transport.post(builder.build(), authHeaders, body);
+        Response response = transport.post(builder.build(), authHeaders, body);
         if (response.isSuccess()) {
             RoomId roomId = codec.deserialize(response.body(), RoomIdBody.class).roomId();
             return createRoomManagement(roomId);
@@ -386,7 +386,7 @@ public class MatrixClientImpl implements MatrixClient {
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         ReasonBody request = new ReasonBody(reason);
         String body = codec.serialize(request);
-        HttpResponse response = transport.post(builder.build(), authHeaders, body);
+        Response response = transport.post(builder.build(), authHeaders, body);
         if (response.isSuccess()) {
             RoomId roomId = codec.deserialize(response.body(), RoomIdBody.class).roomId();
             return createRoomManagement(roomId);
@@ -415,7 +415,7 @@ public class MatrixClientImpl implements MatrixClient {
     private void logout(String path) {
         URI logoutUri = UriBuilder.fromBase(baseUri).path(path).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.post(logoutUri, authHeaders, null);
+        Response response = transport.post(logoutUri, authHeaders, null);
         if (!response.isSuccess()) {
             throw errorHandler.handleException(response);
         }

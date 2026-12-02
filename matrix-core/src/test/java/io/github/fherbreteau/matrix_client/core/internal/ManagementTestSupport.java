@@ -12,9 +12,9 @@ import org.junit.jupiter.api.BeforeEach;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
-import io.github.fherbreteau.matrix_client.core.transport.HttpRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Request;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.UserId;
 
 abstract class ManagementTestSupport {
@@ -43,18 +43,18 @@ abstract class ManagementTestSupport {
         codec.values.put(ErrorBody.class, new ErrorBody("M_FORBIDDEN", "denied", null));
     }
 
-    static final class RecordingTransport implements HttpTransport {
-        HttpRequest request;
-        HttpResponse response = new HttpResponse(200, Map.of(), "ok");
+    static final class RecordingTransport implements Transport {
+        Request request;
+        Response response = new Response(200, Map.of(), "ok");
 
         @Override
-        public HttpResponse execute(HttpRequest request) {
+        public Response execute(Request request) {
             this.request = request;
             return response;
         }
 
         @Override
-        public CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
+        public CompletableFuture<Response> executeAsync(Request request) {
             this.request = request;
             return CompletableFuture.completedFuture(response);
         }
@@ -79,6 +79,6 @@ abstract class ManagementTestSupport {
     }
 
     void failWithForbidden() {
-        transport.response = new HttpResponse(403, Map.of(), "error");
+        transport.response = new Response(403, Map.of(), "error");
     }
 }

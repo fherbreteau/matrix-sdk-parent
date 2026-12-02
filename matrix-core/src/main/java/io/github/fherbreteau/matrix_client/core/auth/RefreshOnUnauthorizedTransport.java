@@ -6,9 +6,9 @@ import java.util.concurrent.CompletableFuture;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
-import io.github.fherbreteau.matrix_client.core.transport.HttpRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Request;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 
 /**
  * Retries requests once with refreshed credentials after an {@code M_UNKNOWN_TOKEN} response.
@@ -19,14 +19,13 @@ import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
  *
  * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3refresh POST /_matrix/client/v3/refresh
  */
-public final class RefreshOnUnauthorizedTransport implements HttpTransport {
+public final class RefreshOnUnauthorizedTransport implements Transport {
 
-    private final HttpTransport delegate;
+    private final Transport delegate;
     private final MatrixAuthentication authentication;
     private final JsonCodec codec;
 
-    private RefreshOnUnauthorizedTransport(HttpTransport delegate, MatrixAuthentication authentication,
-            JsonCodec codec) {
+    private RefreshOnUnauthorizedTransport(Transport delegate, MatrixAuthentication authentication, JsonCodec codec) {
         this.delegate = delegate;
         this.authentication = authentication;
         this.codec = codec;
@@ -40,7 +39,7 @@ public final class RefreshOnUnauthorizedTransport implements HttpTransport {
      * @param codec          codec used to inspect Matrix error responses
      * @return a refreshing wrapper for login authentication, or {@code delegate} for other strategies
      */
-    public static HttpTransport wrap(HttpTransport delegate, MatrixAuthentication authentication, JsonCodec codec) {
+    public static Transport wrap(Transport delegate, MatrixAuthentication authentication, JsonCodec codec) {
         if (authentication instanceof LoginMatrixAuthentication loginAuthentication) {
             return new RefreshOnUnauthorizedTransport(delegate, loginAuthentication, codec);
         }
@@ -55,8 +54,8 @@ public final class RefreshOnUnauthorizedTransport implements HttpTransport {
      * @throws RuntimeException if sending the request or refreshing credentials fails
      */
     @Override
-    public HttpResponse execute(HttpRequest request) {
-        HttpResponse response = delegate.execute(request);
+    public Response execute(Request request) {
+        Response response = delegate.execute(request);
         if (!isUnknownToken(response)) {
             return response;
         }
@@ -66,8 +65,8 @@ public final class RefreshOnUnauthorizedTransport implements HttpTransport {
         }
         Map<String, String> headers = new HashMap<>(request.headers());
         headers.putAll(authentication.buildAuthenticationHeaders(false));
-        return delegate.execute(
-                new HttpRequest(request.method(), request.url(), headers, request.body(), request.binaryBody()));
+        return delegate
+                .execute(new Request(request.method(), request.url(), headers, request.body(), request.binaryBody()));
     }
 
     /**
@@ -78,7 +77,7 @@ public final class RefreshOnUnauthorizedTransport implements HttpTransport {
      * @return a future completed with the original response or the response from the retry
      */
     @Override
-    public CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
+    public CompletableFuture<Response> executeAsync(Request request) {
         return delegate.executeAsync(request).thenCompose(response -> {
             if (!isUnknownToken(response)) {
                 return CompletableFuture.completedFuture(response);
@@ -90,14 +89,14 @@ public final class RefreshOnUnauthorizedTransport implements HttpTransport {
                 }
                 Map<String, String> headers = new HashMap<>(request.headers());
                 headers.putAll(authentication.buildAuthenticationHeaders(false));
-                HttpRequest retry = new HttpRequest(request.method(), request.url(), headers, request.body(),
+                Request retry = new Request(request.method(), request.url(), headers, request.body(),
                         request.binaryBody());
                 return delegate.executeAsync(retry);
             });
         });
     }
 
-    private boolean isUnknownToken(HttpResponse response) {
+    private boolean isUnknownToken(Response response) {
         if (response.statusCode() != 401 || response.body() == null || response.body().isBlank()) {
             return false;
         }

@@ -7,7 +7,7 @@ package io.github.fherbreteau.matrix_client.core.transport;
  * This SDK abstraction has no single Matrix specification counterpart; endpoint definitions specify the method for each
  * operation.
  */
-public enum HttpMethod {
+public enum Method {
     /** Retrieves a resource without modifying it. */
     GET,
     /** Submits a request, commonly to create or process a resource. */

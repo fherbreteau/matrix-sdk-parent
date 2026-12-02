@@ -90,7 +90,7 @@ class EncryptionManagementImplTest extends ManagementTestSupport {
         failWithForbidden();
         assertThatThrownBy(management::getKeyUploadStatus).isInstanceOf(ForbiddenMatrixException.class);
         assertThatThrownBy(() -> management.deleteRoomKeys("v1", null)).isInstanceOf(ForbiddenMatrixException.class);
-        transport.response = new io.github.fherbreteau.matrix_client.core.transport.HttpResponse(200, Map.of(), "ok");
+        transport.response = new io.github.fherbreteau.matrix_client.core.transport.Response(200, Map.of(), "ok");
         codec.values.put(RoomKeysUpdateResponse.class, new RoomKeysUpdateResponse("etag", 1));
         management.deleteRoomKeys("v1", "e tag");
         assertThat(transport.request.url().getRawQuery()).isEqualTo("version=v1&etag=e%20tag");

@@ -6,8 +6,8 @@ import java.util.Map;
 import io.github.fherbreteau.matrix_client.core.UserDirectoryManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.room.MutualRoomsResponse;
 import io.github.fherbreteau.matrix_client.model.userdirectory.UserDirectorySearchRequest;
@@ -16,12 +16,12 @@ import io.github.fherbreteau.matrix_client.model.userdirectory.UserDirectorySear
 public class UserDirectoryManagementImpl implements UserDirectoryManagement {
 
     private final URI baseUri;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
 
-    public UserDirectoryManagementImpl(URI baseUri, HttpTransport transport, JsonCodec codec,
+    public UserDirectoryManagementImpl(URI baseUri, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
         this.baseUri = baseUri;
         this.transport = transport;
@@ -35,7 +35,7 @@ public class UserDirectoryManagementImpl implements UserDirectoryManagement {
         URI searchUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/user_directory/search").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(request);
-        HttpResponse response = transport.post(searchUri, authHeaders, body);
+        Response response = transport.post(searchUri, authHeaders, body);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), UserDirectorySearchResponse.class);
         }
@@ -53,7 +53,7 @@ public class UserDirectoryManagementImpl implements UserDirectoryManagement {
             builder.queryParam("limit", limit);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(builder.build(), authHeaders);
+        Response response = transport.get(builder.build(), authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), MutualRoomsResponse.class);
         }

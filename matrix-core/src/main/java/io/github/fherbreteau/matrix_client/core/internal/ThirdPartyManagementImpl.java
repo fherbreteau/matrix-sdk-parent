@@ -10,8 +10,8 @@ import java.util.Objects;
 import io.github.fherbreteau.matrix_client.core.ThirdPartyManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.thirdparty.Protocol;
@@ -21,12 +21,12 @@ import io.github.fherbreteau.matrix_client.model.thirdparty.ThirdPartyUser;
 public class ThirdPartyManagementImpl implements ThirdPartyManagement {
 
     private final URI baseUri;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
 
-    public ThirdPartyManagementImpl(URI baseUri, HttpTransport transport, JsonCodec codec,
+    public ThirdPartyManagementImpl(URI baseUri, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
         this.baseUri = baseUri;
         this.transport = transport;
@@ -39,7 +39,7 @@ public class ThirdPartyManagementImpl implements ThirdPartyManagement {
     @SuppressWarnings("unchecked")
     public Map<String, Protocol> getProtocols() {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/thirdparty/protocols").build();
-        HttpResponse response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
+        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
         if (response.isSuccess()) {
             Map<String, Object> values = codec.deserialize(response.body(), Map.class);
             Map<String, Protocol> protocols = new LinkedHashMap<>();
@@ -54,7 +54,7 @@ public class ThirdPartyManagementImpl implements ThirdPartyManagement {
     public Protocol getProtocol(String protocol) {
         URI uri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/thirdparty/protocol/{protocol}", Objects.requireNonNull(protocol)).build();
-        HttpResponse response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
+        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), Protocol.class);
         }
@@ -92,7 +92,7 @@ public class ThirdPartyManagementImpl implements ThirdPartyManagement {
     }
 
     private List<ThirdPartyLocation> getLocations(UriBuilder builder) {
-        HttpResponse response = transport.get(builder.build(), authentication.buildAuthenticationHeaders(true));
+        Response response = transport.get(builder.build(), authentication.buildAuthenticationHeaders(true));
         if (response.isSuccess()) {
             return deserializeList(response.body(), ThirdPartyLocation.class);
         }
@@ -100,7 +100,7 @@ public class ThirdPartyManagementImpl implements ThirdPartyManagement {
     }
 
     private List<ThirdPartyUser> getUsers(UriBuilder builder) {
-        HttpResponse response = transport.get(builder.build(), authentication.buildAuthenticationHeaders(true));
+        Response response = transport.get(builder.build(), authentication.buildAuthenticationHeaders(true));
         if (response.isSuccess()) {
             return deserializeList(response.body(), ThirdPartyUser.class);
         }

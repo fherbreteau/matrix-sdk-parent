@@ -10,8 +10,8 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.internal.model.AccountManagementThreePidsResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.AccountManagementUnbindResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.AccountManagementValidityResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.account.Add3pidRequest;
 import io.github.fherbreteau.matrix_client.model.account.Bind3pidRequest;
 import io.github.fherbreteau.matrix_client.model.account.Delete3pidRequest;
@@ -25,12 +25,12 @@ import io.github.fherbreteau.matrix_client.model.account.Unbind3pidRequest;
 public class AccountManagementImpl implements AccountManagement {
 
     private final URI baseUri;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
 
-    public AccountManagementImpl(URI baseUri, HttpTransport transport, JsonCodec codec,
+    public AccountManagementImpl(URI baseUri, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
         this.baseUri = Objects.requireNonNull(baseUri);
         this.transport = Objects.requireNonNull(transport);
@@ -43,7 +43,7 @@ public class AccountManagementImpl implements AccountManagement {
     public boolean isRegistrationTokenValid(String token) {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v1/register/m.login.registration_token/validity")
                 .queryParam("token", Objects.requireNonNull(token)).build();
-        HttpResponse response = transport.get(uri, authentication.buildAuthenticationHeaders(false));
+        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(false));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), AccountManagementValidityResponse.class).valid();
         }
@@ -53,7 +53,7 @@ public class AccountManagementImpl implements AccountManagement {
     @Override
     public List<ThirdPartyIdentifier> getThirdPartyIdentifiers() {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/3pid").build();
-        HttpResponse response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
+        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), AccountManagementThreePidsResponse.class).threepids();
         }
@@ -63,7 +63,7 @@ public class AccountManagementImpl implements AccountManagement {
     @Override
     public RequestTokenResponse requestEmailValidationToken(EmailValidationRequest request) {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/3pid/email/requestToken").build();
-        HttpResponse response = transport.post(uri, authentication.buildAuthenticationHeaders(false),
+        Response response = transport.post(uri, authentication.buildAuthenticationHeaders(false),
                 codec.serialize(Objects.requireNonNull(request)));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), RequestTokenResponse.class);
@@ -74,7 +74,7 @@ public class AccountManagementImpl implements AccountManagement {
     @Override
     public RequestTokenResponse requestMsisdnValidationToken(MsisdnValidationRequest request) {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/3pid/msisdn/requestToken").build();
-        HttpResponse response = transport.post(uri, authentication.buildAuthenticationHeaders(false),
+        Response response = transport.post(uri, authentication.buildAuthenticationHeaders(false),
                 codec.serialize(Objects.requireNonNull(request)));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), RequestTokenResponse.class);
@@ -85,7 +85,7 @@ public class AccountManagementImpl implements AccountManagement {
     @Override
     public void addThirdPartyIdentifier(Add3pidRequest request) {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/3pid/add").build();
-        HttpResponse response = transport.post(uri, authentication.buildAuthenticationHeaders(true),
+        Response response = transport.post(uri, authentication.buildAuthenticationHeaders(true),
                 codec.serialize(Objects.requireNonNull(request)));
         if (response.isSuccess()) {
             return;
@@ -96,7 +96,7 @@ public class AccountManagementImpl implements AccountManagement {
     @Override
     public void bindThirdPartyIdentifier(Bind3pidRequest request) {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/3pid/bind").build();
-        HttpResponse response = transport.post(uri, authentication.buildAuthenticationHeaders(true),
+        Response response = transport.post(uri, authentication.buildAuthenticationHeaders(true),
                 codec.serialize(Objects.requireNonNull(request)));
         if (response.isSuccess()) {
             return;
@@ -107,7 +107,7 @@ public class AccountManagementImpl implements AccountManagement {
     @Override
     public IdServerUnbindResult deleteThirdPartyIdentifier(Delete3pidRequest request) {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/3pid/delete").build();
-        HttpResponse response = transport.post(uri, authentication.buildAuthenticationHeaders(true),
+        Response response = transport.post(uri, authentication.buildAuthenticationHeaders(true),
                 codec.serialize(Objects.requireNonNull(request)));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), AccountManagementUnbindResponse.class).idServerUnbindResult();
@@ -118,7 +118,7 @@ public class AccountManagementImpl implements AccountManagement {
     @Override
     public IdServerUnbindResult unbindThirdPartyIdentifier(Unbind3pidRequest request) {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/3pid/unbind").build();
-        HttpResponse response = transport.post(uri, authentication.buildAuthenticationHeaders(true),
+        Response response = transport.post(uri, authentication.buildAuthenticationHeaders(true),
                 codec.serialize(Objects.requireNonNull(request)));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), AccountManagementUnbindResponse.class).idServerUnbindResult();

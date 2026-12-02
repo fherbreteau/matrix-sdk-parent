@@ -16,7 +16,7 @@ import java.util.Map;
  * @param body       textual request body, or {@code null} when absent
  * @param binaryBody binary request body, or {@code null} when absent; this array is defensively copied
  */
-public record HttpRequest(HttpMethod method, URI url, Map<String, String> headers, String body, byte[] binaryBody) {
+public record Request(Method method, URI url, Map<String, String> headers, String body, byte[] binaryBody) {
 
     /**
      * Creates a request with a textual body and no binary body.
@@ -26,7 +26,7 @@ public record HttpRequest(HttpMethod method, URI url, Map<String, String> header
      * @param headers request headers; {@code null} is treated as an empty map
      * @param body    textual request body, or {@code null} when absent
      */
-    public HttpRequest(HttpMethod method, URI url, Map<String, String> headers, String body) {
+    public Request(Method method, URI url, Map<String, String> headers, String body) {
         this(method, url, headers, body, null);
     }
 
@@ -41,7 +41,7 @@ public record HttpRequest(HttpMethod method, URI url, Map<String, String> header
      * @throws IllegalArgumentException if both textual and binary bodies are provided
      * @throws NullPointerException     if {@code headers} contains a null key or value
      */
-    public HttpRequest {
+    public Request {
         headers = headers != null ? Map.copyOf(headers) : Map.of();
         binaryBody = binaryBody == null ? null : binaryBody.clone();
         if (body != null && binaryBody != null) {

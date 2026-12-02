@@ -8,20 +8,20 @@ import java.util.Objects;
 import io.github.fherbreteau.matrix_client.core.ProfileManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.profile.UserProfileResponse;
 
 public class ProfileManagementImpl implements ProfileManagement {
 
     private final URI baseUri;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
 
-    public ProfileManagementImpl(URI baseUri, HttpTransport transport, JsonCodec codec,
+    public ProfileManagementImpl(URI baseUri, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
         this.baseUri = baseUri;
         this.transport = transport;
@@ -35,7 +35,7 @@ public class ProfileManagementImpl implements ProfileManagement {
         URI profileUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/profile/{userId}", Objects.requireNonNull(userId)).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
-        HttpResponse response = transport.get(profileUri, authHeaders);
+        Response response = transport.get(profileUri, authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), UserProfileResponse.class);
         }
@@ -48,7 +48,7 @@ public class ProfileManagementImpl implements ProfileManagement {
         URI profileUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/profile/{userId}/{keyName}",
                 Objects.requireNonNull(userId), Objects.requireNonNull(keyName)).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
-        HttpResponse response = transport.get(profileUri, authHeaders);
+        Response response = transport.get(profileUri, authHeaders);
         if (response.isSuccess()) {
             Map<String, Object> body = codec.deserialize(response.body(), Map.class);
             return body.get(keyName);
@@ -64,7 +64,7 @@ public class ProfileManagementImpl implements ProfileManagement {
         body.put(keyName, value);
         String requestBody = codec.serialize(body);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.put(profileUri, authHeaders, requestBody);
+        Response response = transport.put(profileUri, authHeaders, requestBody);
         if (response.isSuccess()) {
             return;
         }
@@ -76,7 +76,7 @@ public class ProfileManagementImpl implements ProfileManagement {
         URI profileUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/profile/{userId}/{keyName}",
                 Objects.requireNonNull(userId), Objects.requireNonNull(keyName)).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.delete(profileUri, authHeaders);
+        Response response = transport.delete(profileUri, authHeaders);
         if (response.isSuccess()) {
             return;
         }

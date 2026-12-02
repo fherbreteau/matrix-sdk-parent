@@ -17,9 +17,9 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.exception.ForbiddenMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.UnauthorizedMatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
-import io.github.fherbreteau.matrix_client.core.transport.HttpRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Request;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.auth.LoginResponse;
@@ -111,7 +111,7 @@ class LoginMatrixAuthenticationTest {
 
     @Test
     void loginAuthenticationLogsInOnRequiredHeadersAndDoesNotRelogin() {
-        RecordingTransport transport = new RecordingTransport(request -> new HttpResponse(200, Map.of(), "login"));
+        RecordingTransport transport = new RecordingTransport(request -> new Response(200, Map.of(), "login"));
         LoginMatrixAuthentication authentication = authentication(transport, false, codec());
 
         assertThat(authentication.buildAuthenticationHeaders(false)).isEmpty();
@@ -126,14 +126,14 @@ class LoginMatrixAuthenticationTest {
 
     @Test
     void loginAuthenticationSurfacesLoginAndRefreshErrors() {
-        RecordingTransport loginFailure = new RecordingTransport(request -> new HttpResponse(401, Map.of(), "error"));
+        RecordingTransport loginFailure = new RecordingTransport(request -> new Response(401, Map.of(), "error"));
         LoginMatrixAuthentication failedLogin = authentication(loginFailure, true, codec());
         assertThatExceptionOfType(UnauthorizedMatrixException.class)
                 .isThrownBy(() -> failedLogin.buildAuthenticationHeaders(true));
 
         RecordingTransport refreshFailure = new RecordingTransport(
-                request -> request.url().getPath().endsWith("/login") ? new HttpResponse(200, Map.of(), "login")
-                        : new HttpResponse(401, Map.of(), "error"));
+                request -> request.url().getPath().endsWith("/login") ? new Response(200, Map.of(), "login")
+                        : new Response(401, Map.of(), "error"));
         LoginMatrixAuthentication failedRefresh = authentication(refreshFailure, true, codec());
         Map<String, String> headers = failedRefresh.buildAuthenticationHeaders(true);
         assertThatExceptionOfType(UnauthorizedMatrixException.class)
@@ -142,7 +142,7 @@ class LoginMatrixAuthenticationTest {
 
     @Test
     void refreshRequiresTheCurrentBearerTokenAndReusesAnUnchangedRefreshToken() {
-        RecordingTransport transport = new RecordingTransport(request -> new HttpResponse(200, Map.of(),
+        RecordingTransport transport = new RecordingTransport(request -> new Response(200, Map.of(),
                 request.url().getPath().endsWith("/login") ? "login" : "refresh"));
         LoginMatrixAuthentication authentication = authentication(transport, true, codec());
         Map<String, String> currentHeaders = authentication.buildAuthenticationHeaders(true);
@@ -158,7 +158,7 @@ class LoginMatrixAuthenticationTest {
 
     @Test
     void asynchronousUnauthorizedRefreshReturnsNullWhenItCannotRefresh() {
-        RecordingTransport transport = new RecordingTransport(request -> new HttpResponse(200, Map.of(), "login"));
+        RecordingTransport transport = new RecordingTransport(request -> new Response(200, Map.of(), "login"));
         LoginMatrixAuthentication authentication = authentication(transport, false, codec());
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
 
@@ -171,9 +171,9 @@ class LoginMatrixAuthenticationTest {
         AtomicInteger call = new AtomicInteger();
         RecordingTransport transport = new RecordingTransport(request -> {
             if (request.url().getPath().endsWith("/login")) {
-                return new HttpResponse(200, Map.of(), "login");
+                return new Response(200, Map.of(), "login");
             }
-            return new HttpResponse(call.incrementAndGet() == 1 ? 200 : 403, Map.of(), call.get() == 1 ? "" : "error");
+            return new Response(call.incrementAndGet() == 1 ? 200 : 403, Map.of(), call.get() == 1 ? "" : "error");
         });
         LoginMatrixAuthentication authentication = authentication(transport, true, codec());
         authentication.buildAuthenticationHeaders(true);
@@ -220,23 +220,23 @@ class LoginMatrixAuthenticationTest {
                 DeviceId.of("DEVICE"), null, null);
     }
 
-    private static final class RecordingTransport implements HttpTransport {
+    private static final class RecordingTransport implements Transport {
 
-        private final Function<HttpRequest, HttpResponse> response;
-        private final List<HttpRequest> requests = new ArrayList<>();
+        private final Function<Request, Response> response;
+        private final List<Request> requests = new ArrayList<>();
 
-        private RecordingTransport(Function<HttpRequest, HttpResponse> response) {
+        private RecordingTransport(Function<Request, Response> response) {
             this.response = response;
         }
 
         @Override
-        public HttpResponse execute(HttpRequest request) {
+        public Response execute(Request request) {
             requests.add(request);
             return response.apply(request);
         }
 
         @Override
-        public CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
+        public CompletableFuture<Response> executeAsync(Request request) {
             return CompletableFuture.completedFuture(execute(request));
         }
     }

@@ -7,21 +7,20 @@ import java.util.Objects;
 import io.github.fherbreteau.matrix_client.core.SpaceManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.space.SpaceHierarchyResponse;
 
 public class SpaceManagementImpl implements SpaceManagement {
 
     private final URI baseUri;
-    private final HttpTransport transport;
+    private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
 
-    public SpaceManagementImpl(URI baseUri, HttpTransport transport, JsonCodec codec,
-            MatrixAuthentication authentication) {
+    public SpaceManagementImpl(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication) {
         this.baseUri = baseUri;
         this.transport = transport;
         this.codec = codec;
@@ -47,7 +46,7 @@ public class SpaceManagementImpl implements SpaceManagement {
             builder.queryParam("suggested_only", suggestedOnly);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        HttpResponse response = transport.get(builder.build(), authHeaders);
+        Response response = transport.get(builder.build(), authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), SpaceHierarchyResponse.class);
         }

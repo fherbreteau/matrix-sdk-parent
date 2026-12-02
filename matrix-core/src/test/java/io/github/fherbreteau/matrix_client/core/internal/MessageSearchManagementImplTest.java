@@ -40,8 +40,11 @@ class MessageSearchManagementImplTest extends ManagementTestSupport {
                 "start", "end", 10);
         assertThat(transport.request.url().getRawPath()).endsWith("/relations/%24event/m.annotation/m.reaction");
         assertThat(transport.request.url().getRawQuery()).contains("from=start", "to=end", "limit=10");
-        assertThatThrownBy(() -> management.getRelations(new RoomId("!room:example.org"), new EventId("$event"), null,
-                "m.reaction", null, null, null)).isInstanceOf(IllegalArgumentException.class);
+        RoomId roomId = new RoomId("!room:example.org");
+        EventId eventId = new EventId("$event");
+        assertThatThrownBy(() -> {
+            management.getRelations(roomId, eventId, null, "m.reaction", null, null, null);
+        }).isInstanceOf(IllegalArgumentException.class);
         assertThat(management.getThreads(new RoomId("!room:example.org"), "cursor", 4)).isEqualTo(threads);
         assertThat(transport.request.url().getRawQuery()).contains("from=cursor", "limit=4");
         management.getThreads(new RoomId("!room:example.org"), null, null);
@@ -52,9 +55,13 @@ class MessageSearchManagementImplTest extends ManagementTestSupport {
     void mapsEndpointFailures() {
         MessageSearchManagementImpl management = management();
         failWithForbidden();
-        assertThatThrownBy(() -> management.getThreads(new RoomId("!room:example.org"), null, null))
-                .isInstanceOf(ForbiddenMatrixException.class);
-        assertThatThrownBy(() -> management.search(new SearchRequest(new SearchRequest.Categories(null)), null))
-                .isInstanceOf(ForbiddenMatrixException.class);
+        RoomId roomId = new RoomId("!room:example.org");
+        assertThatThrownBy(() -> {
+            management.getThreads(roomId, null, null);
+        }).isInstanceOf(ForbiddenMatrixException.class);
+        SearchRequest request = new SearchRequest(new SearchRequest.Categories(null));
+        assertThatThrownBy(() -> {
+            management.search(request, null);
+        }).isInstanceOf(ForbiddenMatrixException.class);
     }
 }

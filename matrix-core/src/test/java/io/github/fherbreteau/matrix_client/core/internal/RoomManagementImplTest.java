@@ -37,10 +37,10 @@ import io.github.fherbreteau.matrix_client.core.internal.model.RoomAliasesRespon
 import io.github.fherbreteau.matrix_client.core.internal.model.RoomIdBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.UpgradeRoomResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.VisibilityBody;
-import io.github.fherbreteau.matrix_client.core.transport.HttpMethod;
-import io.github.fherbreteau.matrix_client.core.transport.HttpRequest;
-import io.github.fherbreteau.matrix_client.core.transport.HttpResponse;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Method;
+import io.github.fherbreteau.matrix_client.core.transport.Request;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
@@ -128,22 +128,22 @@ class RoomManagementImplTest {
         transport.respond(200, "aliases");
         codec.registerDeserialization("aliases", new RoomAliasesResponse(List.of(alias)));
         assertThat(room.getAliases()).containsExactly(alias);
-        assertRequest(HttpMethod.GET, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/aliases", null);
+        assertRequest(Method.GET, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/aliases", null);
 
         transport.respond(200, "ok");
         room.setAliasName(alias);
-        assertRequest(HttpMethod.PUT, "/_matrix/client/v3/directory/room/%23lobby%3Amatrix.example", "room-id");
+        assertRequest(Method.PUT, "/_matrix/client/v3/directory/room/%23lobby%3Amatrix.example", "room-id");
         room.deleteAlias(alias);
-        assertRequest(HttpMethod.DELETE, "/_matrix/client/v3/directory/room/%23lobby%3Amatrix.example", null);
+        assertRequest(Method.DELETE, "/_matrix/client/v3/directory/room/%23lobby%3Amatrix.example", null);
 
         codec.registerDeserialization("visibility", new VisibilityBody(Visibility.PUBLIC));
         transport.respond(200, "visibility");
         assertThat(room.getVisibility()).isEqualTo(Visibility.PUBLIC);
-        assertRequest(HttpMethod.GET, "/_matrix/client/v3/directory/list/room/%21room%3Amatrix.example", null);
+        assertRequest(Method.GET, "/_matrix/client/v3/directory/list/room/%21room%3Amatrix.example", null);
 
         transport.respond(200, "ok");
         room.setVisibility(Visibility.PRIVATE);
-        assertRequest(HttpMethod.PUT, "/_matrix/client/v3/directory/list/room/%21room%3Amatrix.example", "visibility");
+        assertRequest(Method.PUT, "/_matrix/client/v3/directory/list/room/%21room%3Amatrix.example", "visibility");
 
         assertThatNullPointerException().isThrownBy(() -> room.setAliasName(null));
         assertThatNullPointerException().isThrownBy(() -> room.deleteAlias(null));
@@ -153,23 +153,23 @@ class RoomManagementImplTest {
     void sendsMembershipOperationsAndThreePidInvites() {
         transport.respond(200, "ok");
         room.invite(USER_ID, "welcome");
-        assertRequest(HttpMethod.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/invite", "user-invite");
+        assertRequest(Method.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/invite", "user-invite");
         room.invite(new Invite3pid("alice@example.org", "identity-token", "id.example.org", "email"));
-        assertRequest(HttpMethod.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/invite", "invite-3pid");
+        assertRequest(Method.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/invite", "invite-3pid");
 
         ThirdPartySigned signed = new ThirdPartySigned(USER_ID, USER_ID, Map.of(), "invite-token");
         room.join("joining", signed);
-        assertRequest(HttpMethod.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/join", "join");
+        assertRequest(Method.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/join", "join");
         room.forget();
-        assertRequest(HttpMethod.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/forget", "{}");
+        assertRequest(Method.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/forget", "{}");
         room.leave("leaving");
-        assertRequest(HttpMethod.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/leave", "reason");
+        assertRequest(Method.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/leave", "reason");
         room.kick(USER_ID, "remove");
-        assertRequest(HttpMethod.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/kick", "kick");
+        assertRequest(Method.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/kick", "kick");
         room.ban(USER_ID, "ban");
-        assertRequest(HttpMethod.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/ban", "ban");
+        assertRequest(Method.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/ban", "ban");
         room.unban(USER_ID, "pardon");
-        assertRequest(HttpMethod.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/unban", "unban");
+        assertRequest(Method.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/unban", "unban");
     }
 
     @Test
@@ -182,7 +182,7 @@ class RoomManagementImplTest {
 
         assertThat(upgraded.roomId()).isEqualTo(replacement);
         assertThat(upgraded).isInstanceOf(RoomManagementImpl.class);
-        assertRequest(HttpMethod.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/upgrade", "upgrade");
+        assertRequest(Method.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/upgrade", "upgrade");
         assertThatNullPointerException().isThrownBy(() -> room.upgrade(null, null));
     }
 
@@ -192,20 +192,20 @@ class RoomManagementImplTest {
         codec.registerDeserialization("event", event);
         transport.respond(200, "event");
         assertThat(room.getEvent(EVENT_ID)).isEqualTo(event);
-        assertRequest(HttpMethod.GET,
-                "/_matrix/client/v3/rooms/%21room%3Amatrix.example/event/%24event%3Amatrix.example", null);
+        assertRequest(Method.GET, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/event/%24event%3Amatrix.example",
+                null);
         assertThatNullPointerException().isThrownBy(() -> room.getEvent(null));
 
         RoomMember member = new RoomMember(null, "Alice");
         codec.registerDeserialization("joined", new JoinedMembersResponse(Map.of(USER_ID, member)));
         transport.respond(200, "joined");
         assertThat(room.getJoinedMembers()).containsEntry(USER_ID, member);
-        assertRequest(HttpMethod.GET, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/joined_members", null);
+        assertRequest(Method.GET, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/joined_members", null);
 
         codec.registerDeserialization("members", new MembersResponse(List.of(event)));
         transport.respond(200, "members");
         assertThat(room.getMembers("page token", Membership.JOIN, Membership.LEAVE)).containsExactly(event);
-        assertRequest(HttpMethod.GET,
+        assertRequest(Method.GET,
                 "/_matrix/client/v3/rooms/%21room%3Amatrix.example/members?at=page%20token&membership=join&not_membership=leave",
                 null);
 
@@ -213,7 +213,7 @@ class RoomManagementImplTest {
         transport.respond(200, "states");
         assertThat(room.getStates()).containsExactly(event);
         assertThat(room.getStateEvent("m.room.name", "")).isEqualTo(event);
-        assertRequest(HttpMethod.GET, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/state", null);
+        assertRequest(Method.GET, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/state", null);
         assertThatThrownBy(() -> room.getStateEvent("m.room.topic", "")).isInstanceOf(MatrixException.class)
                 .hasMessageContaining("No state event found");
 
@@ -223,7 +223,7 @@ class RoomManagementImplTest {
         codec.registerDeserialization("mapped-state", new TestStateContent("m.room.name"));
         transport.respond(200, "state-json");
         assertThat(room.getStateContent("m.room.name", "")).isInstanceOf(TestStateContent.class);
-        assertRequest(HttpMethod.GET, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/state/m.room.name/", null);
+        assertRequest(Method.GET, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/state/m.room.name/", null);
         assertThatNullPointerException().isThrownBy(() -> room.getStateContent(null, ""));
         assertThatNullPointerException().isThrownBy(() -> room.getStateContent("m.room.name", null));
 
@@ -240,7 +240,7 @@ class RoomManagementImplTest {
         transport.respond(200, "messages");
         assertThat(room.getMessages(Direction.BACKWARD, "{\"types\":[]}", "from token", 20, "to token"))
                 .isEqualTo(messages);
-        assertRequest(HttpMethod.GET,
+        assertRequest(Method.GET,
                 "/_matrix/client/v3/rooms/%21room%3Amatrix.example/messages?dir=b&from=from%20token&filter=%7B%22types%22%3A%5B%5D%7D&limit=20&to=to%20token",
                 null);
         assertThatNullPointerException().isThrownBy(() -> room.getMessages(null, null, "from", null, null));
@@ -250,8 +250,8 @@ class RoomManagementImplTest {
         codec.registerDeserialization("timestamp", timestamp);
         transport.respond(200, "timestamp");
         assertThat(room.getClosestEventToTimestamp(Direction.FORWARD, Instant.ofEpochMilli(1234))).isEqualTo(timestamp);
-        assertRequest(HttpMethod.GET,
-                "/_matrix/client/v1/rooms/%21room%3Amatrix.example/timestamp_to_event?dir=f&ts=1234", null);
+        assertRequest(Method.GET, "/_matrix/client/v1/rooms/%21room%3Amatrix.example/timestamp_to_event?dir=f&ts=1234",
+                null);
         assertThatNullPointerException().isThrownBy(() -> room.getClosestEventToTimestamp(null, Instant.EPOCH));
         assertThatNullPointerException().isThrownBy(() -> room.getClosestEventToTimestamp(Direction.FORWARD, null));
 
@@ -260,13 +260,13 @@ class RoomManagementImplTest {
         codec.registerDeserialization("initial-sync", initialSync);
         transport.respond(200, "initial-sync");
         assertThat(room.initialSync()).isEqualTo(initialSync);
-        assertRequest(HttpMethod.GET, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/initialSync", null);
+        assertRequest(Method.GET, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/initialSync", null);
 
         EventContextResponse context = new EventContextResponse(null, null, List.of(), List.of(), null, List.of());
         codec.registerDeserialization("context", context);
         transport.respond(200, "context");
         assertThat(room.getEventContext(EVENT_ID, "filter", 5)).isEqualTo(context);
-        assertRequest(HttpMethod.GET,
+        assertRequest(Method.GET,
                 "/_matrix/client/v3/rooms/%21room%3Amatrix.example/context/%24event%3Amatrix.example?filter=filter&limit=5",
                 null);
     }
@@ -278,25 +278,24 @@ class RoomManagementImplTest {
         transport.respond(200, "event-id");
         StateEventContent stateContent = new TestStateContent("m.room.name");
         assertThat(room.sendState("", stateContent)).isEqualTo(EVENT_ID);
-        assertRequest(HttpMethod.PUT, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/state/m.room.name/",
+        assertRequest(Method.PUT, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/state/m.room.name/",
                 "state-content");
 
         assertThat(room.sendMessage("transaction",
                 new io.github.fherbreteau.matrix_client.model.events.message.TextMessage("hello", null, null, null,
                         null, null, Map.of())))
                 .isEqualTo(EVENT_ID);
-        assertRequest(HttpMethod.PUT,
-                "/_matrix/client/v3/rooms/%21room%3Amatrix.example/send/m.room.message/transaction", "message-content");
+        assertRequest(Method.PUT, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/send/m.room.message/transaction",
+                "message-content");
 
         assertThat(room.sendRedaction("redact-txn",
                 new io.github.fherbreteau.matrix_client.model.events.room.Redaction("reason", EVENT_ID, Map.of())))
                 .isEqualTo(EVENT_ID);
-        assertRequest(HttpMethod.PUT,
-                "/_matrix/client/v3/rooms/%21room%3Amatrix.example/send/m.room.redaction/redact-txn",
+        assertRequest(Method.PUT, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/send/m.room.redaction/redact-txn",
                 "redaction-content");
 
         assertThat(room.redactEvent(EVENT_ID, "redact-existing", "because")).isEqualTo(EVENT_ID);
-        assertRequest(HttpMethod.PUT,
+        assertRequest(Method.PUT,
                 "/_matrix/client/v3/rooms/%21room%3Amatrix.example/redact/%24event%3Amatrix.example/redact-existing",
                 "reason");
 
@@ -317,10 +316,10 @@ class RoomManagementImplTest {
     void reportsRoomAndEventIssues() {
         transport.respond(200, "ok");
         room.report("spam");
-        assertRequest(HttpMethod.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/report", "report");
+        assertRequest(Method.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/report", "report");
         room.report(EVENT_ID, "abuse");
-        assertRequest(HttpMethod.POST,
-                "/_matrix/client/v3/rooms/%21room%3Amatrix.example/report/%24event%3Amatrix.example", "report");
+        assertRequest(Method.POST, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/report/%24event%3Amatrix.example",
+                "report");
         assertThatNullPointerException().isThrownBy(() -> room.report((EventId) null, "reason"));
     }
 
@@ -388,8 +387,8 @@ class RoomManagementImplTest {
         assertThat(catchThrowable(operation::run)).isInstanceOf(MatrixException.class);
     }
 
-    private void assertRequest(HttpMethod method, String path, String body) {
-        HttpRequest request = transport.lastRequest;
+    private void assertRequest(Method method, String path, String body) {
+        Request request = transport.lastRequest;
         assertThat(request).isNotNull();
         assertThat(request.method()).isEqualTo(method);
         assertThat(request.url()).isEqualTo(URI.create("https://matrix.example" + path));
@@ -484,27 +483,27 @@ class RoomManagementImplTest {
         }
     }
 
-    private static final class RecordingTransport implements HttpTransport {
-        private HttpResponse response = new HttpResponse(200, Map.of(), "ok");
-        private HttpRequest lastRequest;
+    private static final class RecordingTransport implements Transport {
+        private Response response = new Response(200, Map.of(), "ok");
+        private Request lastRequest;
 
         private void respond(int status, String body) {
-            response = new HttpResponse(status, Map.of(), body);
+            response = new Response(status, Map.of(), body);
         }
 
         private void reset() {
-            response = new HttpResponse(200, Map.of(), "ok");
+            response = new Response(200, Map.of(), "ok");
             lastRequest = null;
         }
 
         @Override
-        public HttpResponse execute(HttpRequest request) {
+        public Response execute(Request request) {
             lastRequest = request;
             return response;
         }
 
         @Override
-        public CompletableFuture<HttpResponse> executeAsync(HttpRequest request) {
+        public CompletableFuture<Response> executeAsync(Request request) {
             return CompletableFuture.completedFuture(execute(request));
         }
     }

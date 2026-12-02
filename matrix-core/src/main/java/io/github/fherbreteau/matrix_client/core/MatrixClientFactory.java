@@ -8,7 +8,7 @@ import java.util.ServiceLoader;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthenticationProvider;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.internal.MatrixClientImpl;
-import io.github.fherbreteau.matrix_client.core.transport.HttpTransport;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
 
 /**
  * Configures and creates a {@link MatrixClient}.
@@ -21,7 +21,7 @@ public class MatrixClientFactory {
     private final URI baseUrl;
     private boolean discover;
     private JsonCodec jsonCodec;
-    private HttpTransport transport;
+    private Transport transport;
     private MatrixAuthenticationProvider authenticator;
 
     private MatrixClientFactory(URI baseUrl) {
@@ -57,7 +57,7 @@ public class MatrixClientFactory {
      * @param transport transport to use, or {@code null} to select an implementation with {@link ServiceLoader}
      * @return this factory for method chaining
      */
-    public MatrixClientFactory transport(HttpTransport transport) {
+    public MatrixClientFactory transport(Transport transport) {
         this.transport = transport;
         return this;
     }
@@ -154,9 +154,9 @@ public class MatrixClientFactory {
         return codecs.getFirst();
     }
 
-    private HttpTransport loadTransportFromServices() {
-        ServiceLoader<HttpTransport> loader = ServiceLoader.load(HttpTransport.class);
-        List<HttpTransport> executors = loader.stream().map(p -> p.get()).toList();
+    private Transport loadTransportFromServices() {
+        ServiceLoader<Transport> loader = ServiceLoader.load(Transport.class);
+        List<Transport> executors = loader.stream().map(p -> p.get()).toList();
         if (executors.isEmpty()) {
             throw new IllegalStateException(
                     "No Http Transport found! At least one http transport must be available in classpath");
