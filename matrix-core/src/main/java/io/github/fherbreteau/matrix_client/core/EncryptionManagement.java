@@ -34,16 +34,6 @@ import io.github.fherbreteau.matrix_client.model.e2ee.backup.UpdateKeyBackupVers
 public interface EncryptionManagement {
 
     /**
-     * Retrieves the current device's one-time-key counts and fallback-key status.
-     *
-     * @return server-defined key counts and status properties
-     * @throws MatrixException if the homeserver rejects the authenticated request, including for rate limiting
-     * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3keysupload GET
-     *       /_matrix/client/v3/keys/upload
-     */
-    Map<String, Object> getKeyUploadStatus();
-
-    /**
      * Publishes device identity, one-time, and fallback keys.
      *
      * @param request key material to publish
@@ -197,28 +187,28 @@ public interface EncryptionManagement {
      * Retrieves all backed-up room keys for a backup version as an untyped JSON object.
      *
      * @param version backup version identifier
-     * @return response properties as a map, including the {@code rooms} object
+     * @return a map of room IDs to their room key backup
      * @throws NullPointerException if {@code version} is {@code null}
      * @throws MatrixException      if the backup is unknown or the homeserver rejects the authenticated request,
      *                                  including for rate limiting
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3room_keyskeys GET
      *       /_matrix/client/v3/room_keys/keys
      */
-    Map<String, Object> getRoomKeys(String version);
+    Map<RoomId, RoomKeyBackup> getRoomKeys(String version);
 
     /**
      * Retrieves all backed-up keys for one room as an untyped JSON object.
      *
      * @param version backup version identifier
      * @param roomId  room whose keys to retrieve
-     * @return room key backup properties as a map
+     * @return a map of session IDs to key backup data
      * @throws NullPointerException if {@code version} or {@code roomId} is {@code null}
      * @throws MatrixException      if the backup is unknown or the homeserver rejects the authenticated request,
      *                                  including for rate limiting
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3room_keyskeysroomid GET
      *       /_matrix/client/v3/room_keys/keys/{roomId}
      */
-    Map<String, Object> getRoomKeys(String version, RoomId roomId);
+    Map<String, KeyBackupData> getRoomKeys(String version, RoomId roomId);
 
     /**
      * Retrieves a single backed-up room key as an untyped JSON object.
@@ -226,14 +216,14 @@ public interface EncryptionManagement {
      * @param version   backup version identifier
      * @param roomId    room containing the key
      * @param sessionId Megolm session identifier
-     * @return key backup properties as a map
+     * @return key backup data
      * @throws NullPointerException if any parameter is {@code null}
      * @throws MatrixException      if the backup or key is unknown or the homeserver rejects the authenticated request,
      *                                  including for rate limiting
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3room_keyskeysroomidsessionid GET
      *       /_matrix/client/v3/room_keys/keys/{roomId}/{sessionId}
      */
-    Map<String, Object> getRoomKey(String version, RoomId roomId, String sessionId);
+    KeyBackupData getRoomKey(String version, RoomId roomId, String sessionId);
 
     /**
      * Stores backed-up keys for multiple rooms.

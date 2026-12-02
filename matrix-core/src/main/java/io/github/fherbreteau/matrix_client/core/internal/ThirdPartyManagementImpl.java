@@ -1,8 +1,6 @@
 package io.github.fherbreteau.matrix_client.core.internal;
 
 import java.net.URI;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -10,6 +8,7 @@ import java.util.Objects;
 import io.github.fherbreteau.matrix_client.core.ThirdPartyManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
@@ -36,16 +35,12 @@ public class ThirdPartyManagementImpl implements ThirdPartyManagement {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Map<String, Protocol> getProtocols() {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/thirdparty/protocols").build();
         Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
         if (response.isSuccess()) {
-            Map<String, Object> values = codec.deserialize(response.body(), Map.class);
-            Map<String, Protocol> protocols = new LinkedHashMap<>();
-            values.forEach(
-                    (name, value) -> protocols.put(name, codec.deserialize(codec.serialize(value), Protocol.class)));
-            return Map.copyOf(protocols);
+            return codec.deserialize(response.body(), new TypeRef<Map<String, Protocol>>() {
+            });
         }
         throw handler.handleException(response);
     }
@@ -94,7 +89,8 @@ public class ThirdPartyManagementImpl implements ThirdPartyManagement {
     private List<ThirdPartyLocation> getLocations(UriBuilder builder) {
         Response response = transport.get(builder.build(), authentication.buildAuthenticationHeaders(true));
         if (response.isSuccess()) {
-            return deserializeList(response.body(), ThirdPartyLocation.class);
+            return codec.deserialize(response.body(), new TypeRef<List<ThirdPartyLocation>>() {
+            });
         }
         throw handler.handleException(response);
     }
@@ -102,19 +98,10 @@ public class ThirdPartyManagementImpl implements ThirdPartyManagement {
     private List<ThirdPartyUser> getUsers(UriBuilder builder) {
         Response response = transport.get(builder.build(), authentication.buildAuthenticationHeaders(true));
         if (response.isSuccess()) {
-            return deserializeList(response.body(), ThirdPartyUser.class);
+            return codec.deserialize(response.body(), new TypeRef<List<ThirdPartyUser>>() {
+            });
         }
         throw handler.handleException(response);
-    }
-
-    @SuppressWarnings("unchecked")
-    private <T> List<T> deserializeList(String body, Class<T> elementType) {
-        List<Object> values = codec.deserialize(body, List.class);
-        List<T> result = new ArrayList<>(values.size());
-        for (Object value : values) {
-            result.add(codec.deserialize(codec.serialize(value), elementType));
-        }
-        return List.copyOf(result);
     }
 
     private void addFields(UriBuilder builder, Map<String, String> fields) {

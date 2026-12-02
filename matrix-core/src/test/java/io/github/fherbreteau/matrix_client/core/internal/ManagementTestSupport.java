@@ -69,6 +69,16 @@ abstract class ManagementTestSupport {
         }
 
         @Override
+        @SuppressWarnings("unchecked")
+        public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+            java.lang.reflect.Type captured = type.type();
+            Class<?> rawType = captured instanceof java.lang.reflect.ParameterizedType parameterized
+                    ? (Class<?>) parameterized.getRawType()
+                    : (Class<?>) captured;
+            return (T) values.get(rawType);
+        }
+
+        @Override
         public <T> String serialize(T value) {
             return "{}";
         }

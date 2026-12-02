@@ -30,6 +30,13 @@ public class JsonCodecTester implements JsonCodec {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
+    public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+        Object result = deserializationMap.get(json);
+        return (T) result;
+    }
+
+    @Override
     public <T> String serialize(T value) {
         return serializationMap.get(value.getClass());
     }

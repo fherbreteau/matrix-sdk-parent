@@ -209,6 +209,11 @@ class LoginMatrixAuthenticationTest {
             }
 
             @Override
+            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+                return null;
+            }
+
+            @Override
             public <T> String serialize(T value) {
                 return value.getClass().getSimpleName();
             }

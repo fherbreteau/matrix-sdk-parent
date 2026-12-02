@@ -73,6 +73,11 @@ class MatrixClientFactoryTest {
             }
 
             @Override
+            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+                return null;
+            }
+
+            @Override
             public <T> String serialize(T value) {
                 return null;
             }
@@ -86,6 +91,11 @@ class MatrixClientFactoryTest {
         MatrixClientFactory factory = MatrixClientFactory.factory("https://matrix.org").jsonCodex(new JsonCodec() {
             @Override
             public <T> T deserialize(String json, Class<T> type) {
+                return null;
+            }
+
+            @Override
+            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
                 return null;
             }
 
@@ -114,6 +124,11 @@ class MatrixClientFactoryTest {
         MatrixClientFactory factory = MatrixClientFactory.factory("https://matrix.org").jsonCodex(new JsonCodec() {
             @Override
             public <T> T deserialize(String json, Class<T> type) {
+                return null;
+            }
+
+            @Override
+            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
                 return null;
             }
 
@@ -160,6 +175,11 @@ class MatrixClientFactoryTest {
             }
 
             @Override
+            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+                return null;
+            }
+
+            @Override
             public <T> String serialize(T value) {
                 return "{}";
             }
@@ -189,6 +209,11 @@ class MatrixClientFactoryTest {
             }
 
             @Override
+            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+                return null;
+            }
+
+            @Override
             public <T> String serialize(T value) {
                 return "{}";
             }
@@ -210,6 +235,11 @@ class MatrixClientFactoryTest {
         JsonCodec codec = new JsonCodec() {
             @Override
             public <T> T deserialize(String json, Class<T> type) {
+                return null;
+            }
+
+            @Override
+            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
                 return null;
             }
 

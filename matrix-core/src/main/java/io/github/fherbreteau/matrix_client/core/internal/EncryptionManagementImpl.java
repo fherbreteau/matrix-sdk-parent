@@ -12,6 +12,7 @@ import io.github.fherbreteau.matrix_client.core.internal.model.KeyBackupVersionC
 import io.github.fherbreteau.matrix_client.core.internal.model.KeysClaimBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.KeysQueryBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.KeysUploadResponse;
+import io.github.fherbreteau.matrix_client.core.internal.model.RoomKeyKeysResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.SignaturesUploadResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.ToDeviceRequest;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
@@ -54,16 +55,6 @@ public class EncryptionManagementImpl implements EncryptionManagement {
         this.codec = Objects.requireNonNull(codec);
         this.authentication = Objects.requireNonNull(authentication);
         handler = new ErrorHandler(codec);
-    }
-
-    @Override
-    public Map<String, Object> getKeyUploadStatus() {
-        URI uri = uri("/_matrix/client/v3/keys/upload");
-        Response response = transport.get(uri, headers());
-        if (response.isSuccess()) {
-            return deserializeMap(response.body());
-        }
-        throw handler.handleException(response);
     }
 
     @Override
@@ -195,36 +186,36 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     }
 
     @Override
-    public Map<String, Object> getRoomKeys(String version) {
+    public Map<RoomId, RoomKeyBackup> getRoomKeys(String version) {
         URI uri = UriBuilder.fromBase(baseUri).path(ROOM_KEYS_URI)
                 .queryParam(VERSION_QUERY_PARAM, Objects.requireNonNull(version)).build();
         Response response = transport.get(uri, headers());
         if (response.isSuccess()) {
-            return deserializeMap(response.body());
+            return codec.deserialize(response.body(), RoomKeyKeysResponse.class).rooms();
         }
         throw handler.handleException(response);
     }
 
     @Override
-    public Map<String, Object> getRoomKeys(String version, RoomId roomId) {
+    public Map<String, KeyBackupData> getRoomKeys(String version, RoomId roomId) {
         URI uri = UriBuilder.fromBase(baseUri).path(ROOM_KEYS_BY_ROOM_ID_URI, Objects.requireNonNull(roomId))
                 .queryParam(VERSION_QUERY_PARAM, Objects.requireNonNull(version)).build();
         Response response = transport.get(uri, headers());
         if (response.isSuccess()) {
-            return deserializeMap(response.body());
+            return codec.deserialize(response.body(), RoomKeyBackup.class).sessions();
         }
         throw handler.handleException(response);
     }
 
     @Override
-    public Map<String, Object> getRoomKey(String version, RoomId roomId, String sessionId) {
+    public KeyBackupData getRoomKey(String version, RoomId roomId, String sessionId) {
         URI uri = UriBuilder.fromBase(baseUri)
                 .path(ROOM_KEYS_BY_ROOM_ID_SESSION_ID_URI, Objects.requireNonNull(roomId),
                         Objects.requireNonNull(sessionId))
                 .queryParam(VERSION_QUERY_PARAM, Objects.requireNonNull(version)).build();
         Response response = transport.get(uri, headers());
         if (response.isSuccess()) {
-            return deserializeMap(response.body());
+            return codec.deserialize(response.body(), KeyBackupData.class);
         }
         throw handler.handleException(response);
     }
@@ -307,11 +298,6 @@ public class EncryptionManagementImpl implements EncryptionManagement {
             return codec.deserialize(response.body(), RoomKeysUpdateResponse.class);
         }
         throw handler.handleException(response);
-    }
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> deserializeMap(String body) {
-        return codec.deserialize(body, Map.class);
     }
 
     private URI uri(String path) {

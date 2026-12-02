@@ -22,6 +22,11 @@ class ErrorHandlerTest {
             }
 
             @Override
+            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+                return null;
+            }
+
+            @Override
             public <T> String serialize(T value) {
                 throw new UnsupportedOperationException();
             }
@@ -40,6 +45,11 @@ class ErrorHandlerTest {
             @Override
             public <T> T deserialize(String json, Class<T> type) {
                 return type.cast(new ErrorBody("M_NOT_FOUND", "Missing", null));
+            }
+
+            @Override
+            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+                return null;
             }
 
             @Override

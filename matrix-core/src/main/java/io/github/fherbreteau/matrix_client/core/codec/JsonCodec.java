@@ -21,6 +21,25 @@ public interface JsonCodec {
     <T> T deserialize(String json, Class<T> type);
 
     /**
+     * Decodes JSON text into a value of the requested parameterized type.
+     *
+     * @param json JSON text to decode
+     * @param type target type, including generic arguments
+     * @param <T>  target value type
+     * @return decoded value, or {@code null} if the JSON represents {@code null}
+     * @throws RuntimeException              if the JSON is invalid or cannot be mapped to the target type
+     * @throws UnsupportedOperationException if this codec does not support parameterized target types
+     */
+    default <T> T deserialize(String json, TypeRef<T> type) {
+        if (type.type() instanceof Class<?> rawType) {
+            @SuppressWarnings("unchecked")
+            Class<T> targetType = (Class<T>) rawType;
+            return deserialize(json, targetType);
+        }
+        throw new UnsupportedOperationException("This JsonCodec does not support parameterized target types");
+    }
+
+    /**
      * Encodes a Java value as JSON text.
      *
      * @param value value to encode

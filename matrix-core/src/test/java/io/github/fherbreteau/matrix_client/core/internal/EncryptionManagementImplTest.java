@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import io.github.fherbreteau.matrix_client.core.exception.ForbiddenMatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.model.KeyBackupVersionCreatedResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.KeysUploadResponse;
+import io.github.fherbreteau.matrix_client.core.internal.model.RoomKeyKeysResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.SignaturesUploadResponse;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.UserId;
@@ -25,6 +26,7 @@ import io.github.fherbreteau.matrix_client.model.e2ee.KeysQueryResponse;
 import io.github.fherbreteau.matrix_client.model.e2ee.KeysUploadRequest;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.CreateKeyBackupVersionRequest;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.KeyBackupAlgorithm;
+import io.github.fherbreteau.matrix_client.model.e2ee.backup.KeyBackupData;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.KeyBackupVersionResponse;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.RoomKeyBackup;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.RoomKeysUpdateResponse;
@@ -53,9 +55,14 @@ class EncryptionManagementImplTest extends ManagementTestSupport {
         codec.values.put(KeyBackupVersionCreatedResponse.class, new KeyBackupVersionCreatedResponse("v2"));
         codec.values.put(RoomKeysUpdateResponse.class, updated);
         codec.values.put(SignaturesUploadResponse.class, new SignaturesUploadResponse(Map.of()));
+        RoomKeyKeysResponse roomKeyKeysResponse = new RoomKeyKeysResponse(Map.of());
+        RoomKeyBackup roomKeyBackup = new RoomKeyBackup(Map.of());
+        KeyBackupData keyBackupData = new KeyBackupData(1, 0, true, Map.of());
+        codec.values.put(RoomKeyKeysResponse.class, roomKeyKeysResponse);
+        codec.values.put(RoomKeyBackup.class, roomKeyBackup);
+        codec.values.put(KeyBackupData.class, keyBackupData);
         EncryptionManagementImpl management = management();
 
-        assertThat(management.getKeyUploadStatus()).isEqualTo(raw);
         assertThat(management.uploadKeys(new KeysUploadRequest(null, Map.of(), Map.of())))
                 .containsEntry(KeyAlgorithm.ED25519, 2);
         assertThat(management.queryKeys(new KeysQueryRequest(Map.of(), Duration.ofMillis(40)))).isEqualTo(queried);
@@ -76,19 +83,23 @@ class EncryptionManagementImplTest extends ManagementTestSupport {
         assertThat(management.updateKeyBackupVersion("v1",
                 new UpdateKeyBackupVersionRequest(backupAlgorithm, Map.of(), null))).isEqualTo(version);
         management.deleteKeyBackupVersion("v1");
-        assertThat(management.getRoomKeys("v1")).isEqualTo(raw);
-        assertThat(management.getRoomKeys("v1", new RoomId("!room:example.org"))).isEqualTo(raw);
-        assertThat(management.getRoomKey("v1", new RoomId("!room:example.org"), "session")).isEqualTo(raw);
+        assertThat(management.getRoomKeys("v1")).isEqualTo(roomKeyKeysResponse.rooms());
+        assertThat(management.getRoomKeys("v1", new RoomId("!room:example.org"))).isEqualTo(roomKeyBackup.sessions());
+        assertThat(management.getRoomKey("v1", new RoomId("!room:example.org"), "session")).isEqualTo(keyBackupData);
         assertThat(management.storeRoomKeys("v1", Map.of())).isEqualTo(updated);
         assertThat(management.storeRoomKeys("v1", new RoomId("!room:example.org"), new RoomKeyBackup(Map.of())))
                 .isEqualTo(updated);
+        assertThat(management.storeRoomKey("v1", new RoomId("!room:example.org"), "session", keyBackupData))
+                .isEqualTo(updated);
+        assertThat(management.deleteRoomKeys("v1", null)).isEqualTo(updated);
+        assertThat(management.deleteRoomKeys("v1", new RoomId("!room:example.org"), null)).isEqualTo(updated);
+        assertThat(management.deleteRoomKey("v1", new RoomId("!room:example.org"), "session", null)).isEqualTo(updated);
     }
 
     @Test
     void mapsEndpointErrorsAndConditionalQueryParameters() {
         EncryptionManagementImpl management = management();
         failWithForbidden();
-        assertThatThrownBy(management::getKeyUploadStatus).isInstanceOf(ForbiddenMatrixException.class);
         assertThatThrownBy(() -> management.deleteRoomKeys("v1", null)).isInstanceOf(ForbiddenMatrixException.class);
         transport.response = new io.github.fherbreteau.matrix_client.core.transport.Response(200, Map.of(), "ok");
         codec.values.put(RoomKeysUpdateResponse.class, new RoomKeysUpdateResponse("etag", 1));
