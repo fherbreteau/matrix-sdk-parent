@@ -79,7 +79,8 @@ class ErrorHandlerRoutesTest {
         assertThat(((RateLimitMatrixException) handler.handleUIAException(new Response(429, Map.of(), "error")))
                 .retryAfterMs()).isZero();
         assertThat(handler.handleNotFound(new Response(404, Map.of(), "error"), "fallback")).isEqualTo("fallback");
-        assertThatThrownBy(() -> handler.handleNotFound(new Response(400, Map.of(), "error"), "fallback"))
+        Response response = new Response(400, Map.of(), "error");
+        assertThatThrownBy(() -> handler.handleNotFound(response, "fallback"))
                 .isInstanceOf(RateLimitMatrixException.class);
     }
 
