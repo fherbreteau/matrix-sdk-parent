@@ -7,6 +7,7 @@ package io.github.fherbreteau.matrix_client.core.exception;
  */
 public class ResponseMatrixException extends MatrixException {
 
+    /** HTTP status associated with the error response. */
     private final int httpStatus;
 
     /**

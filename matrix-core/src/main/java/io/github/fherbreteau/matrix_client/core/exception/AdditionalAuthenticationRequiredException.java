@@ -15,9 +15,16 @@ import io.github.fherbreteau.matrix_client.model.auth.AuthenticationResponse.Flo
 @SuppressWarnings({ "java:S110", "java:S1948" })
 public class AdditionalAuthenticationRequiredException extends UnauthorizedMatrixException {
 
+    /** Authentication stages the homeserver reports as already complete. */
     private final List<String> completed;
+
+    /** Authentication flows the homeserver offers for the request. */
     private final List<FlowInformation> flows;
+
+    /** Additional parameters supplied by the homeserver for authentication methods. */
     private final Map<String, Map<String, Object>> params;
+
+    /** Session identifier used to continue the interactive authentication flow. */
     private final String session;
 
     /**

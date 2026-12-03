@@ -11,6 +11,7 @@ package io.github.fherbreteau.matrix_client.core.exception;
  */
 public class MatrixException extends RuntimeException {
 
+    /** Matrix errcode, or an SDK-specific error code when no Matrix code applies. */
     private final String code;
 
     /**

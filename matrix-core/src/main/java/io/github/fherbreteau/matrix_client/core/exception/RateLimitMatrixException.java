@@ -9,6 +9,7 @@ package io.github.fherbreteau.matrix_client.core.exception;
 @SuppressWarnings("java:S110")
 public class RateLimitMatrixException extends ResponseMatrixException {
 
+    /** Suggested server delay before retrying, in milliseconds. */
     private final long retryAfterMs;
 
     /**
