@@ -1,7 +1,7 @@
 # JDK HTTP transport implementation plan
 
-Status: proposed
-Scope: implement `HttpTransport` in `matrix-http-jdk`
+Status: implemented in `matrix-http-jdk`
+Scope: JDK `HttpClient` implementation of `HttpTransport`
 
 ## Goal
 
@@ -70,6 +70,8 @@ Use a private `HttpClient` field and expose constructor options that do not weak
 - public constructor accepting an already configured `HttpClient` for tests and custom applications;
 - the implementation and client must be thread-safe and reusable.
 
+Current code note: the no-argument constructor sets `Redirect.NEVER` and does not select HTTP/2 explicitly; the injected-client constructor correctly preserves caller configuration. The response body uses `BodyHandlers.ofByteArray()`, so large media is fully buffered. See the follow-ups in the status summary at the end of this plan before considering production-ready streaming/redirect behavior.
+
 Do not recreate `HttpClient` per request. Do not add third-party dependencies.
 
 The `HttpClient` injection point is the primary instrumentation extension mechanism:
@@ -127,8 +129,7 @@ The JDK client should be configured with HTTP/2 preference. Redirect behavior mu
 
 - media download endpoints may return 307 or 308;
 - authentication-sensitive headers must not leak to a redirect host;
-- the initial implementation must follow redirects only when the JDK client's redirect policy and authority behavior have been tested, or must expose redirect responses unchanged.
-
+- The current implementation uses `Redirect.NEVER`, exposing redirect responses unchanged. This avoids unintended credential forwarding, but means callers do not automatically receive media bytes when a homeserver redirects. A follow-up must add a safe redirect policy or explicit media redirect handling and tests.
 The plan assumes preserving `HttpResponse` visibility is preferable until redirect behavior is explicitly covered by tests. Do not silently follow redirects in a way that changes status semantics.
 
 ### 3. Implement synchronous execution
@@ -258,11 +259,6 @@ For a focused test class:
 
 If an integration test needs a real Matrix endpoint shape, keep it local and avoid fixed external hosts.
 
-The implementation is complete only when:
+Implementation status: the JDK transport and its service registration have been added, and the module verification passed. Remaining considerations from the original plan include production-scale streaming, a redirect policy that handles media redirects safely, and broader `MatrixClientFactory` discovery validation with only one provider on the classpath.
 
-- formatting passes;
-- module tests pass;
-- JaCoCo reaches at least 80% line coverage for `matrix-http-jdk`;
-- the module jar contains the `META-INF/services` provider file;
-- `MatrixClientFactory` can discover the JDK implementation in a classpath containing one transport;
-- the full reactor build does not introduce dependency or publication regressions.
+The initial implementation is therefore present, but those follow-ups should be resolved before claiming full production readiness for large media transfers and redirected downloads.

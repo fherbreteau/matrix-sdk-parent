@@ -7,10 +7,10 @@
     <version>1.0.0-SNAPSHOT</version>
   </parent>
 
-  <artifactId>matrix-jackson2</artifactId>
+  <artifactId>matrix-json-jackson3</artifactId>
   <packaging>jar</packaging>
 
-  <name>JSON parsing using Jackson 2</name>
+  <name>JSON parsing using Jackson 3</name>
 
   <dependencies>
     <!-- Project dependencies -->
@@ -24,8 +24,8 @@
     </dependency>
 
     <!-- Json dependencies -->
-    <dependency>
-      <groupId>com.fasterxml.jackson.core</groupId>
+    <dependency> 
+      <groupId>tools.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
     </dependency>
 

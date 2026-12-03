@@ -22,7 +22,7 @@ A Java client library for the [Matrix Client-Server API](https://spec.matrix.org
 | `matrix-model` | Records of the Matrix specification: identifiers, request and response bodies, events |
 | `matrix-core` | The client (`MatrixClient`, `MatrixClientFactory`) and the service interfaces of the JSON codecs and HTTP transports |
 | `matrix-http-jdk`, `matrix-http-okhttp`, `matrix-http-apache5` | HTTP transports (not available yet) |
-| `matrix-jackson2`, `matrix-jackson3`, `matrix-gson`, `matrix-jsonb` | JSON codecs (not available yet) |
+| `matrix-json-jackson2`, `matrix-json-jackson3`, `matrix-json-gson`, `matrix-json-jsonb` | JSON codecs (`matrix-json-jackson2` available; other providers planned) |
 
 ## Where to go next
 

@@ -2,7 +2,7 @@
 
 How the SDK turns the `content` of an event into a model class, depending on the event `type`.
 
-Status: **accepted** (option B', raw representation, type registry, `JsonCodec` contract, `EventMapper` signature and access, Canonical JSON serialization, redacted events, see [Decisions](#decisions)). Implementation points remain, listed with each decision. Must be decided **before the public API is frozen**, and before the first JSON codec module is written: the answer changes the public event records of `matrix-model` and possibly the `JsonCodec` SPI.
+Status: **accepted, partially implemented** (option B', raw representation, type registry, `JsonCodec` contract, `EventMapper` signature and access, Canonical JSON serialization, redacted events, see [Decisions](#decisions)). The raw event-content records, mapper implementation and typed generic `JsonCodec` overload exist; Jackson 2 is implemented, but Jackson 3/Gson/JSON-B and the shared TCK are not. The public Canonical JSON writer and strict-versus-general serialization signal are not implemented; this is the next planned work in [`core-json-canonicalization.md`](core-json-canonicalization.md). Byte-oriented codec methods, complete model wire-name/extra-property coverage, and consistent unknown/invalid event conversion behavior also remain incomplete. Complete the accepted design before the public API is frozen.
 
 Sources: [Types of room events](https://spec.matrix.org/v1.19/client-server-api/#types-of-room-events), [Room event format](https://spec.matrix.org/v1.19/client-server-api/#room-event-format), [Redactions](https://spec.matrix.org/v1.19/client-server-api/#redactions), [`GET /_matrix/client/v3/sync`](https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync).
 

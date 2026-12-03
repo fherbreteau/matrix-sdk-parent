@@ -18,8 +18,8 @@ User documentation: <https://fherbreteau.github.io/matrix-sdk-parent/> (sources 
 - **Minimal dependencies** — the core relies only on `java.base` and `java.net.http`.
 - **No coupling** with Spring, Reactor, RxJava or Netty.
 - **Synchronous and asynchronous** — blocking API by default (a natural fit for virtual threads), a `CompletableFuture` variant, and background `/sync` processing.
-- **Pluggable JSON** — Jackson 2, Jackson 3, Gson or JSON-B, by simply adding a dependency.
-- **Pluggable HTTP** — JDK client, OkHttp or Apache HttpClient 5.
+- **Pluggable JSON** — Jackson 2 is implemented; Jackson 3, Gson and JSON-B providers are planned.
+- **Pluggable HTTP** — JDK `HttpClient` transport is implemented; OkHttp and Apache HttpClient 5 transports are planned.
 - **Extensible through SPI** — implementations are discovered automatically with `ServiceLoader`, like JDBC drivers or SLF4J providers.
 - **Stable public API** and strict compliance with the Matrix specification.
 
@@ -29,17 +29,19 @@ User documentation: <https://fherbreteau.github.io/matrix-sdk-parent/> (sources 
 matrix-sdk-parent
 ├── matrix-model         Data models (records) — no JSON dependency
 ├── matrix-core          Public API, SPI contracts, exceptions, services
-├── matrix-http-jdk      Transport based on java.net.http.HttpClient
-├── matrix-http-okhttp   Transport based on OkHttp
-├── matrix-http-apache5  Transport based on Apache HttpClient 5
-├── matrix-jackson2      Jackson 2 JSON codec
-├── matrix-jackson3      Jackson 3 JSON codec
-├── matrix-gson          Gson JSON codec
-├── matrix-jsonb         JSON-B JSON codec
+├── matrix-http-jdk      JDK HttpClient transport (implemented)
+├── matrix-http-okhttp   OkHttp transport (planned)
+├── matrix-http-apache5  Apache HttpClient 5 transport (planned)
+├── matrix-json-jackson2 Jackson 2 JSON codec (implemented; strict serialization context pending)
+├── matrix-json-jackson3 Jackson 3 JSON codec (planned)
+├── matrix-json-gson     Gson JSON codec (planned)
+├── matrix-json-jsonb    JSON-B JSON codec (planned)
 ├── matrix-test          Shared test tooling
 ├── matrix-tck           Technology Compatibility Kit (contracts every implementation must pass)
 └── matrix-docs          User documentation (project site on GitHub Pages)
 ```
+
+**Next implementation focus:** `matrix-core` should provide the shared Canonical JSON writer and explicit strict-versus-general serialization context before another codec provider is started. See [the core JSON canonicalization plan](docs/architecture/core-json-canonicalization.md). The existing Jackson 2 codec currently serializes ordinary requests but cannot enforce endpoint-specific strict Canonical JSON numeric rules without that core context.
 
 Dependency graph:
 
@@ -48,7 +50,7 @@ Dependency graph:
                  ▲
             matrix-core  ◄── SPI: JsonCodec, HttpTransport
           ▲      ▲      ▲
-   matrix-http-*   matrix-jackson2/3, matrix-gson, matrix-jsonb
+   matrix-http-*   matrix-json-jackson2/3, matrix-json-gson, matrix-json-jsonb
 ```
 
 `matrix-model` and `matrix-core` have no third-party dependency. Each implementation (JSON or HTTP) is an optional module that registers its adapter through `META-INF/services`.
@@ -77,7 +79,7 @@ Pick one JSON codec **and** one HTTP transport:
 </dependency>
 <dependency>
     <groupId>io.github.fherbreteau</groupId>
-    <artifactId>matrix-jackson2</artifactId>
+    <artifactId>matrix-json-jackson2</artifactId>
     <version>1.0.0-SNAPSHOT</version>
 </dependency>
 <dependency>

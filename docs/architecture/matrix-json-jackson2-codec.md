@@ -1,11 +1,11 @@
 # Jackson 2 JSON codec implementation plan
 
-Status: proposed
-Scope: implement `JsonCodec` in `matrix-jackson2`
+Status: implemented in `matrix-json-jackson2`
+Scope: Jackson 2 implementation of `JsonCodec`
 
 ## Goal
 
-Implement a Jackson 2-backed `JsonCodec` in the existing `matrix-jackson2` Maven module. The implementation must be a thin adapter around the Jackson 2 databind library, registered through `ServiceLoader`, and remain behaviorally consistent with the other planned codecs through the shared TCK.
+Implement a Jackson 2-backed `JsonCodec` in the existing `matrix-json-jackson2` Maven module. The implementation must be a thin adapter around the Jackson 2 databind library, registered through `ServiceLoader`, and remain behaviorally consistent with the other planned codecs through the shared TCK.
 
 The module is the correct implementation location: do not add Jackson dependencies or serialization annotations to `matrix-model` or `matrix-core`. Keep the implementation independent of Micrometer, OpenTelemetry, HTTP transport implementations, and Jackson 3.
 
@@ -36,7 +36,9 @@ The codec requirements are:
 - write each serialized request body in Matrix Canonical JSON form, using the public Canonical JSON utility in `matrix-core` if available;
 - reject invalid/unrepresentable values with the shared `CodecMatrixException` conventions rather than leaking Jackson exceptions.
 
-The Matrix Canonical JSON rules and scope are defined in the [event-content-typing decisions](./event-content-typing.md#serialization-matrix-canonical-json). In particular, all serialized request bodies use canonical form; numeric value restrictions apply only where `matrix-core` signals strict room-event/signed-object mode. If the SPI does not yet communicate that mode, record it as a prerequisite/open contract rather than guessing or independently enforcing incompatible rules in Jackson 2.
+Current implementation note: the provider performs JSON-tree-based model conversion and uses a module-local canonical-style writer because the planned core utility has not been implemented. Its field-name exception map and custom record handling are not yet proven complete across all model records; see the implementation status and the proposed next step in [core-json-canonicalization.md](./core-json-canonicalization.md).
+
+The Matrix Canonical JSON rules and scope are defined in the [event-content-typing decisions](./event-content-typing.md#serialization-matrix-canonical-json). The current core SPI exposes only `serialize(T)`, with no strict-versus-general body context and no shared public Canonical JSON utility is implemented. Consequently, the current Jackson 2 implementation writes compact, deterministically ordered JSON and accepts finite fractions, but cannot enforce the accepted distinction between strict room-event/signed-object values and general request bodies. Treat this as a core prerequisite before claiming full compliance; do not mistake the current implementation for completion of that accepted serialization design.
 
 ## Public API and compatibility
 
@@ -66,8 +68,8 @@ The `byte[]` overloads and explicit strict-serialization mode described in [even
 
 Create:
 
-- `matrix-jackson2/src/main/java/io/github/fherbreteau/matrix_client/jackson2/Jackson2JsonCodec.java`
-- `matrix-jackson2/src/main/resources/META-INF/services/io.github.fherbreteau.matrix_client.core.codec.JsonCodec`
+- `matrix-json-jackson2/src/main/java/io/github/fherbreteau/matrix_client/jackson2/Jackson2JsonCodec.java`
+- `matrix-json-jackson2/src/main/resources/META-INF/services/io.github.fherbreteau.matrix_client.core.codec.JsonCodec`
 
 Implement `JsonCodec` using Jackson 2 `ObjectMapper`/`JsonFactory`. Provide a public no-argument constructor for `ServiceLoader`; optionally provide a constructor that accepts an `ObjectMapper` if configuration injection is part of the settled public design. Keep mapper configuration complete before publication and avoid mutable per-call configuration. An implementation shared across clients must be thread-safe.
 
@@ -110,11 +112,11 @@ Map malformed JSON, incompatible target types, invalid identifier construction, 
 
 Do not catch fatal JVM errors. Do not convert transport or Matrix response errors into codec exceptions. Avoid including full request/response JSON in exception messages because bodies can contain credentials or private messages.
 
-If `CodecMatrixException` cannot represent a required distinction (such as strict canonical refusal versus ordinary serialization failure), coordinate the exception/SPI change in `matrix-core` before implementing this module.
+The current `CodecMatrixException` can represent generic serialization/deserialization failures but the current `JsonCodec` SPI cannot convey strict canonical context. Implementing that distinction remains a coordinated `matrix-core` SPI/utility task; do not add a Jackson-only mode.
 
 ### 6. Service registration and Maven module
 
-Keep the implementation in the already registered `matrix-jackson2` module. Preserve its existing dependency shape:
+Keep the implementation in the already registered `matrix-json-jackson2` module. Preserve its existing dependency shape:
 
 - `matrix-core` and `matrix-model`;
 - Jackson 2 `jackson-databind` only as the third-party implementation dependency;
@@ -124,7 +126,7 @@ Add no Jackson 3, Gson, JSON-B, or HTTP dependency. Register exactly one `JsonCo
 
 ## Tests
 
-Add tests under `matrix-jackson2/src/test/java/io/github/fherbreteau/matrix_client/jackson2`.
+Add tests under `matrix-json-jackson2/src/test/java/io/github/fherbreteau/matrix_client/jackson2`.
 
 Use representative, existing model types plus targeted fixtures where needed; do not create a duplicate model hierarchy. Cover:
 
@@ -172,18 +174,18 @@ Prefer the existing `matrix-tck` contracts for behavior that must be shared by J
 Use the repository's Java 21 toolchain and run formatting, module tests, TCK where available, and module verification:
 
 ```bash
-./mvnw -DspotlessFiles=matrix-jackson2 spotless:apply
-./mvnw -pl matrix-jackson2 -am test
+./mvnw -DspotlessFiles=matrix-json-jackson2 spotless:apply
+./mvnw -pl matrix-json-jackson2 -am test
 ./mvnw -pl matrix-tck -am test
-./mvnw -pl matrix-jackson2 -am verify
+./mvnw -pl matrix-json-jackson2 -am verify
 ```
 
 For focused tests:
 
 ```bash
-./mvnw -pl matrix-jackson2 test -Dtest=Jackson2JsonCodecTest
+./mvnw -pl matrix-json-jackson2 test -Dtest=Jackson2JsonCodecTest
 ```
 
 If `matrix-tck` is not yet wired to this implementation, report that limitation; do not claim cross-codec conformance based only on Jackson unit tests.
 
-The implementation is complete only when formatting passes, module tests and the applicable TCK pass, JaCoCo reaches the per-module 80% line threshold, the provider is present in the packaged jar, and the full reactor build succeeds without adding dependencies to `matrix-core` or `matrix-model`.
+Implementation status: the Jackson 2 provider in `matrix-json-jackson2`, its service registration, generic `TypeRef<T>` decoding, and focused tests are present; `mvn -pl matrix-json-jackson2 -am verify` passed with the module coverage gate. This is not full cross-codec conformance: the Jackson 3, Gson, JSON-B providers and shared TCK have no implementation yet. The shared Canonical JSON utility and strict-serialization SPI context are also outstanding, so this provider cannot yet claim endpoint-specific strict event/signed-object Canonical JSON compliance. `MatrixClientFactory` discovery with only this provider should be checked in an integration-level classpath test.

@@ -25,19 +25,19 @@
     <!-- Json parsing -->
     <dependency>
       <groupId>io.github.fherbreteau</groupId>
-      <artifactId>matrix-gson</artifactId>
+      <artifactId>matrix-json-gson</artifactId>
     </dependency>
     <dependency>
       <groupId>io.github.fherbreteau</groupId>
-      <artifactId>matrix-jackson2</artifactId>
+      <artifactId>matrix-json-jackson2</artifactId>
     </dependency>
     <dependency>
       <groupId>io.github.fherbreteau</groupId>
-      <artifactId>matrix-jackson3</artifactId>
+      <artifactId>matrix-json-jackson3</artifactId>
     </dependency>
     <dependency>
       <groupId>io.github.fherbreteau</groupId>
-      <artifactId>matrix-jsonb</artifactId>
+      <artifactId>matrix-json-jsonb</artifactId>
     </dependency>
     <!-- HTTP client -->
     <dependency>

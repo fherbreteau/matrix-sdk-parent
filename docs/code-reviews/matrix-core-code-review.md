@@ -13,13 +13,13 @@ Scope: core public API, HTTP/JSON SPI use, authentication, response mapping, and
 - **Reference:** [Matrix rate limiting](https://spec.matrix.org/v1.19/client-server-api/#rate-limiting); HTTP `Retry-After` is also supported by that section.
 - **Fix direction:** Use checked/saturating conversion, and validate the resulting delay before exposing it in the rate-limit exception. Test upper-bound and overflow values.
 
-### 2. Generic codec fallback is deliberately unsupported for existing providers
+### 2. Generic codec default can defer provider incompatibility to runtime
 
 - **Location:** [JsonCodec.java:33](/Users/fherbreteau/Projects/Personal/matrix-sdk-parent/matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/codec/JsonCodec.java:33), [JsonCodec.java:39](/Users/fherbreteau/Projects/Personal/matrix-sdk-parent/matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/codec/JsonCodec.java:39)
 - **Category:** Future compatibility
 - **Severity:** Major
-- **Scenario:** A core method calls `deserialize` with a parameterized `TypeRef` while an application supplies an older `JsonCodec` provider that implements only the `Class<T>` overload. The default method throws `UnsupportedOperationException`; the provider remains binary-compatible but that operation is unavailable.
-- **Fix direction:** Document this runtime requirement prominently and ensure core only uses parameterized targets where all supported providers implement the overload. Keep typed decoding in the shared TCK and do not add an erasing fallback.
+- **Scenario:** A core operation uses a parameterized `TypeRef` with an older external `JsonCodec` provider that implements only `deserialize(String, Class<T>)`. Binary compatibility is preserved, but the default overload throws `UnsupportedOperationException` at the call site.
+- **Fix direction:** Keep this explicit behavior rather than erasing the type token, but gate typed call sites on codec capability or clearly require updated providers. Add a provider capability/TCK check before generic decoding is used by more core operations.
 
 ### 3. Error handler contains non-English comments
 

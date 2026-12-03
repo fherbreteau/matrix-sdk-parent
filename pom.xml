@@ -42,10 +42,10 @@
     <module>matrix-http-jdk</module>
     <module>matrix-http-okhttp</module>
     <module>matrix-http-apache5</module>
-    <module>matrix-jackson2</module>
-    <module>matrix-jackson3</module>
-    <module>matrix-gson</module>
-    <module>matrix-jsonb</module>
+    <module>matrix-json-jackson2</module>
+    <module>matrix-json-jackson3</module>
+    <module>matrix-json-gson</module>
+    <module>matrix-json-jsonb</module>
     <module>matrix-test</module>
     <module>matrix-tck</module>
     <module>matrix-docs</module>
@@ -128,22 +128,22 @@
       <!-- JSON serialization and deserialization -->
       <dependency>
         <groupId>io.github.fherbreteau</groupId>
-        <artifactId>matrix-jackson2</artifactId>
+        <artifactId>matrix-json-jackson2</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
         <groupId>io.github.fherbreteau</groupId>
-        <artifactId>matrix-jackson3</artifactId>
+        <artifactId>matrix-json-jackson3</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
         <groupId>io.github.fherbreteau</groupId>
-        <artifactId>matrix-gson</artifactId>
+        <artifactId>matrix-json-gson</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
         <groupId>io.github.fherbreteau</groupId>
-        <artifactId>matrix-jsonb</artifactId>
+        <artifactId>matrix-json-jsonb</artifactId>
         <version>${project.version}</version>
       </dependency>
 
@@ -465,10 +465,10 @@
                 <excludeArtifact>matrix-http-jdk</excludeArtifact>
                 <excludeArtifact>matrix-http-okhttp</excludeArtifact>
                 <excludeArtifact>matrix-http-apache5</excludeArtifact>
-                <excludeArtifact>matrix-jackson2</excludeArtifact>
-                <excludeArtifact>matrix-jackson3</excludeArtifact>
-                <excludeArtifact>matrix-gson</excludeArtifact>
-                <excludeArtifact>matrix-jsonb</excludeArtifact>
+                <excludeArtifact>matrix-json-jackson2</excludeArtifact>
+                <excludeArtifact>matrix-json-jackson3</excludeArtifact>
+                <excludeArtifact>matrix-json-gson</excludeArtifact>
+                <excludeArtifact>matrix-json-jsonb</excludeArtifact>
                 <excludeArtifact>matrix-test</excludeArtifact>
                 <excludeArtifact>matrix-tck</excludeArtifact>
                 <excludeArtifact>matrix-docs</excludeArtifact>
