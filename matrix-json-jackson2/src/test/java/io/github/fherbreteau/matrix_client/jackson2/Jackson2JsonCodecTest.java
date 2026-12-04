@@ -19,6 +19,7 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
+import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.receipt.SetReadMarkersRequest;
@@ -27,6 +28,7 @@ import io.github.fherbreteau.matrix_client.model.account.WhoAmIResponse;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.events.ClientEvent;
 import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
+import io.github.fherbreteau.matrix_client.model.room.Direction;
 import io.github.fherbreteau.matrix_client.model.thirdparty.Protocol;
 
 class Jackson2JsonCodecTest {
@@ -172,24 +174,20 @@ class Jackson2JsonCodecTest {
 
     @Test
     void supportsModelSpecificWirePropertyNames() {
-        SetReadMarkersRequest request = new SetReadMarkersRequest(
-                new io.github.fherbreteau.matrix_client.model.EventId("$f"), null, null);
+        SetReadMarkersRequest request = new SetReadMarkersRequest(new EventId("$f"), null, null);
 
         assertThat(codec.serialize(request))
                 .isEqualTo("{\"m.fully_read\":\"$f\",\"m.read\":null,\"m.read.private\":null}");
-        assertThat(codec.deserialize("{\"m.fully_read\":\"$f\"}", SetReadMarkersRequest.class)).isEqualTo(
-                new SetReadMarkersRequest(new io.github.fherbreteau.matrix_client.model.EventId("$f"), null, null));
+        assertThat(codec.deserialize("{\"m.fully_read\":\"$f\"}", SetReadMarkersRequest.class))
+                .isEqualTo(new SetReadMarkersRequest(new EventId("$f"), null, null));
     }
 
     @Test
     void serializesEnumsArraysNullsAndStringEscapes() {
-        assertThat(codec.serialize(io.github.fherbreteau.matrix_client.model.Membership.JOIN)).isEqualTo("\"join\"");
-        assertThat(codec.serialize(io.github.fherbreteau.matrix_client.model.room.Direction.FORWARD))
-                .isEqualTo("\"f\"");
-        assertThat(codec.deserialize("\"join\"", io.github.fherbreteau.matrix_client.model.Membership.class))
-                .isEqualTo(io.github.fherbreteau.matrix_client.model.Membership.JOIN);
-        assertThat(codec.deserialize("\"f\"", io.github.fherbreteau.matrix_client.model.room.Direction.class))
-                .isEqualTo(io.github.fherbreteau.matrix_client.model.room.Direction.FORWARD);
+        assertThat(codec.serialize(Membership.JOIN)).isEqualTo("\"join\"");
+        assertThat(codec.serialize(Direction.FORWARD)).isEqualTo("\"f\"");
+        assertThat(codec.deserialize("\"join\"", Membership.class)).isEqualTo(Membership.JOIN);
+        assertThat(codec.deserialize("\"f\"", Direction.class)).isEqualTo(Direction.FORWARD);
         assertThat(codec.serialize(new String[] { "a", "b" })).isEqualTo("[\"a\",\"b\"]");
         assertThat(codec.serialize(null)).isEqualTo("null");
         assertThat(codec.serialize("a\\n\"b")).isEqualTo("\"a\\\\n\\\"b\"");

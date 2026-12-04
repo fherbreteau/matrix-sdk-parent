@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -31,6 +32,12 @@ import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.RoomIdOrAlias;
 import io.github.fherbreteau.matrix_client.model.UserId;
+import java.lang.reflect.Array;
+import java.lang.reflect.InvocationTargetException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.Collection;
+import java.util.HashSet;
 
 /**
  * Jackson 2 implementation of the SDK's JSON codec SPI.
@@ -67,8 +74,9 @@ public final class Jackson2JsonCodec implements JsonCodec {
             T value = (T) convert(root, type.type());
             return value;
         } catch (IOException | ReflectiveOperationException | RuntimeException e) {
-            Throwable cause = e instanceof java.lang.reflect.InvocationTargetException invocation
-                    && invocation.getCause() != null ? invocation.getCause() : e;
+            Throwable cause = e instanceof InvocationTargetException invocation && invocation.getCause() != null
+                    ? invocation.getCause()
+                    : e;
             throw CodecMatrixException.deserializationException("Could not deserialize JSON value", cause);
         }
     }
@@ -123,10 +131,10 @@ public final class Jackson2JsonCodec implements JsonCodec {
             if (targetClass == float.class || targetClass == Float.class) {
                 return node.floatValue();
             }
-            if (targetClass == java.math.BigInteger.class) {
+            if (targetClass == BigInteger.class) {
                 return node.bigIntegerValue();
             }
-            if (targetClass == java.math.BigDecimal.class) {
+            if (targetClass == BigDecimal.class) {
                 return node.decimalValue();
             }
             if (targetClass == URI.class) {
@@ -160,9 +168,9 @@ public final class Jackson2JsonCodec implements JsonCodec {
             }
             if (targetClass.isArray() && node.isArray()) {
                 Class<?> componentType = targetClass.getComponentType();
-                Object array = java.lang.reflect.Array.newInstance(componentType, node.size());
+                Object array = Array.newInstance(componentType, node.size());
                 for (int i = 0; i < node.size(); i++) {
-                    java.lang.reflect.Array.set(array, i, convert(node.get(i), componentType));
+                    Array.set(array, i, convert(node.get(i), componentType));
                 }
                 return array;
             }
@@ -177,7 +185,7 @@ public final class Jackson2JsonCodec implements JsonCodec {
         if (type instanceof ParameterizedType parameterizedType) {
             Type rawType = parameterizedType.getRawType();
             Type[] arguments = parameterizedType.getActualTypeArguments();
-            if (rawType == List.class || rawType == java.util.Collection.class) {
+            if (rawType == List.class || rawType == Collection.class) {
                 List<Object> values = new ArrayList<>(node.size());
                 if (!node.isArray()) {
                     throw new IllegalArgumentException("Expected a JSON array");
@@ -213,7 +221,7 @@ public final class Jackson2JsonCodec implements JsonCodec {
         Class<?>[] parameterTypes = new Class<?>[components.length];
         Object[] arguments = new Object[components.length];
         Map<String, Object> extras = new LinkedHashMap<>();
-        java.util.Set<String> consumed = new java.util.HashSet<>();
+        Set<String> consumed = new HashSet<>();
         List<Integer> extrasIndexes = new ArrayList<>();
         for (int i = 0; i < components.length; i++) {
             var component = components[i];
@@ -351,10 +359,10 @@ public final class Jackson2JsonCodec implements JsonCodec {
             return result;
         }
         if (value.getClass().isArray()) {
-            int length = java.lang.reflect.Array.getLength(value);
+            int length = Array.getLength(value);
             List<Object> result = new ArrayList<>(length);
             for (int i = 0; i < length; i++) {
-                result.add(toJsonValue(java.lang.reflect.Array.get(value, i)));
+                result.add(toJsonValue(Array.get(value, i)));
             }
             return result;
         }

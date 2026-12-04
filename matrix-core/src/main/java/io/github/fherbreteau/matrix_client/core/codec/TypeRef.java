@@ -5,6 +5,7 @@ import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.lang.reflect.WildcardType;
 import java.util.Objects;
+import java.lang.reflect.GenericArrayType;
 
 /**
  * Captures a generic Java type so it can be supplied to a {@link JsonCodec} without losing type arguments.
@@ -89,6 +90,7 @@ public abstract class TypeRef<T> {
         }
     }
 
+    @SuppressWarnings("java:S3776")
     private static boolean containsTypeVariable(Type type) {
         if (type instanceof TypeVariable<?>) {
             return true;
@@ -100,7 +102,7 @@ public abstract class TypeRef<T> {
                 }
             }
             return parameterizedType.getOwnerType() != null && containsTypeVariable(parameterizedType.getOwnerType());
-        } else if (type instanceof java.lang.reflect.GenericArrayType genericArrayType) {
+        } else if (type instanceof GenericArrayType genericArrayType) {
             return containsTypeVariable(genericArrayType.getGenericComponentType());
         } else if (type instanceof WildcardType wildcardType) {
             for (Type bound : wildcardType.getLowerBounds()) {

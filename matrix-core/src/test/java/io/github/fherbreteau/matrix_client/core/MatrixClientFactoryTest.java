@@ -17,6 +17,8 @@ import io.github.fherbreteau.matrix_client.core.internal.MatrixClientImpl;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
+import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
+import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 
 class MatrixClientFactoryTest {
 
@@ -73,7 +75,7 @@ class MatrixClientFactoryTest {
             }
 
             @Override
-            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+            public <T> T deserialize(String json, TypeRef<T> type) {
                 return null;
             }
 
@@ -95,7 +97,7 @@ class MatrixClientFactoryTest {
             }
 
             @Override
-            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+            public <T> T deserialize(String json, TypeRef<T> type) {
                 return null;
             }
 
@@ -128,7 +130,7 @@ class MatrixClientFactoryTest {
             }
 
             @Override
-            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+            public <T> T deserialize(String json, TypeRef<T> type) {
                 return null;
             }
 
@@ -160,10 +162,10 @@ class MatrixClientFactoryTest {
         assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(() -> MatrixClientFactory.factory("  "));
         assertThatExceptionOfType(IllegalArgumentException.class)
                 .isThrownBy(() -> MatrixClientFactory.factory("not a valid URI"));
-        assertThatExceptionOfType(IllegalArgumentException.class)
-                .isThrownBy(() -> MatrixClientFactory.factory(URI.create("file:///tmp/matrix")));
-        assertThatExceptionOfType(NullPointerException.class)
-                .isThrownBy(() -> MatrixClientFactory.factory(URI.create("//matrix.example/path")));
+        URI file = URI.create("file:///tmp/matrix");
+        assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(() -> MatrixClientFactory.factory(file));
+        URI noScheme = URI.create("//matrix.example/path");
+        assertThatExceptionOfType(NullPointerException.class).isThrownBy(() -> MatrixClientFactory.factory(noScheme));
     }
 
     @Test
@@ -175,7 +177,7 @@ class MatrixClientFactoryTest {
             }
 
             @Override
-            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+            public <T> T deserialize(String json, TypeRef<T> type) {
                 return null;
             }
 
@@ -200,16 +202,15 @@ class MatrixClientFactoryTest {
             @Override
             public <T> T deserialize(String json, Class<T> type) {
                 if ("discovery".equals(json)) {
-                    return type.cast(new io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation(
-                            new io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation.HomeServerInfo(
-                                    URI.create("http://matrix.example")),
-                            null, Map.of()));
+                    return type.cast(new ServerDiscoveryInformation(
+                            new ServerDiscoveryInformation.HomeServerInfo(URI.create("http://matrix.example")), null,
+                            Map.of()));
                 }
                 return null;
             }
 
             @Override
-            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+            public <T> T deserialize(String json, TypeRef<T> type) {
                 return null;
             }
 
@@ -239,7 +240,7 @@ class MatrixClientFactoryTest {
             }
 
             @Override
-            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+            public <T> T deserialize(String json, TypeRef<T> type) {
                 return null;
             }
 

@@ -4,6 +4,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
+import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 
 public class JsonCodecTester implements JsonCodec {
 
@@ -31,7 +33,7 @@ public class JsonCodecTester implements JsonCodec {
 
     @Override
     @SuppressWarnings("unchecked")
-    public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+    public <T> T deserialize(String json, TypeRef<T> type) {
         Object result = deserializationMap.get(json);
         return (T) result;
     }
@@ -42,7 +44,7 @@ public class JsonCodecTester implements JsonCodec {
     }
 
     @Override
-    public <T> String serialize(T value, io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode mode) {
+    public <T> String serialize(T value, JsonSerializationMode mode) {
         String result = serialize(value);
         if (result == null && value != null) {
             result = serializationMap.entrySet().stream().filter(entry -> entry.getKey().isInstance(value))

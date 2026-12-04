@@ -49,6 +49,7 @@ import io.github.fherbreteau.matrix_client.model.room.membership.KickRequest;
 import io.github.fherbreteau.matrix_client.model.room.membership.RoomMember;
 import io.github.fherbreteau.matrix_client.model.room.membership.ThirdPartySigned;
 import io.github.fherbreteau.matrix_client.model.room.membership.UnbanRequest;
+import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
 
 /**
  * RoomManagementImpl
@@ -355,7 +356,7 @@ public class RoomManagementImpl implements RoomManagement {
     }
 
     private String serializeEventContent(EventContent content) {
-        if (content instanceof io.github.fherbreteau.matrix_client.model.events.UnknownEventContent unknown) {
+        if (content instanceof UnknownEventContent unknown) {
             return codec.serialize(unknown.content(), JsonSerializationMode.CANONICAL_JSON);
         }
         return codec.serialize(content, JsonSerializationMode.CANONICAL_JSON);

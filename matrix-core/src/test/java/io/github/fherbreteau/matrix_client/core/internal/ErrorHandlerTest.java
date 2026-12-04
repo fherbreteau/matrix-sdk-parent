@@ -10,6 +10,8 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.exception.RateLimitMatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
+import io.github.fherbreteau.matrix_client.core.exception.NotFoundMatrixException;
 
 class ErrorHandlerTest {
 
@@ -22,7 +24,7 @@ class ErrorHandlerTest {
             }
 
             @Override
-            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+            public <T> T deserialize(String json, TypeRef<T> type) {
                 return null;
             }
 
@@ -48,7 +50,7 @@ class ErrorHandlerTest {
             }
 
             @Override
-            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+            public <T> T deserialize(String json, TypeRef<T> type) {
                 return null;
             }
 
@@ -60,6 +62,6 @@ class ErrorHandlerTest {
         ErrorHandler handler = new ErrorHandler(codec);
 
         assertThat(handler.handleException(new Response(400, Map.of(), "error")))
-                .isInstanceOf(io.github.fherbreteau.matrix_client.core.exception.NotFoundMatrixException.class);
+                .isInstanceOf(NotFoundMatrixException.class);
     }
 }

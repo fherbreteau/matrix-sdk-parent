@@ -31,6 +31,7 @@ import io.github.fherbreteau.matrix_client.model.e2ee.backup.KeyBackupVersionRes
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.RoomKeyBackup;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.RoomKeysUpdateResponse;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.UpdateKeyBackupVersionRequest;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
 
 class EncryptionManagementImplTest extends ManagementTestSupport {
     private EncryptionManagementImpl management() {
@@ -101,7 +102,7 @@ class EncryptionManagementImplTest extends ManagementTestSupport {
         EncryptionManagementImpl management = management();
         failWithForbidden();
         assertThatThrownBy(() -> management.deleteRoomKeys("v1", null)).isInstanceOf(ForbiddenMatrixException.class);
-        transport.response = new io.github.fherbreteau.matrix_client.core.transport.Response(200, Map.of(), "ok");
+        transport.response = new Response(200, Map.of(), "ok");
         codec.values.put(RoomKeysUpdateResponse.class, new RoomKeysUpdateResponse("etag", 1));
         management.deleteRoomKeys("v1", "e tag");
         assertThat(transport.request.url().getRawQuery()).isEqualTo("version=v1&etag=e%20tag");

@@ -24,6 +24,9 @@ import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.auth.LoginResponse;
 import io.github.fherbreteau.matrix_client.model.auth.RefreshResponse;
+import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
+import java.util.NoSuchElementException;
+import java.util.concurrent.CompletionException;
 
 class LoginMatrixAuthenticationTest {
 
@@ -51,7 +54,7 @@ class LoginMatrixAuthenticationTest {
 
         assertThat(holder.isAuthenticated()).isFalse();
         assertThat(holder.buildAuthenticationHeaders()).isEmpty();
-        assertThatExceptionOfType(java.util.NoSuchElementException.class).isThrownBy(holder::userId);
+        assertThatExceptionOfType(NoSuchElementException.class).isThrownBy(holder::userId);
     }
 
     @Test
@@ -88,7 +91,7 @@ class LoginMatrixAuthenticationTest {
         holder.authenticate();
         CompletableFuture<LoginResponse> failedRefresh = holder.refreshIfCurrentAsync(INITIAL,
                 ignored -> CompletableFuture.failedFuture(new IllegalStateException("refresh failed")));
-        assertThatExceptionOfType(java.util.concurrent.CompletionException.class).isThrownBy(failedRefresh::join)
+        assertThatExceptionOfType(CompletionException.class).isThrownBy(failedRefresh::join)
                 .withCauseInstanceOf(IllegalStateException.class);
         assertThat(holder.currentSession()).isSameAs(INITIAL);
     }
@@ -102,7 +105,7 @@ class LoginMatrixAuthenticationTest {
             throw new IllegalStateException("refresh failed");
         });
 
-        assertThatExceptionOfType(java.util.concurrent.CompletionException.class).isThrownBy(result::join)
+        assertThatExceptionOfType(CompletionException.class).isThrownBy(result::join)
                 .withCauseInstanceOf(IllegalStateException.class);
         assertThat(
                 holder.refreshIfCurrentAsync(INITIAL, ignored -> CompletableFuture.completedFuture(REFRESHED)).join())
@@ -209,7 +212,7 @@ class LoginMatrixAuthenticationTest {
             }
 
             @Override
-            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+            public <T> T deserialize(String json, TypeRef<T> type) {
                 return null;
             }
 

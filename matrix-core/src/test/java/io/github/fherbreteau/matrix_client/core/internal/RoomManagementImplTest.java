@@ -69,6 +69,8 @@ import io.github.fherbreteau.matrix_client.model.room.membership.KickRequest;
 import io.github.fherbreteau.matrix_client.model.room.membership.RoomMember;
 import io.github.fherbreteau.matrix_client.model.room.membership.ThirdPartySigned;
 import io.github.fherbreteau.matrix_client.model.room.membership.UnbanRequest;
+import io.github.fherbreteau.matrix_client.model.events.message.TextMessage;
+import io.github.fherbreteau.matrix_client.model.events.room.Redaction;
 
 class RoomManagementImplTest {
 
@@ -112,10 +114,8 @@ class RoomManagementImplTest {
         transport.reset();
         EventMapperImpl eventMapper = new EventMapperImpl(codec);
         eventMapper.registerEvent("m.room.name", TestStateContent.class);
-        eventMapper.registerEvent("m.room.message",
-                io.github.fherbreteau.matrix_client.model.events.message.RoomMessage.class);
-        eventMapper.registerMessage("m.room.message", "m.text",
-                io.github.fherbreteau.matrix_client.model.events.message.TextMessage.class);
+        eventMapper.registerEvent("m.room.message", RoomMessage.class);
+        eventMapper.registerMessage("m.room.message", "m.text", TextMessage.class);
         room = new RoomManagementImpl(BASE_URI, ROOM_ID, transport, codec, authentication, eventMapper);
         registerSerialization();
     }
@@ -256,7 +256,7 @@ class RoomManagementImplTest {
         assertThatNullPointerException().isThrownBy(() -> room.getClosestEventToTimestamp(Direction.FORWARD, null));
 
         InitialSyncResponse initialSync = new InitialSyncResponse(List.of(), Membership.JOIN, null, ROOM_ID, List.of(),
-                io.github.fherbreteau.matrix_client.model.room.Visibility.PUBLIC);
+                Visibility.PUBLIC);
         codec.registerDeserialization("initial-sync", initialSync);
         transport.respond(200, "initial-sync");
         assertThat(room.initialSync()).isEqualTo(initialSync);
@@ -281,16 +281,12 @@ class RoomManagementImplTest {
         assertRequest(Method.PUT, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/state/m.room.name/",
                 "state-content");
 
-        assertThat(room.sendMessage("transaction",
-                new io.github.fherbreteau.matrix_client.model.events.message.TextMessage("hello", null, null, null,
-                        null, null, Map.of())))
+        assertThat(room.sendMessage("transaction", new TextMessage("hello", null, null, null, null, null, Map.of())))
                 .isEqualTo(EVENT_ID);
         assertRequest(Method.PUT, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/send/m.room.message/transaction",
                 "message-content");
 
-        assertThat(room.sendRedaction("redact-txn",
-                new io.github.fherbreteau.matrix_client.model.events.room.Redaction("reason", EVENT_ID, Map.of())))
-                .isEqualTo(EVENT_ID);
+        assertThat(room.sendRedaction("redact-txn", new Redaction("reason", EVENT_ID, Map.of()))).isEqualTo(EVENT_ID);
         assertRequest(Method.PUT, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/send/m.room.redaction/redact-txn",
                 "redaction-content");
 
@@ -303,11 +299,10 @@ class RoomManagementImplTest {
         assertThatNullPointerException().isThrownBy(() -> room.sendState(null, stateContent));
         assertThatNullPointerException().isThrownBy(() -> room.sendMessage("txn", null));
         assertThatNullPointerException().isThrownBy(
-                () -> room.sendMessage(null, new io.github.fherbreteau.matrix_client.model.events.message.TextMessage(
-                        "hello", null, null, null, null, null, Map.of())));
+                () -> room.sendMessage(null, new TextMessage("hello", null, null, null, null, null, Map.of())));
         assertThatNullPointerException().isThrownBy(() -> room.sendRedaction("txn", null));
-        assertThatNullPointerException().isThrownBy(() -> room.sendRedaction(null,
-                new io.github.fherbreteau.matrix_client.model.events.room.Redaction("reason", EVENT_ID, Map.of())));
+        assertThatNullPointerException()
+                .isThrownBy(() -> room.sendRedaction(null, new Redaction("reason", EVENT_ID, Map.of())));
         assertThatNullPointerException().isThrownBy(() -> room.redactEvent(null, "txn", null));
         assertThatNullPointerException().isThrownBy(() -> room.redactEvent(EVENT_ID, null, null));
     }
@@ -331,8 +326,7 @@ class RoomManagementImplTest {
         RoomAlias alias = RoomAlias.of("#lobby:matrix.example");
         ThirdPartySigned signed = new ThirdPartySigned(USER_ID, USER_ID, Map.of(), "token");
         Invite3pid invite3pid = new Invite3pid("alice@example.org", "token", "id.example.org", "email");
-        io.github.fherbreteau.matrix_client.model.events.room.Redaction redaction = new io.github.fherbreteau.matrix_client.model.events.room.Redaction(
-                "reason", EVENT_ID, Map.of());
+        Redaction redaction = new Redaction("reason", EVENT_ID, Map.of());
 
         assertFailure(() -> room.setAliasName(alias));
         assertFailure(() -> room.deleteAlias(alias));
@@ -357,9 +351,7 @@ class RoomManagementImplTest {
         assertFailure(() -> room.getClosestEventToTimestamp(Direction.BACKWARD, Instant.EPOCH));
         assertFailure(room::initialSync);
         assertFailure(() -> room.sendState("", new TestStateContent("m.room.name")));
-        assertFailure(
-                () -> room.sendMessage("txn", new io.github.fherbreteau.matrix_client.model.events.message.TextMessage(
-                        "hello", null, null, null, null, null, Map.of())));
+        assertFailure(() -> room.sendMessage("txn", new TextMessage("hello", null, null, null, null, null, Map.of())));
         assertFailure(() -> room.sendRedaction("txn", redaction));
         assertFailure(() -> room.redactEvent(EVENT_ID, "txn", "reason"));
         assertFailure(() -> room.getEventContext(EVENT_ID, null, null));
@@ -415,10 +407,8 @@ class RoomManagementImplTest {
         codec.registerSerialization(VisibilityBody.class, "visibility");
         codec.registerSerialization(UpgradeRoomRequest.class, "upgrade");
         codec.registerSerialization(TestStateContent.class, "state-content");
-        codec.registerSerialization(io.github.fherbreteau.matrix_client.model.events.message.TextMessage.class,
-                "message-content");
-        codec.registerSerialization(io.github.fherbreteau.matrix_client.model.events.room.Redaction.class,
-                "redaction-content");
+        codec.registerSerialization(TextMessage.class, "message-content");
+        codec.registerSerialization(Redaction.class, "redaction-content");
         codec.registerSerialization(ReportRequest.class, "report");
     }
 

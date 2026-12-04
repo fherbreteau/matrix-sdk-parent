@@ -17,6 +17,7 @@ Matrix Java SDK — a Java client library for the [Matrix Client-Server API](htt
 
 ## Constraints
 
+- Java code imports every referenced class and interface and uses its simple name; fully qualified type names are allowed only to resolve a name collision. Fully qualified names used as string or other data values are unaffected.
 - Java 21+
 - Minimal dependencies: `matrix-core` and `matrix-model` depend only on `java.base`, `java.net.http` (and optionally `java.logging`)
 - No coupling with Spring

@@ -61,6 +61,10 @@ import io.github.fherbreteau.matrix_client.model.openid.OpenIdTokenResponse;
 import io.github.fherbreteau.matrix_client.model.room.MutualRoomsResponse;
 import io.github.fherbreteau.matrix_client.model.userdirectory.UserDirectorySearchRequest;
 import io.github.fherbreteau.matrix_client.model.userdirectory.UserDirectorySearchResponse;
+import io.github.fherbreteau.matrix_client.core.internal.model.LoginTokenRequest;
+import io.github.fherbreteau.matrix_client.core.internal.model.ReportRequest;
+import io.github.fherbreteau.matrix_client.model.events.account.Tag;
+import java.util.concurrent.CompletableFuture;
 
 class ManagementImplementationsTest {
 
@@ -214,7 +218,7 @@ class ManagementImplementationsTest {
         assertRequest(Method.POST, "/root/_matrix/client/v3/user/%40alice%3Aexample.org/openid/request_token", "{}",
                 "required");
 
-        codec.serialized(io.github.fherbreteau.matrix_client.core.internal.model.ReportRequest.class, "report-body");
+        codec.serialized(ReportRequest.class, "report-body");
         user.report(USER_ID, "abuse");
         assertRequest(Method.POST, "/root/_matrix/client/v3/users/%40alice%3Aexample.org/report", "report-body",
                 "required");
@@ -288,7 +292,7 @@ class ManagementImplementationsTest {
                 "/root/_matrix/client/v3/user/%40alice%3Aexample.org/rooms/%21room%3Aexample.org/account_data/org.example.data",
                 "event-body", "required");
 
-        Map<String, io.github.fherbreteau.matrix_client.model.events.account.Tag> roomTags = Map.of();
+        Map<String, Tag> roomTags = Map.of();
         codec.decoded(RoomTagsBody.class, new RoomTagsBody(roomTags));
         assertThat(userData.getRoomTags(ROOM_ID)).isEqualTo(roomTags);
         assertRequest(Method.GET,
@@ -308,8 +312,7 @@ class ManagementImplementationsTest {
 
         AuthenticationData authData = new AuthenticationData("m.login.password", null, Map.of());
         LoginTokenResponse loginToken = new LoginTokenResponse(Duration.ofSeconds(30), "login-token");
-        codec.serialized(io.github.fherbreteau.matrix_client.core.internal.model.LoginTokenRequest.class,
-                "login-token-body").decoded(LoginTokenResponse.class, loginToken);
+        codec.serialized(LoginTokenRequest.class, "login-token-body").decoded(LoginTokenResponse.class, loginToken);
         assertThat(userData.getLoginToken(authData)).isSameAs(loginToken);
         assertRequest(Method.POST, "/root/_matrix/client/v1/login/get_token", "login-token-body", "required");
 
@@ -398,8 +401,8 @@ class ManagementImplementationsTest {
         }
 
         @Override
-        public java.util.concurrent.CompletableFuture<Response> executeAsync(Request request) {
-            return java.util.concurrent.CompletableFuture.completedFuture(execute(request));
+        public CompletableFuture<Response> executeAsync(Request request) {
+            return CompletableFuture.completedFuture(execute(request));
         }
     }
 

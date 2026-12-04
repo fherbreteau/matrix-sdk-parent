@@ -23,6 +23,8 @@ import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.auth.LoginResponse;
 import io.github.fherbreteau.matrix_client.model.auth.RefreshResponse;
+import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
+import java.util.concurrent.CompletionException;
 
 class RefreshOnUnauthorizedTransportTest {
 
@@ -176,8 +178,8 @@ class RefreshOnUnauthorizedTransportTest {
 
         assertThatExceptionOfType(IllegalStateException.class).isThrownBy(() -> wrapper.get(URI_VALUE, Map.of()))
                 .withMessage("transport failed");
-        assertThatExceptionOfType(java.util.concurrent.CompletionException.class)
-                .isThrownBy(() -> wrapper.getAsync(URI_VALUE, Map.of()).join()).withCause(failure);
+        CompletableFuture<Response> asyncResult = wrapper.getAsync(URI_VALUE, Map.of());
+        assertThatExceptionOfType(CompletionException.class).isThrownBy(asyncResult::join).withCause(failure);
     }
 
     private static JsonCodec codec() {
@@ -204,7 +206,7 @@ class RefreshOnUnauthorizedTransportTest {
             }
 
             @Override
-            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+            public <T> T deserialize(String json, TypeRef<T> type) {
                 return null;
             }
 

@@ -21,6 +21,7 @@ import io.github.fherbreteau.matrix_client.model.auth.LoginResponse;
 import io.github.fherbreteau.matrix_client.core.internal.ErrorHandler;
 import io.github.fherbreteau.matrix_client.core.internal.model.RefreshRequest;
 import io.github.fherbreteau.matrix_client.model.auth.RefreshResponse;
+import java.util.concurrent.CompletableFuture;
 
 class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Disconnectable {
 
@@ -70,10 +71,10 @@ class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Di
         return true;
     }
 
-    java.util.concurrent.CompletableFuture<LoginResponse> refreshIfUnauthorizedAsync(Map<String, String> headers) {
+    CompletableFuture<LoginResponse> refreshIfUnauthorizedAsync(Map<String, String> headers) {
         LoginResponse session = matchingSession(headers);
         if (session == null || refreshUri == null) {
-            return java.util.concurrent.CompletableFuture.completedFuture(null);
+            return CompletableFuture.completedFuture(null);
         }
         return holder.refreshIfCurrentAsync(session, this::refreshAsync);
     }

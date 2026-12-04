@@ -19,6 +19,9 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import java.lang.reflect.Array;
+import java.lang.reflect.Modifier;
+import java.util.Optional;
 
 class ModelReflectionTest {
 
@@ -44,7 +47,7 @@ class ModelReflectionTest {
     }
 
     private static void exercise(Class<?> type) throws Exception {
-        if (!java.lang.reflect.Modifier.isPublic(type.getModifiers())) {
+        if (!Modifier.isPublic(type.getModifiers())) {
             return;
         }
         if (type.isEnum()) {
@@ -53,7 +56,7 @@ class ModelReflectionTest {
             for (Object constant : constants) {
                 assertThat(constant.toString()).isNotNull();
                 constant.hashCode();
-                assertThat(constant.equals(constant)).isTrue();
+                assertThat(constant).isEqualTo(constant);
             }
             return;
         }
@@ -79,8 +82,8 @@ class ModelReflectionTest {
         assertThat(instance.toString()).isNotNull();
         instance.hashCode();
         Object equal = constructor.newInstance(arguments);
-        assertThat(instance.equals(equal)).isTrue();
-        assertThat(instance.equals(new Object())).isFalse();
+        assertThat(instance).isEqualTo(equal);
+        assertThat(instance).isNotEqualTo(new Object());
     }
 
     private static Object fixture(Type type, RecordComponent component, Class<?> owner, List<Class<?>> stack)
@@ -125,8 +128,8 @@ class ModelReflectionTest {
         if (rawType == URI.class) {
             return URI.create("https://example.org");
         }
-        if (rawType == java.util.Optional.class) {
-            return java.util.Optional.empty();
+        if (rawType == Optional.class) {
+            return Optional.empty();
         }
         if (rawType == List.class || rawType == Set.class) {
             Type elementType = type instanceof ParameterizedType parameterizedType
@@ -153,7 +156,7 @@ class ModelReflectionTest {
             return new byte[] { 1 };
         }
         if (rawType.isArray()) {
-            return java.lang.reflect.Array.newInstance(rawType.getComponentType(), 0);
+            return Array.newInstance(rawType.getComponentType(), 0);
         }
         if (rawType.isEnum()) {
             Object[] constants = rawType.getEnumConstants();
@@ -208,6 +211,7 @@ class ModelReflectionTest {
                     return string;
                 }
             } catch (NoSuchFieldException ignored) {
+                // ignored
             }
         }
         return switch (owner.getSimpleName()) {

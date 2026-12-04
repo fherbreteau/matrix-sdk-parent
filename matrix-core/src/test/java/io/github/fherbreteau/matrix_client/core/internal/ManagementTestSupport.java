@@ -16,6 +16,10 @@ import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
+import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
 
 abstract class ManagementTestSupport {
     static final URI BASE_URI = URI.create("https://matrix.example");
@@ -70,9 +74,9 @@ abstract class ManagementTestSupport {
 
         @Override
         @SuppressWarnings("unchecked")
-        public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
-            java.lang.reflect.Type captured = type.type();
-            Class<?> rawType = captured instanceof java.lang.reflect.ParameterizedType parameterized
+        public <T> T deserialize(String json, TypeRef<T> type) {
+            Type captured = type.type();
+            Class<?> rawType = captured instanceof ParameterizedType parameterized
                     ? (Class<?>) parameterized.getRawType()
                     : (Class<?>) captured;
             return (T) values.get(rawType);
@@ -84,8 +88,7 @@ abstract class ManagementTestSupport {
         }
 
         @Override
-        public <T> String serialize(T value,
-                io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode mode) {
+        public <T> String serialize(T value, JsonSerializationMode mode) {
             return serialize(value);
         }
     }

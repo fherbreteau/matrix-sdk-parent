@@ -15,6 +15,10 @@ The AI is **not** an automatic code generator. It acts as:
 
 Only modify production code when explicitly asked to. Tests and documentation may be written directly when that is the requested task.
 
+## Java imports
+
+When writing or modifying Java code, import every referenced class or interface and use its simple name. Use a fully qualified type name only when a name collision makes an import ambiguous; retain fully qualified names in string literals or other values where they are data rather than type references.
+
 ## Language
 
 This is a public open-source project: **everything written in the repository must be in English**, even when the conversation with the user happens in another language. This covers:

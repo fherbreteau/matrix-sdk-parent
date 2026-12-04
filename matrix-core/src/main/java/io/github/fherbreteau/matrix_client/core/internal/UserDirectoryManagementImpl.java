@@ -12,6 +12,7 @@ import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.room.MutualRoomsResponse;
 import io.github.fherbreteau.matrix_client.model.userdirectory.UserDirectorySearchRequest;
 import io.github.fherbreteau.matrix_client.model.userdirectory.UserDirectorySearchResponse;
+import java.util.Objects;
 
 public class UserDirectoryManagementImpl implements UserDirectoryManagement {
 
@@ -45,7 +46,7 @@ public class UserDirectoryManagementImpl implements UserDirectoryManagement {
     @Override
     public MutualRoomsResponse getMutualRooms(UserId userId, String from, Integer limit) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v1/mutual_rooms").queryParam("user_id",
-                java.util.Objects.requireNonNull(userId));
+                Objects.requireNonNull(userId));
         if (from != null) {
             builder.queryParam("from", from);
         }

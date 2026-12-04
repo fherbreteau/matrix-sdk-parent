@@ -22,6 +22,9 @@ import io.github.fherbreteau.matrix_client.core.transport.Method;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
+import java.net.http.HttpHeaders;
+import java.nio.ByteBuffer;
+import java.util.Locale;
 
 /**
  * HTTP transport implementation backed by the JDK {@link HttpClient}.
@@ -127,7 +130,7 @@ public final class JdkHttpTransport implements Transport {
         return new Response(response.statusCode(), headers, body, bytes);
     }
 
-    private Map<String, String> toSdkHeaders(java.net.http.HttpHeaders headers) {
+    private Map<String, String> toSdkHeaders(HttpHeaders headers) {
         Map<String, String> result = new LinkedHashMap<>();
         headers.map().forEach((name, values) -> result.put(name, values == null ? null : String.join(", ", values)));
         return result;
@@ -138,7 +141,7 @@ public final class JdkHttpTransport implements Transport {
             return false;
         }
         if (contentType != null) {
-            String type = contentType.toLowerCase(java.util.Locale.ROOT).split(";", 2)[0].trim();
+            String type = contentType.toLowerCase(Locale.ROOT).split(";", 2)[0].trim();
             return type.startsWith("text/") || type.equals("application/json") || type.endsWith("+json")
                     || type.equals("application/xml") || type.endsWith("+xml") || type.equals("application/javascript")
                     || type.equals("application/x-www-form-urlencoded");
@@ -150,7 +153,7 @@ public final class JdkHttpTransport implements Transport {
         CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                 .onUnmappableCharacter(CodingErrorAction.REPORT);
         try {
-            decoder.decode(java.nio.ByteBuffer.wrap(bytes));
+            decoder.decode(ByteBuffer.wrap(bytes));
             return true;
         } catch (CharacterCodingException e) {
             return false;

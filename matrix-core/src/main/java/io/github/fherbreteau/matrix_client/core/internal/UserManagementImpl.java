@@ -22,6 +22,7 @@ import io.github.fherbreteau.matrix_client.model.account.RequestTokenResponse;
 import io.github.fherbreteau.matrix_client.model.auth.AuthenticationData;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.openid.OpenIdTokenResponse;
+import java.util.Objects;
 
 /**
  * UserManagementImpl
@@ -115,8 +116,7 @@ public class UserManagementImpl implements UserManagement {
     @Override
     public OpenIdTokenResponse requestOpenIdToken(UserId userId) {
         URI tokenUri = UriBuilder.fromBase(baseUri)
-                .path("/_matrix/client/v3/user/{userId}/openid/request_token", java.util.Objects.requireNonNull(userId))
-                .build();
+                .path("/_matrix/client/v3/user/{userId}/openid/request_token", Objects.requireNonNull(userId)).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         Response response = transport.post(tokenUri, authHeaders, "{}");
         if (response.isSuccess()) {

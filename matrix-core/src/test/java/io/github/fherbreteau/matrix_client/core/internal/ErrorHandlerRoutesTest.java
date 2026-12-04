@@ -20,6 +20,7 @@ import io.github.fherbreteau.matrix_client.core.exception.UnauthorizedMatrixExce
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.model.auth.AuthenticationResponse;
+import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 
 class ErrorHandlerRoutesTest {
     @Test
@@ -92,7 +93,7 @@ class ErrorHandlerRoutesTest {
             }
 
             @Override
-            public <T> T deserialize(String json, io.github.fherbreteau.matrix_client.core.codec.TypeRef<T> type) {
+            public <T> T deserialize(String json, TypeRef<T> type) {
                 return null;
             }
 

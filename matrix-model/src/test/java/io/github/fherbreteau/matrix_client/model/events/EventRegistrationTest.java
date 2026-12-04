@@ -14,6 +14,11 @@ import io.github.fherbreteau.matrix_client.model.events.message.RoomMessage;
 import io.github.fherbreteau.matrix_client.model.events.message.TextMessage;
 import io.github.fherbreteau.matrix_client.model.events.verification.SasV1VerificationStart;
 import io.github.fherbreteau.matrix_client.model.events.verification.UnknownVerificationStart;
+import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.Membership;
+import io.github.fherbreteau.matrix_client.model.events.state.room.Member;
+import io.github.fherbreteau.matrix_client.model.events.verification.VerificationStart;
+import java.util.List;
 
 public class EventRegistrationTest {
 
@@ -22,16 +27,12 @@ public class EventRegistrationTest {
         EventRegister register = EventRegistrar.getInstance();
         new TextMessage("hello", null, null, null, null, null, Map.of());
         new MegolmV1Encrypted("ciphertext", null, null, null, "session", Map.of());
-        new SasV1VerificationStart(new io.github.fherbreteau.matrix_client.model.DeviceId("device"),
-                java.util.List.of(), java.util.List.of(), null, java.util.List.of(), java.util.List.of(), null,
+        new SasV1VerificationStart(new DeviceId("device"), List.of(), List.of(), null, List.of(), List.of(), null,
                 Map.of());
-        new UnknownVerificationStart(new io.github.fherbreteau.matrix_client.model.DeviceId("device"), null, "custom",
-                null, null, Map.of());
-        new io.github.fherbreteau.matrix_client.model.events.state.room.Member(null, null, null, null,
-                io.github.fherbreteau.matrix_client.model.Membership.JOIN, null, null, Map.of());
+        new UnknownVerificationStart(new DeviceId("device"), null, "custom", null, null, Map.of());
+        new Member(null, null, null, null, Membership.JOIN, null, null, Map.of());
 
-        assertThat(TestEventRegister.events).containsEntry("m.room.member",
-                io.github.fherbreteau.matrix_client.model.events.state.room.Member.class);
+        assertThat(TestEventRegister.events).containsEntry("m.room.member", Member.class);
 
         assertThat(register).isInstanceOf(EventRegistrar.class);
         assertThat(TestEventRegister.messages).containsEntry(TextMessage.TYPE + ":" + TextMessage.MSGTYPE,
@@ -57,9 +58,8 @@ public class EventRegistrationTest {
                 .isThrownBy(() -> new TextMessage("hello", null, null, null, null, null, "m.custom", Map.of()));
         assertThatIllegalArgumentException().isThrownBy(
                 () -> new MegolmV1Encrypted("m.custom", "ciphertext", null, null, null, "session", Map.of()));
-        assertThatIllegalArgumentException().isThrownBy(() -> new SasV1VerificationStart(
-                new io.github.fherbreteau.matrix_client.model.DeviceId("device"), java.util.List.of(),
-                java.util.List.of(), null, java.util.List.of(), "m.custom", java.util.List.of(), null, Map.of()));
+        assertThatIllegalArgumentException().isThrownBy(() -> new SasV1VerificationStart(new DeviceId("device"),
+                List.of(), List.of(), null, List.of(), "m.custom", List.of(), null, Map.of()));
 
         TextMessage text = new TextMessage("hello", null, null, null, null, null, Map.of());
         assertThat(text.msgtype()).isEqualTo(TextMessage.MSGTYPE);
@@ -71,7 +71,7 @@ public class EventRegistrationTest {
         static final Map<String, Class<? extends EventContent>> events = new HashMap<>();
         static final Map<String, Class<? extends RoomMessage>> messages = new HashMap<>();
         static final Map<String, Class<? extends Encrypted>> encrypted = new HashMap<>();
-        static final Map<String, Class<? extends io.github.fherbreteau.matrix_client.model.events.verification.VerificationStart>> verification = new HashMap<>();
+        static final Map<String, Class<? extends VerificationStart>> verification = new HashMap<>();
 
         @Override
         public void registerEvent(String type, Class<? extends EventContent> eventClass) {
@@ -90,7 +90,7 @@ public class EventRegistrationTest {
 
         @Override
         public void registerVerification(String type, String verificationType,
-                Class<? extends io.github.fherbreteau.matrix_client.model.events.verification.VerificationStart> verificationClass) {
+                Class<? extends VerificationStart> verificationClass) {
             verification.put(type + ":" + (verificationType == null ? "<fallback>" : verificationType),
                     verificationClass);
         }

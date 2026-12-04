@@ -29,6 +29,9 @@ import io.github.fherbreteau.matrix_client.model.discovery.PolicyServerInformati
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerSupportInformation;
 import io.github.fherbreteau.matrix_client.model.discovery.VersionsResponse;
+import io.github.fherbreteau.matrix_client.core.exception.ResponseMatrixException;
+import java.util.List;
+import java.util.function.Function;
 
 class MatrixClientImplTest {
 
@@ -36,18 +39,18 @@ class MatrixClientImplTest {
 
     @Test
     void resolvesDiscoveryFallbacksAndRejectsMissingDependencies() {
-        assertThatExceptionOfType(NullPointerException.class).isThrownBy(
-                () -> new MatrixClientImpl(BASE, false, null, new TransportTester(), (uri, codec, transport) -> null))
+        TransportTester transport = new TransportTester();
+        JsonCodecTester codec = new JsonCodecTester();
+        assertThatExceptionOfType(NullPointerException.class)
+                .isThrownBy(() -> new MatrixClientImpl(BASE, false, null, transport, (uri, c, t) -> null))
                 .withMessage("Json codec is required");
-        assertThatExceptionOfType(NullPointerException.class).isThrownBy(
-                () -> new MatrixClientImpl(BASE, false, new JsonCodecTester(), null, (uri, codec, transport) -> null))
+        assertThatExceptionOfType(NullPointerException.class)
+                .isThrownBy(() -> new MatrixClientImpl(BASE, false, codec, null, (uri, c, t) -> null))
                 .withMessage("Http transport is required");
         assertThatExceptionOfType(NullPointerException.class)
-                .isThrownBy(() -> new MatrixClientImpl(BASE, false, new JsonCodecTester(), new TransportTester(), null))
+                .isThrownBy(() -> new MatrixClientImpl(BASE, false, codec, transport, null))
                 .withMessage("Authenticator is required");
 
-        JsonCodecTester codec = new JsonCodecTester();
-        TransportTester transport = new TransportTester();
         URI wellKnownUri = URI.create("https://matrix.example/.well-known/matrix/client");
         transport.registerRequestResponse(new Request(Method.GET, wellKnownUri, Map.of(), null),
                 new Response(200, Map.of(), "missing-home-server"));
@@ -81,10 +84,10 @@ class MatrixClientImplTest {
                 new ServerDiscoveryInformation.HomeServerInfo(URI.create("https://matrix.example")), null, Map.of()));
         codec.registerDeserialization("support", new ServerSupportInformation(null, null));
         codec.registerDeserialization("policy", new PolicyServerInformation(Map.of()));
-        codec.registerDeserialization("versions", new VersionsResponse(Map.of(), java.util.List.of()));
+        codec.registerDeserialization("versions", new VersionsResponse(Map.of(), List.of()));
         codec.registerDeserialization("capabilities", new CapabilitiesResponse(
                 new Capabilities(null, null, null, null, null, null, null, null, null, Map.of())));
-        codec.registerDeserialization("logins", new LoginFlowsResponse(java.util.List.of()));
+        codec.registerDeserialization("logins", new LoginFlowsResponse(List.of()));
         codec.registerDeserialization("metadata",
                 new AuthMetadataResponse(null, null, null, null, null, null, null, null, null, null, null, null, null));
         MatrixClient client = client(codec, transport);
@@ -143,8 +146,7 @@ class MatrixClientImplTest {
 
         assertThat(client.getServerDiscoveryInformation()).isNull();
         assertThat(client.getPolicyServer()).isNull();
-        assertThatExceptionOfType(io.github.fherbreteau.matrix_client.core.exception.ResponseMatrixException.class)
-                .isThrownBy(client::getServerSupportInformation);
+        assertThatExceptionOfType(ResponseMatrixException.class).isThrownBy(client::getServerSupportInformation);
     }
 
     private static MatrixClientImpl client(JsonCodecTester codec, Transport transport) {
@@ -177,9 +179,9 @@ class MatrixClientImplTest {
 
     private static final class RecordingTransport implements Transport {
 
-        private final java.util.function.Function<Request, Response> responder;
+        private final Function<Request, Response> responder;
 
-        private RecordingTransport(java.util.function.Function<Request, Response> responder) {
+        private RecordingTransport(Function<Request, Response> responder) {
             this.responder = responder;
         }
 
