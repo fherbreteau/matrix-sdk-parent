@@ -8,6 +8,7 @@ import java.util.Objects;
 import io.github.fherbreteau.matrix_client.core.EncryptionManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.internal.model.KeyBackupVersionCreatedResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.KeysClaimBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.KeysQueryBody;
@@ -60,7 +61,8 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     @Override
     public Map<KeyAlgorithm, Integer> uploadKeys(KeysUploadRequest request) {
         URI uri = uri("/_matrix/client/v3/keys/upload");
-        Response response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
+        Response response = transport.post(uri, headers(),
+                codec.serialize(Objects.requireNonNull(request), JsonSerializationMode.CANONICAL_JSON));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), KeysUploadResponse.class).oneTimeKeyCounts();
         }
@@ -109,7 +111,8 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     @Override
     public void uploadCrossSigningKeys(CrossSigningKeysUploadRequest request) {
         URI uri = uri("/_matrix/client/v3/keys/device_signing/upload");
-        Response response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
+        Response response = transport.post(uri, headers(),
+                codec.serialize(Objects.requireNonNull(request), JsonSerializationMode.CANONICAL_JSON));
         if (!response.isSuccess()) {
             throw handler.handleUIAException(response);
         }
@@ -118,7 +121,8 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     @Override
     public Map<UserId, Map<String, Map<String, Object>>> uploadSignatures(Map<UserId, Map<String, Object>> signatures) {
         URI uri = uri("/_matrix/client/v3/keys/signatures/upload");
-        Response response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(signatures)));
+        Response response = transport.post(uri, headers(),
+                codec.serialize(Objects.requireNonNull(signatures), JsonSerializationMode.CANONICAL_JSON));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), SignaturesUploadResponse.class).failures();
         }
@@ -159,7 +163,8 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     @Override
     public String createKeyBackupVersion(CreateKeyBackupVersionRequest request) {
         URI uri = uri("/_matrix/client/v3/room_keys/version");
-        Response response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
+        Response response = transport.post(uri, headers(),
+                codec.serialize(Objects.requireNonNull(request), JsonSerializationMode.CANONICAL_JSON));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), KeyBackupVersionCreatedResponse.class).version();
         }
@@ -169,7 +174,8 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     @Override
     public KeyBackupVersionResponse updateKeyBackupVersion(String version, UpdateKeyBackupVersionRequest request) {
         URI uri = UriBuilder.fromBase(baseUri).path(ROOM_KEYS_VERSION_URI, Objects.requireNonNull(version)).build();
-        Response response = transport.put(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
+        Response response = transport.put(uri, headers(),
+                codec.serialize(Objects.requireNonNull(request), JsonSerializationMode.CANONICAL_JSON));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), KeyBackupVersionResponse.class);
         }

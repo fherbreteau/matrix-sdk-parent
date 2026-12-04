@@ -82,6 +82,12 @@ abstract class ManagementTestSupport {
         public <T> String serialize(T value) {
             return "{}";
         }
+
+        @Override
+        public <T> String serialize(T value,
+                io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode mode) {
+            return serialize(value);
+        }
     }
 
     void assertPath(String path) {

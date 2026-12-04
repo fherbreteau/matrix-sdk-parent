@@ -10,6 +10,7 @@ import java.util.Objects;
 import io.github.fherbreteau.matrix_client.core.RoomManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.model.EventIdBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.Invite3pidRequest;
@@ -355,9 +356,9 @@ public class RoomManagementImpl implements RoomManagement {
 
     private String serializeEventContent(EventContent content) {
         if (content instanceof io.github.fherbreteau.matrix_client.model.events.UnknownEventContent unknown) {
-            return codec.serialize(unknown.content());
+            return codec.serialize(unknown.content(), JsonSerializationMode.CANONICAL_JSON);
         }
-        return codec.serialize(content);
+        return codec.serialize(content, JsonSerializationMode.CANONICAL_JSON);
     }
 
     private record UnknownStateEventContent(String type, Map<String, Object> content) implements StateEventContent {

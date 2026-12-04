@@ -16,6 +16,7 @@ import java.util.ServiceLoader;
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.model.Membership;
@@ -208,10 +209,21 @@ class Jackson2JsonCodecTest {
         assertThat(codec.serialize(Map.of("n", Long.valueOf(-5)))).isEqualTo("{\"n\":-5}");
         assertThat(codec.serialize(Map.of("n", new BigDecimal("5.0")))).isEqualTo("{\"n\":5}");
         assertThat(codec.serialize(Map.of("n", new BigDecimal("1.25")))).isEqualTo("{\"n\":1.25}");
-        Map<String, Object> bigIntMap = Map.of("n", new BigInteger("9007199254740992"));
-        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.serialize(bigIntMap));
+        Map<String, Object> bigIntMap = Map.of("n", BigInteger.valueOf(9007199254740992L));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.serialize(bigIntMap, JsonSerializationMode.CANONICAL_JSON));
         Map<String, Object> bigNanMap = Map.of("n", Double.NaN);
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.serialize(bigNanMap));
+    }
+
+    @Test
+    void appliesStrictModeOnlyWhenRequested() {
+        Map<String, Object> payload = Map.of("fraction", 1.5);
+        assertThat(codec.serialize(payload)).isEqualTo("{\"fraction\":1.5}");
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.serialize(payload, JsonSerializationMode.CANONICAL_JSON));
+        assertThat(codec.serialize(Map.of("integer", 1), JsonSerializationMode.CANONICAL_JSON))
+                .isEqualTo("{\"integer\":1}");
     }
 
     @Test

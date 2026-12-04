@@ -48,4 +48,21 @@ public interface JsonCodec {
      * @throws RuntimeException if the value cannot be represented as JSON
      */
     <T> String serialize(T value);
+
+    /**
+     * Serializes a value using the requested validation mode. Existing providers retain their request-mode behavior;
+     * strict mode fails unless the provider explicitly supports its Canonical JSON value validation.
+     *
+     * @param value value to encode
+     * @param mode  serialization mode
+     * @param <T>   value type
+     * @return compact JSON text (a Java string, encoded as UTF-8 by the transport)
+     * @throws UnsupportedOperationException if strict mode is not implemented by this provider
+     */
+    default <T> String serialize(T value, JsonSerializationMode mode) {
+        if (mode == JsonSerializationMode.REQUEST) {
+            return serialize(value);
+        }
+        throw new UnsupportedOperationException("This JsonCodec does not support strict Canonical JSON serialization");
+    }
 }

@@ -28,6 +28,7 @@ import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthenticationProvider;
 import io.github.fherbreteau.matrix_client.core.auth.RefreshOnUnauthorizedTransport;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.exception.LegacyAuthenticationMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.OAuth2AuthenticationMatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.model.JoinedRoomsResponse;
@@ -267,7 +268,7 @@ public class MatrixClientImpl implements MatrixClient {
     public RoomManagement createRoom(CreateRoomRequest createRoomRequest) {
         URI createRoomUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/createRoom").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        String body = codec.serialize(createRoomRequest);
+        String body = codec.serialize(createRoomRequest, JsonSerializationMode.CANONICAL_JSON);
         Response response = transport.post(createRoomUri, authHeaders, body);
         if (response.isSuccess()) {
             RoomId roomId = codec.deserialize(response.body(), RoomIdBody.class).roomId();

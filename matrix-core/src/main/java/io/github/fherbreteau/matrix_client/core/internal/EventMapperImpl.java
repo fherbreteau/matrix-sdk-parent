@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventMapper;
@@ -88,7 +89,7 @@ public class EventMapperImpl implements EventMapper, EventRegister {
             eventType = typeToVerificationtMap.getOrDefault(subtype, UnknownVerificationStart.class);
         }
 
-        String body = codec.serialize(content);
+        String body = codec.serialize(content, JsonSerializationMode.CANONICAL_JSON);
 
         return codec.deserialize(body, eventType);
     }

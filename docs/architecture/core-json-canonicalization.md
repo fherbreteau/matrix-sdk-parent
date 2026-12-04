@@ -1,6 +1,6 @@
 # Core JSON canonicalization and serialization context
 
-Status: proposed next implementation step
+Status: implemented in matrix-core and Jackson 2; other providers are not yet implemented or exercised by the TCK
 Target module: `matrix-core`
 
 ## Why this is next

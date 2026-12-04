@@ -8,12 +8,10 @@ import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.TreeMap;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -22,7 +20,9 @@ import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 
+import io.github.fherbreteau.matrix_client.core.codec.CanonicalJsonWriter;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
@@ -75,8 +75,14 @@ public final class Jackson2JsonCodec implements JsonCodec {
 
     @Override
     public <T> String serialize(T value) {
+        return serialize(value, JsonSerializationMode.REQUEST);
+    }
+
+    @Override
+    public <T> String serialize(T value, JsonSerializationMode mode) {
+        Objects.requireNonNull(mode, "mode");
         try {
-            return CanonicalJsonWriter.write(toJsonValue(value));
+            return CanonicalJsonWriter.write(toJsonValue(value), mode);
         } catch (CodecMatrixException e) {
             throw e;
         } catch (RuntimeException e) {
@@ -369,7 +375,7 @@ public final class Jackson2JsonCodec implements JsonCodec {
 
     @SuppressWarnings("java:S3776")
     private Map<String, Object> toJsonRecord(Object value) {
-        Map<String, Object> properties = new TreeMap<>(UnicodeCodePointComparator.INSTANCE);
+        Map<String, Object> properties = new LinkedHashMap<>();
         Map<String, Object> extras = Map.of();
         for (var component : value.getClass().getRecordComponents()) {
             try {
@@ -415,121 +421,4 @@ public final class Jackson2JsonCodec implements JsonCodec {
         return wireName.toString();
     }
 
-    private static final class CanonicalJsonWriter {
-        private CanonicalJsonWriter() {
-        }
-
-        static String write(Object value) {
-            StringBuilder output = new StringBuilder();
-            append(value, output);
-            return output.toString();
-        }
-
-        @SuppressWarnings("java:S3776")
-        private static void append(Object value, StringBuilder output) {
-            if (value == null) {
-                output.append("null");
-            } else if (value instanceof String string) {
-                quote(string, output);
-            } else if (value instanceof Boolean bool) {
-                output.append(bool);
-            } else if (value instanceof Number number) {
-                appendNumber(number, output);
-            } else if (value instanceof List<?> list) {
-                output.append('[');
-                for (int i = 0; i < list.size(); i++) {
-                    if (i > 0) {
-                        output.append(',');
-                    }
-                    append(list.get(i), output);
-                }
-                output.append(']');
-            } else if (value instanceof Map<?, ?> map) {
-                Map<String, Object> sorted = new TreeMap<>(UnicodeCodePointComparator.INSTANCE);
-                map.forEach((key, item) -> sorted.put((String) key, item));
-                output.append('{');
-                Iterator<Map.Entry<String, Object>> iterator = sorted.entrySet().iterator();
-                while (iterator.hasNext()) {
-                    Map.Entry<String, Object> entry = iterator.next();
-                    quote(entry.getKey(), output);
-                    output.append(':');
-                    append(entry.getValue(), output);
-                    if (iterator.hasNext()) {
-                        output.append(',');
-                    }
-                }
-                output.append('}');
-            } else {
-                throw new IllegalArgumentException("Unsupported JSON value");
-            }
-        }
-
-        private static void quote(String value, StringBuilder output) {
-            output.append('"');
-            for (int i = 0; i < value.length(); i++) {
-                char character = value.charAt(i);
-                switch (character) {
-                case '"' -> output.append("\\\"");
-                case '\\' -> output.append("\\\\");
-                case '\b' -> output.append("\\b");
-                case '\f' -> output.append("\\f");
-                case '\n' -> output.append("\\n");
-                case '\r' -> output.append("\\r");
-                case '\t' -> output.append("\\t");
-                default -> {
-                    if (character <= 0x1f) {
-                        output.append(String.format("\\u%04x", (int) character));
-                    } else {
-                        output.append(character);
-                    }
-                }
-                }
-            }
-            output.append('"');
-        }
-
-        private static void appendNumber(Number number, StringBuilder output) {
-            if (number instanceof java.math.BigInteger integer) {
-                checkRange(integer);
-                output.append(integer);
-            } else if (number instanceof java.math.BigDecimal decimal) {
-                output.append(decimal.stripTrailingZeros().toPlainString());
-            } else if (number instanceof Double || number instanceof Float) {
-                double value = number.doubleValue();
-                if (!Double.isFinite(value)) {
-                    throw new IllegalArgumentException("Non-finite numbers are not valid JSON values");
-                }
-                output.append(java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString());
-            } else {
-                appendNumber(java.math.BigInteger.valueOf(number.longValue()), output);
-            }
-        }
-
-        private static void checkRange(java.math.BigInteger value) {
-            java.math.BigInteger maximum = java.math.BigInteger.valueOf(9_007_199_254_740_991L);
-            if (value.compareTo(maximum.negate()) < 0 || value.compareTo(maximum) > 0) {
-                throw new IllegalArgumentException("Integer outside the Canonical JSON range");
-            }
-        }
-    }
-
-    private enum UnicodeCodePointComparator implements java.util.Comparator<String> {
-        INSTANCE;
-
-        @Override
-        public int compare(String left, String right) {
-            int leftOffset = 0;
-            int rightOffset = 0;
-            while (leftOffset < left.length() && rightOffset < right.length()) {
-                int leftPoint = left.codePointAt(leftOffset);
-                int rightPoint = right.codePointAt(rightOffset);
-                if (leftPoint != rightPoint) {
-                    return Integer.compare(leftPoint, rightPoint);
-                }
-                leftOffset += Character.charCount(leftPoint);
-                rightOffset += Character.charCount(rightPoint);
-            }
-            return Integer.compare(left.length() - leftOffset, right.length() - rightOffset);
-        }
-    }
 }

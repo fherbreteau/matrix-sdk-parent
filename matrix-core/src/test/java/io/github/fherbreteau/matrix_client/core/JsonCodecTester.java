@@ -40,4 +40,14 @@ public class JsonCodecTester implements JsonCodec {
     public <T> String serialize(T value) {
         return serializationMap.get(value.getClass());
     }
+
+    @Override
+    public <T> String serialize(T value, io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode mode) {
+        String result = serialize(value);
+        if (result == null && value != null) {
+            result = serializationMap.entrySet().stream().filter(entry -> entry.getKey().isInstance(value))
+                    .map(Map.Entry::getValue).findFirst().orElse(null);
+        }
+        return result;
+    }
 }
