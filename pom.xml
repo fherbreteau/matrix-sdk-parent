@@ -93,7 +93,7 @@
     <!-- Code style -->
     <formatter.config>${maven.multiModuleProjectDirectory}/.vscode/java-formatter.xml</formatter.config>
     <site-plugin.version>3.22.0</site-plugin.version>
-    <project-info-reports-plugin.version>3.6.1</project-info-reports-plugin.version>
+    <project-info-reports-plugin.version>3.9.0</project-info-reports-plugin.version>
   </properties>
   
   <dependencyManagement>
