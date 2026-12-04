@@ -112,7 +112,7 @@ class RoomManagementImplTest {
     void setUp() {
         codec.reset();
         transport.reset();
-        EventMapperImpl eventMapper = new EventMapperImpl(codec);
+        EventMapperImpl eventMapper = new EventMapperImpl(codec, false);
         eventMapper.registerEvent("m.room.name", TestStateContent.class);
         eventMapper.registerEvent("m.room.message", RoomMessage.class);
         eventMapper.registerMessage("m.room.message", "m.text", TextMessage.class);

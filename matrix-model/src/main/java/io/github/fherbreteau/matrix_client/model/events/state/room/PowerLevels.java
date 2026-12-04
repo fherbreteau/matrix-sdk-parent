@@ -79,6 +79,6 @@ public record PowerLevels(Long ban, Map<String, Long> events, Long eventsDefault
      *                            possibly empty.
      * @spec https://spec.matrix.org/v1.19/client-server-api/#mroompower_levels m.room.power_levels
      */
-    public record Notifications(Long room, Map<String, Long> otherProperties) {
+    public record Notifications(Integer room, Map<String, Integer> otherProperties) {
     }
 }

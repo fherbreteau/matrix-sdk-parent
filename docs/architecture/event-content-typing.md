@@ -2,7 +2,7 @@
 
 How the SDK turns the `content` of an event into a model class, depending on the event `type`.
 
-Status: **accepted, partially implemented** (option B', raw representation, type registry, `JsonCodec` contract, `EventMapper` signature and access, Canonical JSON serialization, redacted events, see [Decisions](#decisions)). The raw event-content records, mapper implementation and typed generic `JsonCodec` overload exist; Jackson 2 is implemented, but Jackson 3/Gson/JSON-B and the shared TCK are not. The public Canonical JSON writer and strict-versus-general serialization signal are not implemented; this is the next planned work in [`core-json-canonicalization.md`](core-json-canonicalization.md). Byte-oriented codec methods, complete model wire-name/extra-property coverage, and consistent unknown/invalid event conversion behavior also remain incomplete. Complete the accepted design before the public API is frozen.
+Status: **accepted, partially implemented** (option B', raw representation, type registry, `JsonCodec` contract, `EventMapper` signature and access, Canonical JSON serialization, redacted events, see [Decisions](#decisions)). The raw event-content records, mapper implementation and typed generic `JsonCodec` overload exist. The dependency-free Canonical JSON writer and strict-versus-general serialization signal are implemented in `matrix-core`, and Jackson 2 uses the shared writer and mode-aware contract. Jackson 3/Gson/JSON-B and the shared codec TCK are not implemented. UTF-8 byte-oriented codec methods are implemented in `JsonCodec` and Jackson 2; complete model wire-name/extra-property coverage, and consistent unknown/invalid event conversion behavior remain incomplete. Complete the accepted design before the public API is frozen.
 
 Sources: [Types of room events](https://spec.matrix.org/v1.19/client-server-api/#types-of-room-events), [Room event format](https://spec.matrix.org/v1.19/client-server-api/#room-event-format), [Redactions](https://spec.matrix.org/v1.19/client-server-api/#redactions), [`GET /_matrix/client/v3/sync`](https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync).
 
@@ -26,8 +26,8 @@ Certain, from the code:
 
 - The event records (`ClientEvent`, `SyncResponse.Event`, `SyncResponse.ClientEventWithoutRoomId`, `StateEvent`, `StrippedStateEvent`) declare their content as the interface `EventContent` (or `StateEventContent`).
 - `EventMapper` links an event type to a content class. The `content(EventMapper)` method of each event record only **casts** the existing content to the class returned by the mapper.
-- No implementation of `EventMapper` exists yet. The JSON codec modules are empty.
-- `JsonCodec` only offers `deserialize(String, Class<T>)` and `serialize(T)`.
+- `matrix-core` implements `EventMapper` by converting raw content through `JsonCodec`; unknown or invalid event content conversion behavior still needs to be made consistent with the accepted design.
+- `JsonCodec` supports `deserialize(String, Class<T>)`, typed `deserialize(String, TypeRef<T>)`, corresponding UTF-8 `byte[]` deserialization methods, and serialization to `String` or UTF-8 `byte[]` in request or strict mode. The shared writer and serialization mode are implemented.
 
 ### Why it does not work as it is
 

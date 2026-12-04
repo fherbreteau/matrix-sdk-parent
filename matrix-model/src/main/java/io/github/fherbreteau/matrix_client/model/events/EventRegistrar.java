@@ -19,17 +19,8 @@ public class EventRegistrar implements EventRegister {
 
     private static EventRegister loadEventRegister() {
         ServiceLoader<EventRegister> loader = ServiceLoader.load(EventRegister.class);
-        List<EventRegister> registers = loader.stream().map(p -> p.get()).toList();
-
-        if (registers.isEmpty()) {
-            throw new IllegalStateException(
-                    "No Json Codec found! At least one json codec must be available in classpath");
-        }
-        if (registers.size() > 1) {
-            throw new IllegalStateException(
-                    "Too many Json Codec found! use jsonCodec(JsonCodec codec) to specify implementation to use");
-        }
-        return registers.getFirst();
+        List<EventRegister> registers = loader.stream().map(provider -> provider.get()).toList();
+        return registers.isEmpty() ? new DefaultEventRegister() : registers.getFirst();
     }
 
     private final EventRegister eventRegister;
@@ -75,6 +66,11 @@ public class EventRegistrar implements EventRegister {
         eventRegister.registerMessage(type, messageType, messageClass);
     }
 
+    @Override
+    public void registerMessage(String messageType, Class<? extends RoomMessage> messageClass) {
+        eventRegister.registerMessage(messageType, messageClass);
+    }
+
     /**
      * Associates an encrypted-event type and encryption-algorithm discriminator with a content class.
      *
@@ -87,6 +83,11 @@ public class EventRegistrar implements EventRegister {
     @Override
     public void registerEncrypted(String type, String encryptedType, Class<? extends Encrypted> encryptedClass) {
         eventRegister.registerEncrypted(type, encryptedType, encryptedClass);
+    }
+
+    @Override
+    public void registerEncrypted(String encryptedType, Class<? extends Encrypted> encryptedClass) {
+        eventRegister.registerEncrypted(encryptedType, encryptedClass);
     }
 
     /**
@@ -102,5 +103,10 @@ public class EventRegistrar implements EventRegister {
     public void registerVerification(String type, String verificationType,
             Class<? extends VerificationStart> verificationClass) {
         eventRegister.registerVerification(type, verificationType, verificationClass);
+    }
+
+    @Override
+    public void registerVerification(String verificationType, Class<? extends VerificationStart> verificationClass) {
+        eventRegister.registerVerification(verificationType, verificationClass);
     }
 }

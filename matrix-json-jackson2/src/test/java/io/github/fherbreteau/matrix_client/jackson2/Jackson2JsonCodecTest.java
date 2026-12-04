@@ -6,11 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.ServiceLoader;
 
 import org.junit.jupiter.api.Test;
@@ -21,6 +24,14 @@ import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.Membership;
+import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
+import io.github.fherbreteau.matrix_client.model.events.call.CallCandidates;
+import io.github.fherbreteau.matrix_client.model.events.call.SessionDescription;
+import io.github.fherbreteau.matrix_client.model.events.state.room.Policy;
+import io.github.fherbreteau.matrix_client.model.events.state.room.PowerLevels;
+import io.github.fherbreteau.matrix_client.model.events.state.room.ServerAcl;
+import io.github.fherbreteau.matrix_client.model.events.space.SpaceChild;
+import io.github.fherbreteau.matrix_client.model.push.PushValue;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.receipt.SetReadMarkersRequest;
 import io.github.fherbreteau.matrix_client.model.UserId;
@@ -39,6 +50,44 @@ class Jackson2JsonCodecTest {
     }
 
     private record SimpleRecord(String value) {
+    }
+
+    private record UnionFixture(IdentityServer.BaseUrl baseUrl, PushValue value) {
+    }
+
+    @Test
+    void rejectsNullArgumentsAndUnsupportedInputs() {
+        assertThatExceptionOfType(NullPointerException.class)
+                .isThrownBy(() -> codec.deserialize((String) null, UserId.class));
+        assertThatExceptionOfType(NullPointerException.class)
+                .isThrownBy(() -> codec.deserialize("{}", (Class<UserId>) null));
+        assertThatExceptionOfType(NullPointerException.class)
+                .isThrownBy(() -> codec.deserialize(new byte[] { 1 }, (Class<UserId>) null));
+        assertThatExceptionOfType(NullPointerException.class)
+                .isThrownBy(() -> codec.deserialize((byte[]) null, UserId.class));
+        assertThatExceptionOfType(NullPointerException.class)
+                .isThrownBy(() -> codec.deserialize((byte[]) null, (TypeRef<UserId>) null));
+        assertThatExceptionOfType(NullPointerException.class)
+                .isThrownBy(() -> codec.deserialize(new byte[] { 1 }, (TypeRef<UserId>) null));
+        assertThatExceptionOfType(NullPointerException.class)
+                .isThrownBy(() -> codec.deserialize((String) null, TypeRef.of(UserId.class)));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("[]", WhoAmIResponse.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec
+                .deserialize("{\"device_id\":\"x\",\"is_guest\":false,\"user_id\":\"invalid\"}", WhoAmIResponse.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("{", TypeRef.of(UserId.class)));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec
+                .deserialize("{\"device_id\":\"x\",\"is_guest\":false,\"user_id\":\"bad\"}", WhoAmIResponse.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.serialize(new StringBuilder("unsupported")));
+        assertThatExceptionOfType(NullPointerException.class).isThrownBy(() -> codec.serializeToBytes("value", null));
+        assertThatExceptionOfType(NullPointerException.class).isThrownBy(() -> codec.serialize("value", null));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.serializeToBytes(new Object()));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.serializeToBytes(Map.of("n", Double.NaN), JsonSerializationMode.REQUEST));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.serialize(new Object(), JsonSerializationMode.CANONICAL_JSON));
     }
 
     @Test
@@ -101,10 +150,37 @@ class Jackson2JsonCodecTest {
     }
 
     @Test
+    void serializesAndDeserializesUtf8BytesWithoutStringConversion() {
+        byte[] json = "{\"display_name\":\"München\"}".getBytes(StandardCharsets.UTF_8);
+
+        assertThat(codec.deserialize(json, RecordFixture.class)).isEqualTo(new RecordFixture("München", Map.of()));
+        assertThat(codec.deserialize(json, TypeRef.of(RecordFixture.class)))
+                .isEqualTo(new RecordFixture("München", Map.of()));
+        assertThat(codec.serializeToBytes(new RecordFixture("München", Map.of())))
+                .containsExactly("{\"display_name\":\"München\"}".getBytes(StandardCharsets.UTF_8));
+        assertThat(codec.serializeToBytes(Map.of("fraction", 1), JsonSerializationMode.CANONICAL_JSON))
+                .containsExactly("{\"fraction\":1}".getBytes(StandardCharsets.UTF_8));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(
+                () -> codec.serializeToBytes(Map.of("fraction", 1.25), JsonSerializationMode.CANONICAL_JSON));
+    }
+
+    @Test
     void serializesSupportedMatrixJavaTimeValues() {
         assertThat(codec.serialize(URI.create("https://example.org"))).isEqualTo("\"https://example.org\"");
         assertThat(codec.serialize(Instant.parse("2024-01-01T00:00:00Z"))).isEqualTo("\"2024-01-01T00:00:00Z\"");
         assertThat(codec.serialize(Duration.ofMillis(123))).isEqualTo("123");
+    }
+
+    @Test
+    void coversNumericConversionsAndDurationFallback() {
+        assertThat(codec.deserialize("5", Byte.class)).isEqualTo((byte) 5);
+        assertThat(codec.deserialize("5", Short.class)).isEqualTo((short) 5);
+        assertThat(codec.deserialize("1.25", BigDecimal.class)).isEqualByComparingTo("1.25");
+        assertThat(codec.deserialize("1", BigInteger.class)).isEqualTo(BigInteger.ONE);
+        assertThat(codec.deserialize("0.25", Float.class)).isEqualTo(0.25f);
+        assertThat(codec.deserialize("\"123\"", Duration.class)).isEqualTo(Duration.ofMillis(123));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("1.5", Integer.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("true", URI.class));
     }
 
     @Test
@@ -137,6 +213,9 @@ class Jackson2JsonCodecTest {
     @Test
     void decodesNumericInstantAndIsoOrNumericDuration() {
         assertThat(codec.deserialize("1704067200000", Instant.class)).isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("1.5", Instant.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("1.5", Duration.class));
         assertThat(codec.deserialize("123", Duration.class)).isEqualTo(Duration.ofMillis(123));
         assertThat(codec.deserialize("\"PT1.5S\"", Duration.class)).isEqualTo(Duration.ofMillis(1500));
     }
@@ -153,16 +232,39 @@ class Jackson2JsonCodecTest {
     }
 
     @Test
+    void convertsNestedArraysAndParameterizedCollections() {
+        String[][] values = codec.deserialize("[[\"a\"],[\"b\"]]", String[][].class);
+        assertThat(Arrays.deepEquals(values, new String[][] { { "a" }, { "b" } })).isTrue();
+        assertThat(codec.deserialize("[1,2]", new TypeRef<List<Integer>>() {
+        })).containsExactly(1, 2);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("[null]", new TypeRef<List<Integer>>() {
+                }));
+        assertThat(codec.deserialize("{\"one\":2}", new TypeRef<Map<String, Integer>>() {
+        })).containsEntry("one", 2);
+        Map<String, Object> nested = codec.deserialize("{\"nested\":[1,true,null]}", Map.class);
+        assertThat(nested.get("nested")).isInstanceOf(List.class);
+        assertThat(codec.deserialize("{\"unexpected\":true}", SimpleRecord.class).value()).isNull();
+    }
+
+    @Test
     void supportsClassTokensAndJsonNull() {
         assertThat(codec.deserialize("\"value\"", TypeRef.of(SimpleRecord.class))).isEqualTo(new SimpleRecord("value"));
         assertThat(codec.deserialize("null", new TypeRef<List<String>>() {
         })).isNull();
         assertThat(codec.deserialize("null", new TypeRef<Map<String, String>>() {
         })).isNull();
+        UnionFixture unions = codec.deserialize("{\"base_url\":null,\"value\":null}", UnionFixture.class);
+        assertThat(unions.baseUrl()).isInstanceOf(IdentityServer.BaseUrl.NoIdentityServer.class);
+        assertThat(unions.value()).isInstanceOf(PushValue.NullValue.class);
     }
 
     @Test
     void mapsSpecialWireNamesAndOptionalDiscoveryIdentityServer() {
+        assertThat(codec.deserialize("{\"m.homeserver\":{\"base_url\":\"https://hs.example\"}}",
+                ServerDiscoveryInformation.class).identityServer()).isNull();
+        assertThat(codec.deserialize("{\"m.homeserver\":{\"base_url\":\"https://hs.example\"}}",
+                ServerDiscoveryInformation.class).other()).containsKey("m.homeserver");
         ServerDiscoveryInformation result = codec.deserialize(
                 "{\"m.homeserver\":{\"base_url\":\"https://hs.example\"},"
                         + "\"m.identity_server\":{\"base_url\":\"https://is.example\"}}",
@@ -230,6 +332,37 @@ class Jackson2JsonCodecTest {
                 .isThrownBy(() -> codec.deserialize("\"invalid\"", UserId.class));
         assertThatExceptionOfType(CodecMatrixException.class)
                 .isThrownBy(() -> codec.deserialize("\"unknown\"", Membership.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("1", Membership.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("true", String.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"not a uri\"", URI.class));
+    }
+
+    @Test
+    void decodesNestedRecordsTypedExtrasAndCamelCaseWireNames() {
+        CallCandidates candidates = codec.deserialize(
+                "{\"call_id\":\"c\",\"candidates\":[{\"candidate\":\"candidate\","
+                        + "\"sdpMLineIndex\":2,\"sdpMid\":\"audio\"}],\"party_id\":\"p\",\"version\":\"1\"}",
+                CallCandidates.class);
+
+        assertThat(candidates.candidates()).containsExactly(new CallCandidates.Candidate("candidate", 2, "audio"));
+        assertThat(codec.deserialize("{\"ed25519\":\"key\",\"key_id\":\"value\"}", Policy.PublicKeys.class)
+                .otherProperties()).containsEntry("key_id", "value");
+        assertThat(codec.deserialize("{\"room\":4,\"custom\":5}", PowerLevels.Notifications.class).otherProperties())
+                .containsEntry("custom", 5);
+    }
+
+    @Test
+    void handlesExplicitNullUnionValuesAndToleratedFields() {
+        IdentityServer identityServer = codec.deserialize("{\"base_url\":null}", IdentityServer.class);
+        assertThat(identityServer.baseUrl()).isInstanceOf(IdentityServer.BaseUrl.NoIdentityServer.class);
+        assertThat(codec.deserialize("null", PushValue.class)).isInstanceOf(PushValue.NullValue.class);
+        assertThat(codec.deserialize("{\"allow_ip_literals\":\"invalid\"}", ServerAcl.class).allowIpLiterals())
+                .isTrue();
+        assertThat(codec.deserialize("{\"order\":12}", SpaceChild.class).order()).isNull();
+        assertThat(codec.deserialize("{\"sdp\":\"v=0\",\"type\":\"offer\"}", SessionDescription.class))
+                .isEqualTo(new SessionDescription("v=0", "offer"));
     }
 
     @Test

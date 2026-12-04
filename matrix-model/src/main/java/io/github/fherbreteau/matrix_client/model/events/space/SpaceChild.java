@@ -52,7 +52,7 @@ public record SpaceChild(String order, Boolean suggested, List<String> via, Map<
      * @throws NullPointerException if {@code via} is {@code null}
      */
     public SpaceChild {
-        requireNonNull(via);
+        via = via == null ? List.of() : List.copyOf(via);
     }
 
     /**

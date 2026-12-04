@@ -24,7 +24,6 @@ public interface EventRegister {
     /**
      * Associates a room-message event type and message-type discriminator with a content class.
      *
-     * @param type         the Matrix event type containing the message
      * @param messageType  the discriminator value used to select the class, or {@code null} to register the fallback
      *                         for unrecognized message types
      * @param messageClass the class used to decode the message content
@@ -32,16 +31,25 @@ public interface EventRegister {
      */
     void registerMessage(String type, String messageType, Class<? extends RoomMessage> messageClass);
 
+    /** Registers a room-message discriminator for {@code m.room.message}. */
+    default void registerMessage(String messageType, Class<? extends RoomMessage> messageClass) {
+        registerMessage("m.room.message", messageType, messageClass);
+    }
+
     /**
      * Associates an encrypted-event type and encryption-algorithm discriminator with a content class.
      *
-     * @param type           the Matrix event type containing the encrypted content
      * @param encryptedType  the algorithm discriminator used to select the class, or {@code null} to register the
      *                           fallback for unrecognized algorithms
      * @param encryptedClass the class used to decode the encrypted content
      * @throws RuntimeException if the registration is invalid or the event type and algorithm are already registered
      */
     void registerEncrypted(String type, String encryptedType, Class<? extends Encrypted> encryptedClass);
+
+    /** Registers an encryption algorithm for {@code m.room.encrypted}. */
+    default void registerEncrypted(String encryptedType, Class<? extends Encrypted> encryptedClass) {
+        registerEncrypted("m.room.encrypted", encryptedType, encryptedClass);
+    }
 
     /**
      * Associates a verification-start event type and verification-method discriminator with a content class.
@@ -54,4 +62,9 @@ public interface EventRegister {
      */
     void registerVerification(String type, String verificationType,
             Class<? extends VerificationStart> verificationClass);
+
+    /** Registers a method for {@code m.key.verification.start}. */
+    default void registerVerification(String verificationType, Class<? extends VerificationStart> verificationClass) {
+        registerVerification("m.key.verification.start", verificationType, verificationClass);
+    }
 }

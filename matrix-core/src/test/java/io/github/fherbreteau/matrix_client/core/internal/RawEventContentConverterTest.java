@@ -1,0 +1,105 @@
+package io.github.fherbreteau.matrix_client.core.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.fherbreteau.matrix_client.model.EventId;
+import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
+import io.github.fherbreteau.matrix_client.model.events.call.CallCandidates;
+import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
+import io.github.fherbreteau.matrix_client.model.events.ephemeral.Receipt;
+import io.github.fherbreteau.matrix_client.model.events.state.room.CanonicalAlias;
+import io.github.fherbreteau.matrix_client.model.events.state.room.Policy;
+import io.github.fherbreteau.matrix_client.model.events.state.room.PowerLevels;
+import io.github.fherbreteau.matrix_client.model.events.state.room.ServerAcl;
+import io.github.fherbreteau.matrix_client.model.events.space.SpaceChild;
+import io.github.fherbreteau.matrix_client.model.push.PushValue;
+import io.github.fherbreteau.matrix_client.model.room.Direction;
+
+class RawEventContentConverterTest {
+
+    private final RawEventContentConverter converter = new RawEventContentConverter();
+
+    @Test
+    void convertsNestedRecordsWireNamesIdentifiersAndEnums() {
+        CallCandidates candidates = converter.convert(
+                Map.of("call_id", "call", "party_id", "party", "version", "1", "candidates", List
+                        .of(Map.of("candidate", "candidate", "sdpMLineIndex", new BigDecimal("2"), "sdpMid", "audio"))),
+                CallCandidates.class);
+
+        assertThat(candidates.candidates()).containsExactly(new CallCandidates.Candidate("candidate", 2, "audio"));
+        assertThat(candidates.version()).isEqualTo(CallVersion.V1);
+        assertThat(converter.convert(Map.of("value", 7), PushFixture.class).value())
+                .isEqualTo(new PushValue.IntegerValue(7));
+        assertThat(converter.convert(Map.of("direction", "f"), DirectionFixture.class).direction())
+                .isEqualTo(Direction.FORWARD);
+        Receipt receipt = converter.convert(
+                Map.of("$event:example.org",
+                        Map.of("m.read", Map.of("@alice:example.org", Map.of("ts", new BigDecimal("12"))))),
+                Receipt.class);
+        assertThat(receipt.receipts()).containsKey(new EventId("$event:example.org"));
+    }
+
+    @Test
+    void flattensUnknownAndTypedOtherPropertiesAndKeepsMapContent() {
+        Policy.PublicKeys keys = converter.convert(Map.of("ed25519", "key", "key-id", "value"),
+                Policy.PublicKeys.class);
+        assertThat(keys.otherProperties()).containsEntry("key-id", "value");
+
+        PowerLevels.Notifications notifications = converter.convert(Map.of("room", 50, "custom", 10L),
+                PowerLevels.Notifications.class);
+        assertThat(notifications.otherProperties()).containsEntry("custom", 10);
+
+        Receipt receipt = converter.convert(Map.of("$event:example.org", Map.of()), Receipt.class);
+        assertThat(receipt.receipts()).containsKey(new EventId("$event:example.org"));
+    }
+
+    @Test
+    void preservesExplicitNullAndAppliesFieldSpecificTolerance() {
+        Map<String, Object> nullBaseUrl = new LinkedHashMap<>();
+        nullBaseUrl.put("base_url", null);
+        IdentityServer explicitNull = converter.convert(nullBaseUrl, IdentityServer.class);
+        assertThat(explicitNull.baseUrl()).isInstanceOf(IdentityServer.BaseUrl.NoIdentityServer.class);
+        assertThat(converter.convert(Map.of("base_url", "https://identity.example"), IdentityServer.class).baseUrl())
+                .isInstanceOf(IdentityServer.BaseUrl.Url.class);
+
+        Map<String, Object> invalidAcl = new LinkedHashMap<>();
+        invalidAcl.put("allow_ip_literals", "invalid");
+        assertThat(converter.convert(invalidAcl, ServerAcl.class).allowIpLiterals()).isTrue();
+
+        assertThat(converter.convert(Map.of("order", "bad\u0001", "via", List.of("example.org")), SpaceChild.class)
+                .order()).isNull();
+        assertThat(converter.convert(Map.of("alias", ""), CanonicalAlias.class).alias()).isNull();
+        Map<String, Object> nullPushValue = new LinkedHashMap<>();
+        nullPushValue.put("value", null);
+        assertThat(converter.convert(nullPushValue, PushFixture.class).value()).isInstanceOf(PushValue.NullValue.class);
+    }
+
+    @Test
+    void rejectsNumbersThatDoNotExactlyFitAndWrongJsonTypes() {
+        Map<String, Object> invalidData = Map.of("notifications", Map.of("room", 1.5));
+        assertThatThrownBy(() -> converter.convert(invalidData, PowerLevelsFixture.class))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(converter.convert(Map.of("order", 1, "via", List.of("hs")), SpaceChild.class).order()).isNull();
+        Map<String, Object> invalidData2 = Map.of("direction", 1);
+        assertThatThrownBy(() -> converter.convert(invalidData2, DirectionFixture.class))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private record DirectionFixture(Direction direction) {
+    }
+
+    private record PushFixture(PushValue value) {
+    }
+
+    private record PowerLevelsFixture(PowerLevels.Notifications notifications) {
+    }
+
+}

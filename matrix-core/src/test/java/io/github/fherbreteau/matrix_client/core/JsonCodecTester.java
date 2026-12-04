@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.core;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -26,6 +27,16 @@ public class JsonCodecTester implements JsonCodec {
     }
 
     @Override
+    public <T> T deserialize(byte[] json, Class<T> type) {
+        return deserialize(new String(json, StandardCharsets.UTF_8), type);
+    }
+
+    @Override
+    public <T> T deserialize(byte[] json, TypeRef<T> type) {
+        return deserialize(new String(json, StandardCharsets.UTF_8), type);
+    }
+
+    @Override
     public <T> T deserialize(String json, Class<T> type) {
         Object result = deserializationMap.get(json);
         return type.cast(result);
@@ -36,6 +47,16 @@ public class JsonCodecTester implements JsonCodec {
     public <T> T deserialize(String json, TypeRef<T> type) {
         Object result = deserializationMap.get(json);
         return (T) result;
+    }
+
+    @Override
+    public <T> byte[] serializeToBytes(T value) {
+        return serialize(value).getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Override
+    public <T> byte[] serializeToBytes(T value, JsonSerializationMode mode) {
+        return serialize(value, mode).getBytes(StandardCharsets.UTF_8);
     }
 
     @Override
