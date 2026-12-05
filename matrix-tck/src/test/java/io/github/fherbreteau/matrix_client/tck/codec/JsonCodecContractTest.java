@@ -1,0 +1,141 @@
+package io.github.fherbreteau.matrix_client.tck.codec;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
+import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
+
+/** Reusable behavioral contract for JSON codec implementations. */
+public abstract class JsonCodecContractTest {
+
+    /** Returns the codec implementation under test. */
+    protected abstract JsonCodec codec();
+
+    @Test
+    void decodesClassTargetFromJsonText() {
+        assertThat(codec().deserialize("\"hello\"", String.class)).isEqualTo("hello");
+    }
+
+    @Test
+    void decodesClassTargetFromUtf8Bytes() {
+        byte[] json = "\"München\"".getBytes(StandardCharsets.UTF_8);
+
+        assertThat(codec().deserialize(json, String.class)).isEqualTo("München");
+    }
+
+    @Test
+    void decodesParameterizedTargetFromJsonText() {
+        List<Integer> values = codec().deserialize("[1,2,3]", new TypeRef<List<Integer>>() {
+        });
+
+        assertThat(values).containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void decodesParameterizedTargetFromUtf8Bytes() {
+        List<String> values = codec().deserialize("[\"é\"]".getBytes(StandardCharsets.UTF_8),
+                new TypeRef<List<String>>() {
+                });
+
+        assertThat(values).containsExactly("é");
+    }
+
+    @Test
+    void rejectsMalformedJson() {
+        JsonCodec codec = codec();
+        assertThatExceptionOfType(RuntimeException.class).isThrownBy(() -> codec.deserialize("{", Object.class));
+    }
+
+    @Test
+    void requestModeSerializesFractionalValuesCompactlyAndDeterministically() {
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("fraction", new BigDecimal("1.25"));
+        value.put("whole", new BigInteger("2"));
+
+        assertThat(codec().serialize(value, JsonSerializationMode.REQUEST))
+                .isEqualTo("{\"fraction\":1.25,\"whole\":2}");
+    }
+
+    @Test
+    void serializationSortsKeysByUnicodeCodePointAndEscapesRequiredCharacters() {
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("\uD800\uDC00", "line\nquote\"");
+        value.put("\uE000", "plain");
+
+        assertThat(codec().serialize(value, JsonSerializationMode.REQUEST))
+                .isEqualTo("{\"\uE000\":\"plain\",\"\uD800\uDC00\":\"line\\nquote\\\"\"}");
+    }
+
+    @Test
+    void strictModeSerializesCanonicalJsonIntegers() {
+        Map<String, Object> value = Map.of("integer", 7L, "maximum", 9_007_199_254_740_991L);
+
+        assertThat(codec().serialize(value, JsonSerializationMode.CANONICAL_JSON))
+                .isEqualTo("{\"integer\":7,\"maximum\":9007199254740991}");
+    }
+
+    @Test
+    void strictModeRejectsFractionalValues() {
+        JsonCodec codec = codec();
+        Map<String, Object> value = Map.of("fraction", 1.5);
+        assertThatExceptionOfType(RuntimeException.class)
+                .isThrownBy(() -> codec.serialize(value, JsonSerializationMode.CANONICAL_JSON));
+    }
+
+    @Test
+    void strictModeRejectsIntegersOutsideSafeRange() {
+        JsonCodec codec = codec();
+        Map<String, Object> value = Map.of("integer", 9_007_199_254_740_992L);
+        assertThatExceptionOfType(RuntimeException.class)
+                .isThrownBy(() -> codec.serialize(value, JsonSerializationMode.CANONICAL_JSON));
+    }
+
+    @Test
+    void rejectsNonFiniteNumbersInRequestMode() {
+        JsonCodec codec = codec();
+        Map<String, Object> value = Map.of("value", Double.NaN);
+        assertThatExceptionOfType(RuntimeException.class)
+                .isThrownBy(() -> codec.serialize(value, JsonSerializationMode.REQUEST));
+    }
+
+    @Test
+    void requestSerializationReturnsUtf8Bytes() {
+        byte[] actual = codec().serializeToBytes(Map.of("name", "München"), JsonSerializationMode.REQUEST);
+
+        assertThat(actual).containsExactly("{\"name\":\"München\"}".getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void byteSerializationMatchesStringSerialization() {
+        Map<String, Object> value = Map.of("z", 1, "a", "é");
+
+        assertThat(codec().serializeToBytes(value, JsonSerializationMode.REQUEST)).containsExactly(
+                codec().serialize(value, JsonSerializationMode.REQUEST).getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void serializationDoesNotMutateCallerCollections() {
+        List<Object> list = new ArrayList<>(List.of("item", 1));
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("items", list);
+        Map<String, Object> before = new LinkedHashMap<>(map);
+        List<Object> listBefore = new ArrayList<>(list);
+
+        codec().serialize(map, JsonSerializationMode.REQUEST);
+
+        assertThat(map).isEqualTo(before);
+        assertThat(list).containsExactlyElementsOf(listBefore);
+    }
+}

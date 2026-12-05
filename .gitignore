@@ -10,4 +10,7 @@ target/
 # MkDocs output of the project site
 /matrix-docs/site/
 
+# Exclude implementation plan from git
+/docs/plans/
+
 .vscode/mcp.json
