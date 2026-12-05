@@ -102,6 +102,11 @@ public final class SdkEventTypeProvider implements EventTypeProvider {
         registerMappings(register);
     }
 
+    /**
+     * Registers the default event mappings.
+     *
+     * @param register the event register to use
+     */
     public static void registerMappings(EventRegister register) {
         register.registerEvent("m.room.redaction", Redaction.class);
         register.registerEvent("m.room.message", RoomMessage.class);

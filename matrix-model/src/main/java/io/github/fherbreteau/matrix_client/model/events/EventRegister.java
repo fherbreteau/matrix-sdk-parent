@@ -32,7 +32,14 @@ public interface EventRegister {
      */
     void registerMessage(String type, String messageType, Class<? extends RoomMessage> messageClass);
 
-    /** Registers a room-message discriminator for {@code m.room.message}. */
+    /**
+     * Registers a room-message discriminator for {@code m.room.message}.
+     *
+     * @param messageType  the discriminator value used to select the class, or {@code null} to register the fallback
+     *                         for unrecognized message types
+     * @param messageClass the class used to decode the message content
+     * @throws RuntimeException if the registration is invalid or the event type and message type are already registered
+     */
     default void registerMessage(String messageType, Class<? extends RoomMessage> messageClass) {
         registerMessage("m.room.message", messageType, messageClass);
     }
@@ -48,7 +55,14 @@ public interface EventRegister {
      */
     void registerEncrypted(String type, String encryptedType, Class<? extends Encrypted> encryptedClass);
 
-    /** Registers an encryption algorithm for {@code m.room.encrypted}. */
+    /**
+     * Registers an encryption algorithm for {@code m.room.encrypted}.
+     *
+     * @param encryptedType  the algorithm discriminator used to select the class, or {@code null} to register the
+     *                           fallback for unrecognized algorithms
+     * @param encryptedClass the class used to decode the encrypted content
+     * @throws RuntimeException if the registration is invalid or the event type and algorithm are already registered
+     */
     default void registerEncrypted(String encryptedType, Class<? extends Encrypted> encryptedClass) {
         registerEncrypted("m.room.encrypted", encryptedType, encryptedClass);
     }
@@ -65,7 +79,14 @@ public interface EventRegister {
     void registerVerification(String type, String verificationType,
             Class<? extends VerificationStart> verificationClass);
 
-    /** Registers a method for {@code m.key.verification.start}. */
+    /**
+     * Registers a method for {@code m.key.verification.start}.
+     *
+     * @param verificationType  the method discriminator used to select the class, or {@code null} to register the
+     *                              fallback for unrecognized methods
+     * @param verificationClass the class used to decode the verification-start content
+     * @throws RuntimeException if the registration is invalid or the event type and method are already registered
+     */
     default void registerVerification(String verificationType, Class<? extends VerificationStart> verificationClass) {
         registerVerification("m.key.verification.start", verificationType, verificationClass);
     }
