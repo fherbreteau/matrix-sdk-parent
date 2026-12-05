@@ -83,7 +83,7 @@
     <source-plugin.version>3.4.0</source-plugin.version>
     <gpg-plugin.version>3.2.8</gpg-plugin.version>
     <central-plugin.version>0.11.0</central-plugin.version>
-    <enforcer-plugin.version>3.6.3</enforcer-plugin.version>
+    <enforcer-plugin.version>3.7.0</enforcer-plugin.version>
 
     <!-- SonarCloud analysis, see docs/ci-and-release.md -->
     <sonar.organization>fherbreteau</sonar.organization>
