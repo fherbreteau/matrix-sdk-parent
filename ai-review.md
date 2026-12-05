@@ -34,6 +34,10 @@ Matrix Java SDK — a Java client library for the [Matrix Client-Server API](htt
 - Supported homeservers: Matrix specification **v1.10 or later** ([server version compatibility](docs/architecture/server-version-compatibility.md)). Features added after v1.10 are sent even when the server does not advertise their version, with a warning when the server advertises them as pre-stable unstable features (stable identifiers only, never the vendor-prefixed form); the server error, if any, is surfaced, and a parameter newer than the server versions is logged as a warning; elements removed from the specification but needed by older servers are kept and logged; values of a closed set of the specification are Java `enum`s limited to the specified values (a new value needs an SDK update); unknown values of open sets (event types, `errcode`…) are kept, logged, never fatal
 - **English only** for everything written in the repository: identifiers, Javadoc, code comments, exception messages, log messages, test names, Markdown files
 
+## Documentation before feature commits
+
+Before committing a feature, verify that all documentation directly related to it is accurate and up to date with the implemented behavior. Read the relevant architecture and user documentation, update it when the feature changes documented behavior or implementation status, and run available documentation checks. Do not describe planned behavior as implemented; clearly distinguish implemented behavior, limitations, and open work.
+
 ## The AI must focus on
 
 - future compatibility

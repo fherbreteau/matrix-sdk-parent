@@ -33,4 +33,6 @@ Sort issues from most to least severe. Do not mention a category that has no iss
 
 Before completing the review, run `./mvnw -B -ntp compile javadoc:javadoc` (or the smallest equivalent Maven invocation covering the reviewed module) and confirm that Javadoc generation completes with **zero warnings**. Treat any Javadoc warning as a finding that must be reported with its exact source location; do not consider a successful compilation or test run sufficient when Javadoc emits warnings.
 
+Before recommending a feature change for commit, verify that all directly related documentation is accurate and updated to match the implementation. Read the relevant architecture and user documentation, update it when the feature changes documented behavior or status, and include documentation validation in the checks where available. Do not claim documentation is accurate based only on the code or on the current diff.
+
 Write the review in English.

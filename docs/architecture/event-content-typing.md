@@ -2,7 +2,7 @@
 
 How the SDK turns the `content` of an event into a model class, depending on the event `type`.
 
-Status: **accepted, partially implemented** (option B', raw representation, type registry, `JsonCodec` contract, `EventMapper` signature and access, Canonical JSON serialization, redacted events, see [Decisions](#decisions)). The raw event-content records, mapper implementation and typed generic `JsonCodec` overload exist. The dependency-free Canonical JSON writer and strict-versus-general serialization signal are implemented in `matrix-core`, and Jackson 2 uses the shared writer and mode-aware contract. Jackson 3/Gson/JSON-B and the shared codec TCK are not implemented. UTF-8 byte-oriented codec methods are implemented in `JsonCodec` and Jackson 2; complete model wire-name/extra-property coverage, and consistent unknown/invalid event conversion behavior remain incomplete. Complete the accepted design before the public API is frozen.
+Status: **accepted, partially implemented** (option B', raw representation, type registry, `JsonCodec` contract, `EventMapper` signature and access, Canonical JSON serialization, redacted events, see [Decisions](#decisions)). The raw event-content records and mapper implementation exist. The `JsonCodec` SPI supports typed generic decoding through `TypeRef<T>`, UTF-8 byte-oriented decoding and serialization, and request versus strict Canonical JSON serialization modes. `matrix-core` provides the dependency-free Canonical JSON writer and raw-map-to-model converter; the Jackson 2 provider uses the shared writer and supports the SPI's mode-aware serialization contract. `EventMapper` is available from `MatrixClient` and the SDK event type registry is populated through `ServiceLoader`. Jackson 3/Gson/JSON-B providers and the shared codec TCK are not implemented. Complete model wire-name/extra-property coverage and consistent unknown/invalid event conversion behavior remain incomplete. Complete the accepted design before the public API is frozen.
 
 Sources: [Types of room events](https://spec.matrix.org/v1.19/client-server-api/#types-of-room-events), [Room event format](https://spec.matrix.org/v1.19/client-server-api/#room-event-format), [Redactions](https://spec.matrix.org/v1.19/client-server-api/#redactions), [`GET /_matrix/client/v3/sync`](https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync).
 
@@ -24,16 +24,18 @@ To build a `Member` record from this `content`, the decoder must read `type` fir
 
 Certain, from the code:
 
-- The event records (`ClientEvent`, `SyncResponse.Event`, `SyncResponse.ClientEventWithoutRoomId`, `StateEvent`, `StrippedStateEvent`) declare their content as the interface `EventContent` (or `StateEventContent`).
-- `EventMapper` links an event type to a content class. The `content(EventMapper)` method of each event record only **casts** the existing content to the class returned by the mapper.
-- `matrix-core` implements `EventMapper` by converting raw content through `JsonCodec`; unknown or invalid event content conversion behavior still needs to be made consistent with the accepted design.
+- Event records keep raw event content in `Map<String, Object>` values; typed conversion is requested through `Event#content(EventMapper)`.
+- `EventMapper` links an event type to a content class and converts the event's raw content on demand. The `content(EventMapper)` method of each event record delegates to the mapper.
+- `matrix-core` implements `EventMapper` by converting raw content through `RawEventContentConverter`; invalid known content is returned as `UnknownEventContent` and non-empty failures are logged.
 - `JsonCodec` supports `deserialize(String, Class<T>)`, typed `deserialize(String, TypeRef<T>)`, corresponding UTF-8 `byte[]` deserialization methods, and serialization to `String` or UTF-8 `byte[]` in request or strict mode. The shared writer and serialization mode are implemented.
 
 ### Why it does not work as it is
 
-- **The mapper is used too late.** `content(mapper)` casts an object that is already decoded. The cast only succeeds if the codec has *already* created the content in the right class. The type → class link is therefore needed **during decoding**, inside the codec, not after.
-- **A generic codec cannot decode an interface.** Asked to decode a `SyncResponse`, Jackson, Gson or JSON-B find an `EventContent` field, which is an interface, and fail: nothing tells them which class to instantiate. The model forbids serialization annotations, so the usual solutions (`@JsonTypeInfo`, `@JsonSubTypes`) are not available. Jackson's "external property" mechanism, which handles exactly this sibling `type` case, also relies on annotations or on a custom deserializer.
-- **Once the content is decoded in its class, the mapper is useless.** `if (event.content() instanceof Member member)` gives the same result, with compile-time typing and no extra object.
+The earlier design problem is resolved by keeping event content raw and converting only when requested:
+
+- Generic codecs deserialize event content as ordered `Map<String, Object>` values, so they do not need to instantiate the `EventContent` interface.
+- `event.content(mapper)` asks the mapper to look up the event type and convert the raw content to its registered model class.
+- The application can then use `instanceof` and pattern matching on the returned `EventContent`; unknown types and content that fails conversion are represented as `UnknownEventContent`.
 
 ## Constraints
 
@@ -46,7 +48,7 @@ Certain, from the code:
 | Add-on modules may bring their own event types | [extension-api.md](extension-api.md) |
 | `/sync` responses can be large and frequent: decoding cost matters | [`ai-review.md`](../../ai-review.md), focus on performance |
 
-## Cases the design must handle
+## Cases handled by the design
 
 | Case | Consequence |
 |---|---|
@@ -101,15 +103,15 @@ if (event.content(mapper) instanceof Member member) {
 
 - Keeps all the advantages of B: simple codecs, unknown, custom and redacted events handled in one place, `/sync` only pays for what is read.
 - Removes the main drawback of B: the typed access stays on the record (`event.content(mapper)`), not on a separate service.
-- Returning `EventContent` and using pattern matching replaces the current generic `<T extends EventContent> T content(EventMapper)`, which is unchecked: a wrong `T` is only detected by a `ClassCastException` at the call site.
+- `Event#content(EventMapper)` returns `EventContent` for pattern matching, avoiding unchecked generic casts.
 - `matrix-model` keeps no dependency: it only declares the interface. Tests of the model can use a hand-written mapper.
 
-Points to settle:
+Implementation characteristics:
 
-- **How the application gets the mapper.** Decided: from the client, see [Access to the mapper and caching](#access-to-the-mapper-and-caching).
-- **Repeated conversions.** Decided: each call to `content(mapper)` converts again, and the application keeps the result if it needs it.
-- **Redacted events.** Decided: the mapper does not detect them; the event offers `isRedacted()`, see [Redacted events](#redacted-events).
-- **Thread safety.** One mapper is shared by the whole application: it must be immutable and thread-safe.
+- **Mapper access** is through the client, see [Access to the mapper and caching](#access-to-the-mapper-and-caching).
+- **Repeated conversions** are performed on every `content(mapper)` call; applications can retain the converted result when needed.
+- **Redacted events** are not detected by the mapper; `ClientEvent.isRedacted()` is available, see [Redacted events](#redacted-events).
+- **Thread safety**: event type registrations are completed while the mapper is being constructed, before it is exposed by the client. The registry is then read-only for event conversion.
 
 ### C. Two-phase decoding in `matrix-core`
 
@@ -153,8 +155,8 @@ EventContent map(String type, Map<String, Object> content);
 
 ### Access to the mapper and caching
 
-- **The client provides the mapper directly**, for example `client.eventMapper()`. In application service mode, the mapper belongs to the shared context built once by the factory, so every client of the application service returns the same instance. This is safe because the mapper is immutable and thread-safe, and consistent with the [type registry](#type-registry-in-matrix-core-filled-through-serviceloader-duplicates-rejected) decision.
-- **The mapper does not cache its results.** Each call to `content(mapper)` converts the raw content again. Keeping the converted content, if needed, is the responsibility of the application that uses the SDK. This keeps the mapper stateless, so it is immutable and thread-safe, and its memory use does not grow.
+- **The client provides the mapper directly** through `client.eventMapper()`. `EventMapperImpl` populates its registry during construction; registration is not part of the public `EventMapper` interface.
+- **The mapper does not cache its results.** Each call to `content(mapper)` converts the raw content again. Keeping the converted content, if needed, is the responsibility of the application that uses the SDK, avoiding SDK cache growth.
 
 ### `JsonCodec` contract: model decoding, ordered maps for event contents
 
@@ -170,22 +172,22 @@ EventContent map(String type, Map<String, Object> content);
 Consequences, to take into account when implementing:
 
 - **Each codec decodes the model records without annotations**: `snake_case` JSON names, records, open enumerations, unknown fields ignored ([server-version-compatibility.md](server-version-compatibility.md#5-unknown-values-closed-sets-follow-the-specification-open-sets-are-logged)), identifier types built from strings. The TCK must check that the four codecs behave the same on these points; unlike [option A](#a-eager-decoding-in-each-codec-driven-by-a-type-registry), no polymorphic decoding is needed.
-- The current interface (`deserialize(String, Class<T>)`, `serialize(T)`) gains the `byte[]` variants: a new SPI contract, to settle before the first codec module.
+- The `JsonCodec` SPI now includes UTF-8 `byte[]` variants alongside `String` methods, plus typed generic decoding and serialization-mode methods; codec providers must implement or inherit the documented behavior.
 
-- **`serialize` writes request bodies as Canonical JSON** (`String` or `byte[]`), see [Serialization](#serialization-matrix-canonical-json).
+- **Serialization modes.** `REQUEST` mode writes the compact canonical form and permits finite fractional values; `CANONICAL_JSON` mode additionally enforces Canonical JSON's integer and range restrictions. `matrix-core` selects strict mode for room-event contents, create-room requests, and selected signed-object operations. Other endpoint request bodies use request mode.
 
 ### Serialization: Matrix Canonical JSON
 
 Every serialized event is written as [Canonical JSON](https://spec.matrix.org/v1.19/appendices/#canonical-json): the shortest UTF-8 encoding, keys sorted by Unicode code point, no insignificant whitespace, integers only in `[-(2**53)+1, (2**53)-1]`, no exponent, no decimal part, no `-0`. This replaces the earlier "same JSON as parsed" round-trip rule. The value rules (integers only) are restricted to the bodies the specification subjects to them, see below.
 
-- **One rule for everyone.** The output does not depend on the codec nor on the formatting of the received JSON: for any input `x`, serializing the parsed `x` gives the Canonical JSON of `x`, byte for byte, with every codec. The TCK can check it with the examples of the specification.
+- **One rule for implemented providers.** Jackson 2 serializes values through the shared writer, so output does not depend on the formatting of the received JSON. Cross-provider byte-for-byte equivalence remains unverified until the other codec providers and shared TCK exist.
 - **What the specification requires.** Certain: Canonical JSON is the encoding used for signatures, and the one in which the 65536-byte [event size limit](https://spec.matrix.org/v1.19/client-server-api/#size-limits) is measured. From [room version 6](https://spec.matrix.org/v1.19/rooms/v6/#canonical-json), servers strictly enforce its value rules and answer `M_BAD_JSON` on `PUT /rooms/{roomId}/send/{eventType}/{txnId}` otherwise. The specification does not require clients to send the canonical *form* (key order, whitespace); sending it is always valid.
 - **Event type.** The type of an outgoing content comes from `EventContent#eventType()`.
 
 Decided details:
 
-- **The codecs write request bodies and parse response bodies.** Each `JsonCodec` implementation is responsible for producing Canonical JSON when it serializes a request body.
-- **`matrix-core` provides a Canonical JSON tool** for the libraries that cannot produce it natively: a writer over `Map`, `List`, `String`, `Number`, `Boolean` and `null`, without dependency. A codec module can convert the value to such a tree with its own library, then hand it to the tool. `matrix-core` does not write request bodies itself.
+- **The codecs write request bodies and parse response bodies.** Each `JsonCodec` implementation is responsible for producing the canonical form when it serializes a request body.
+- **`matrix-core` provides `CanonicalJsonWriter`**, a dependency-free writer over `Map`, `List`, `String`, `Number`, `Boolean` and `null`. Jackson 2 converts values to this tree with its library and uses the shared writer; `matrix-core` does not write request bodies itself.
 - **Values Canonical JSON cannot represent** (floating-point numbers, integers out of range, `-0`) are refused **only where the specification applies the Canonical JSON value rules**: the contents that become room events (`PUT /rooms/{roomId}/send/…`, `PUT /rooms/{roomId}/state/…`, the `initial_state`, `creation_content` and `power_level_content_override` of `POST /createRoom`) and the signed objects (device keys, one-time and fallback keys, cross-signing keys, signatures, key backup `auth_data`). There, serialization fails with an `M_BAD_JSON` error, before anything is sent. This applies to the contents of the SDK and to custom contents alike: custom contents sent as room events must follow the Canonical JSON rules.
 - **Other bodies accept floating-point numbers.** Account data, tags, to-device messages and the other request bodies are not subject to these value rules: the specification itself defines a float there (`order` of [`m.tag`](https://spec.matrix.org/v1.19/client-server-api/#mtag), also the body of `PUT /user/{userId}/rooms/{roomId}/tags/{tag}`). They are still written in the canonical form (key order, no whitespace), with floats in their shortest representation.
 - **When decoding**, a value is accepted when it fits the type of its component: only components typed `Double` accept a floating-point number (today `Tag.TagInfo#order` only). A received content that holds a float, or an integer out of range, where its record expects an integer does not fit; the mapper returns it as an `UnknownEventContent` (type and raw content kept, logged as an unknown value, see [server-version-compatibility.md](server-version-compatibility.md#5-unknown-values-closed-sets-follow-the-specification-open-sets-are-logged)). The decoding of the response itself does not fail. Raw maps (`otherProperties`, `UnknownEventContent`) keep such values as decoded.
@@ -193,13 +195,12 @@ Decided details:
 
 Consequences, to take into account when implementing:
 
-- **`serialize` must know which rule applies.** `matrix-core` knows whether a body is a room event content or a signed object; how it tells the codec (a strict mode argument, two methods…) is to settle with the SPI, before the first codec module.
+- **`serialize` must know which rule applies.** Resolved: `JsonCodec` accepts `JsonSerializationMode.REQUEST` or `JsonSerializationMode.CANONICAL_JSON`; the latter applies the strict Canonical JSON value restrictions. `matrix-core` selects the mode for request bodies.
 - **Events of room versions 1 to 5** may hold values Canonical JSON forbids (for example power levels written as floats, integers out of range: see the warning in the [Canonical JSON](https://spec.matrix.org/v1.19/appendices/#canonical-json) section). Such contents become `UnknownEventContent`, even for a type known to the SDK, and cannot be sent back unchanged. Power levels written as strings (room versions 1 to 9) are in the same case: see [Power levels of rooms older than version 10](#power-levels-of-rooms-older-than-version-10-not-supported).
-- **The TCK checks every codec** against the examples of the specification: since the output is canonical, the four codecs must produce the same bytes for the same value. Pitfalls, for the codecs and for the `matrix-core` tool: keys sorted by Unicode code point (`String#compareTo` orders by UTF-16 code unit, which differs for characters above U+FFFF); no escaping beyond what the grammar requires (no `\/`, no `\u` for non-ASCII characters); control characters escaped exactly as the grammar requires; `Number` subclasses produced by any codec (`Double` holding an integer value, `BigDecimal`, `BigInteger`) written as plain integers when they are integers in range.
-- **Native support is not expected** (assumed, to check per library): Jackson can sort map entries and properties, but with `String#compareTo` and without refusing floats; Gson and JSON-B have no Canonical JSON mode. In practice, the four codec modules will probably all use the `matrix-core` tool.
-- **The tool is public API.** Codec modules live outside `matrix-core`, so the tool cannot be in an `internal` package: it becomes part of the frozen API, like the other building blocks offered to modules ([extension-api.md](extension-api.md)).
-- **The `M_BAD_JSON` refusal is raised by the codec** (or by the tool on its behalf), with an exception type defined in `matrix-core` (`CodecMatrixException`), so that every codec reports it the same way; see [exceptions.md](exceptions.md).
-- **Error type**: the exception that carries `M_BAD_JSON` for a local refusal is to be named with the other exceptions ([server-version-compatibility.md](server-version-compatibility.md), open points).
+- **Codec conformance tests remain incomplete.** There is no shared TCK yet. Canonical JSON writer tests in `matrix-core` cover Unicode code-point key order, escaping, and numeric constraints; provider-specific tests remain necessary as additional codecs are implemented.
+- **Provider implementation status.** Jackson 2 uses the shared writer. Jackson 3, Gson and JSON-B providers are not implemented yet, so their canonical output behavior remains unverified.
+- **The writer is public API.** `CanonicalJsonWriter` is in the exported `core.codec` package so codec modules can use it; it is part of the API surface considered by [extension-api.md](extension-api.md).
+- **Local serialization failure.** `CanonicalJsonWriter` raises `CodecMatrixException` for values that violate strict Canonical JSON constraints. It does not send an `M_BAD_JSON` response; callers must treat this as a local serialization failure.
 - **Key order at decoding is kept** ([`JsonCodec` contract](#jsoncodec-contract-model-decoding-ordered-maps-for-event-contents)), although the Canonical JSON output sorts the keys.
 
 ### Power levels of rooms older than version 10: not supported
@@ -216,7 +217,7 @@ The SDK does not support the non-integer power levels of rooms older than [room 
 When an event is [redacted](https://spec.matrix.org/v1.19/client-server-api/#redactions), the server strips every key of `content` except those the [redaction algorithm](https://spec.matrix.org/v1.19/rooms/v11/#redactions) of the room version keeps. Most types arrive with an empty `content` (`m.room.message`, `m.room.name`, `m.room.topic`, `m.room.encrypted`…); a few state types keep some keys (`m.room.member` keeps `membership`, `m.room.create` keeps only `creator` up to room version 10).
 
 1. **No dedicated representation.** A redacted content that no longer fits its model record is returned by the mapper as an `UnknownEventContent`, like any content that does not fit (type and raw content kept). The mapper keeps its `map(String type, Map<String, Object> content)` signature and does not need to know about redaction.
-2. **Detection on the event.** The event records that carry `unsigned` (`ClientEvent`, `SyncResponse.ClientEventWithoutRoomId`) offer an `isRedacted()` method, `true` when `unsigned.redacted_because` is present. The application checks it before reading the content. Limits, to state in its Javadoc: servers *should*, not *must*, include `redacted_because`, so `false` does not prove the event is intact; `StrippedStateEvent` has no `unsigned`, so it has no such method.
+2. **Detection on the event.** `ClientEvent` and `ClientEventWithoutRoomId` offer `isRedacted()`, true when `unsigned.redacted_because` is present. `StrippedStateEvent` has no `unsigned` field and offers no such method. The application checks it before reading the content. Limits, to state in its Javadoc: servers *should*, not *must*, include `redacted_because`, so `false` does not prove the event is intact; `StrippedStateEvent` has no `unsigned`, so it has no such method.
 3. **No log for an empty content.** An empty `content` (`{}`) that does not fit its record is the normal result of a redaction: the mapper returns `UnknownEventContent` without logging it as an unknown value. A non-empty content that does not fit is still logged ([server-version-compatibility.md](server-version-compatibility.md#5-unknown-values-closed-sets-follow-the-specification-open-sets-are-logged)).
 4. **Partially kept contents use optional components.** A redacted content that still fits its record (for example `Member` with only `membership`) is returned as that record, with the missing fields **absent**, not replaced by their specification default. For example, `Create` must not report `room_version` `"1"` when the key was removed by a redaction in a room of version 1 to 10. This relies on the optional components already required for absent fields (see the known gaps in [`AGENTS.md`](../../AGENTS.md)); the default is applied by the caller, or by a dedicated accessor that documents it.
 
@@ -238,26 +239,26 @@ Consequences, to take into account when implementing:
 
 - **`matrix-core` needs a generic `Map` → model class converter**: records and their canonical constructors, nested records, lists, maps, enums, and the identifier types built from strings (`UserId`, `RoomId`, `EventId`…).
 - **JSON names**: the converter maps `snake_case` keys to the record components. Components whose name does not follow the JSON name must be handled (see the known gaps in [`AGENTS.md`](../../AGENTS.md), for example `replaceState`).
-- **Numbers depend on the codec**: in a `Map<String, Object>`, the libraries do not produce the same number types. Gson produces `Double` by default for every number; Jackson produces `Integer`, `Long`, `BigInteger` or `Double`; JSON-B implementations generally produce `BigDecimal`. The converter must accept any `Number` and convert it to the component type, rejecting values that do not fit. A `Double` holding an integer value (as produced by Gson for `1`) is an integer for the converter; a fractional value fits only a `Double` component (see [Serialization](#serialization-matrix-canonical-json)).
+- **Numbers depend on the codec**: raw maps may contain different `Number` implementations. `RawEventContentConverter` accepts `Number` values, converts exact integers to integral component types, and rejects values that do not fit. Fractional numbers are accepted only by `Double` components (see [Serialization](#serialization-matrix-canonical-json)).
 - **Reflection**: the converter reads the record components of `matrix-model` from `matrix-core`. The future `module-info.java` of `matrix-model` must allow it (`exports` is enough for public records).
 
-### Type registry: in `matrix-core`, filled through `ServiceLoader`, duplicates rejected
+### Type registry: in `matrix-core`, populated through `ServiceLoader`, duplicates rejected
 
-- The registry of event types (type → content class) lives in `matrix-core`.
-- It is built when the client is created: the factory loads every available contribution with `ServiceLoader`, and each contribution registers its mappings.
-- If a type is already mapped, the registry **refuses** the new mapping and **logs** the rejection.
-- With the application service mode, the registry is part of the shared context built once by the factory (see [application-service-mode.md](application-service-mode.md#internal-structure)), not rebuilt for each virtual user.
+- The event type registry lives in `matrix-core`, built by `EventMapperImpl` while constructing the client.
+- SDK mappings are registered first; available `EventTypeProvider` contributions are loaded through `ServiceLoader`.
+- Duplicate registrations throw `SDK_EVENT_REGISTER`; the registry does not log the rejection.
+- The current application-service implementation does not yet provide a shared multi-user context; see [application-service-mode.md](application-service-mode.md#follow-up).
 
-Points to settle when implementing:
+Implementation notes:
 
-- **The first registered mapping wins.** The order of `ServiceLoader` follows the classpath order, so when two contributions claim the same type, the one kept depends on the classpath. Registering the types of the SDK itself first guarantees that a contribution cannot replace them.
+- **Core mapper duplicate mappings.** `EventMapperImpl` registers SDK mappings before external `EventTypeProvider` contributions. Duplicate mappings throw `SDK_EVENT_REGISTER`, so a contribution cannot replace a core SDK mapping.
 - The SPI interface of the contributions (name, package, method that registers the mappings) and its documentation for application and add-on developers.
-- **Dispatch inside a type.** Some contents are sealed interfaces whose record depends on a field of the content: `m.room.message` on `msgtype` (`events.message.RoomMessage`, with the media records under `MediaMessage`), `m.room.encrypted` on `algorithm` (`events.e2ee.Encrypted`), `m.key.verification.start` on `method` (`events.verification.VerificationStart`). Each has a fallback record for unknown values. The registry must map (type, discriminator value) to a record, and the fallback for other values. Decided: when the record of a **known** value cannot be built (for example an `m.text` message without `body`), the mapper returns `UnknownEventContent`, not the fallback record; the fallback is only for discriminator values the SDK does not know.
-- **Types with a variable part.** `m.secret_storage.key.<key ID>` (`events.e2ee.SecretStorageKeyDescription`) needs prefix matching in the registry.
-- **Contents that are maps.** The whole content of `m.direct` (`Direct#rooms`) and of `m.receipt` (`Receipt#receipts`) is a map without fixed keys; the converter fills the map component with the keys of the content.
+- **Dispatch inside a type.** Some contents are sealed interfaces whose record depends on a field: `m.room.message` on `msgtype`, `m.room.encrypted` on `algorithm`, and `m.key.verification.start` on `method`. `matrix-core` maps known discriminator values to their records and uses dedicated unknown-value fallback records for unrecognized values. When a known value's record cannot be built (for example, an `m.text` message without `body`), the mapper returns `UnknownEventContent` instead of the fallback.
+- **Types with a variable part.** `m.secret_storage.key.<key ID>` (`events.e2ee.SecretStorageKeyDescription`) currently maps to `UnknownEventContent`; prefix-based mapping to `SecretStorageKeyDescription` remains unimplemented.
+- **Contents that are maps.** `m.direct` (`Direct#rooms`) and `m.receipt` (`Receipt#receipts`) have dynamic keys; the converter fills their map components from those content keys.
 - **Explicit `null`.** `m.identity_server` (`IdentityServer.BaseUrl`) and push values tell an explicit JSON `null` from an absent key; the converter maps them to a dedicated record.
 - **JSON names not in snake_case.** Some keys are already camelCase (`sdpMid`, `sdpMLineIndex` of `m.call.candidates`): the converter must not assume snake_case for every key.
-- **Values the specification tells clients to tolerate.** A few fields have a rule for invalid values, applied field by field by the converter instead of rejecting the whole content: a non-boolean `allow_ip_literals` of `m.room.server_acl` is `true` (`ServerAcl#allowIpLiterals`); an `order` of `m.space.child` that is not a string, or has invalid contents, is absent (`SpaceChild#order`); an empty `alias` of `m.room.canonical_alias` is absent (`CanonicalAlias#alias`), since it is not a valid `RoomAlias`.
+- **Values the specification tells clients to tolerate.** A non-boolean `allow_ip_literals` of `m.room.server_acl` is normalized to `true` (`ServerAcl#allowIpLiterals`), and an empty `alias` of `m.room.canonical_alias` is absent (`CanonicalAlias#alias`). The special invalid-value fallback for `m.space.child` `order` is not yet implemented.
 - **Contents that stay valid when empty.** Some records have no required component, so a redacted (empty) content still fits them: `Reaction`, `VerificationDone`, and `Avatar`, where the absence of `url` means "no avatar". The mapper returns the record; the application calls `isRedacted()` when the difference matters.
 - **Typed `otherProperties`.** A few nested records keep extra keys with typed values (`Map<String, Long>` in `PowerLevels.Notifications`, `Map<String, String>` in `Policy.PublicKeys`).
 
