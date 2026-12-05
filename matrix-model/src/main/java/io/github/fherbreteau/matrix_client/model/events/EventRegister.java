@@ -24,8 +24,9 @@ public interface EventRegister {
     /**
      * Associates a room-message event type and message-type discriminator with a content class.
      *
-     * @param messageType  the discriminator value used to select the class, or {@code null} to register the fallback
-     *                         for unrecognized message types
+     * @param type        the Matrix event type used as the lookup key
+     * @param messageType the discriminator value used to select the class, or {@code null} to register the fallback
+     *                    for unrecognized message types
      * @param messageClass the class used to decode the message content
      * @throws RuntimeException if the registration is invalid or the event type and message type are already registered
      */
@@ -39,8 +40,9 @@ public interface EventRegister {
     /**
      * Associates an encrypted-event type and encryption-algorithm discriminator with a content class.
      *
+     * @param type           the Matrix event type used as the lookup key
      * @param encryptedType  the algorithm discriminator used to select the class, or {@code null} to register the
-     *                           fallback for unrecognized algorithms
+     *                       fallback for unrecognized algorithms
      * @param encryptedClass the class used to decode the encrypted content
      * @throws RuntimeException if the registration is invalid or the event type and algorithm are already registered
      */
@@ -56,7 +58,7 @@ public interface EventRegister {
      *
      * @param type              the Matrix event type containing the verification-start content
      * @param verificationType  the method discriminator used to select the class, or {@code null} to register the
-     *                              fallback for unrecognized methods
+     *                          fallback for unrecognized methods
      * @param verificationClass the class used to decode the verification-start content
      * @throws RuntimeException if the registration is invalid or the event type and method are already registered
      */

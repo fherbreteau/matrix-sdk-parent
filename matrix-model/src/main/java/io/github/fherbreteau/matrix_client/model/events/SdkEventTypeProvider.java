@@ -92,6 +92,11 @@ import io.github.fherbreteau.matrix_client.model.events.verification.Verificatio
 /** Registers the event mappings shipped with the SDK. */
 public final class SdkEventTypeProvider implements EventTypeProvider {
 
+    /** Creates the provider for the SDK's built-in event mappings. */
+    public SdkEventTypeProvider() {
+        // ignored
+    }
+
     @Override
     public void register(EventRegister register) {
         registerMappings(register);

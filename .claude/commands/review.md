@@ -31,4 +31,6 @@ For each issue, provide:
 
 Sort issues from most to least severe. Do not mention a category that has no issue.
 
+Before completing the review, run `./mvnw -B -ntp compile javadoc:javadoc` (or the smallest equivalent Maven invocation covering the reviewed module) and confirm that Javadoc generation completes with **zero warnings**. Treat any Javadoc warning as a finding that must be reported with its exact source location; do not consider a successful compilation or test run sufficient when Javadoc emits warnings.
+
 Write the review in English.
