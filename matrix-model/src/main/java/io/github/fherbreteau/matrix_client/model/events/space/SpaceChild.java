@@ -1,7 +1,5 @@
 package io.github.fherbreteau.matrix_client.model.events.space;
 
-import static java.util.Objects.requireNonNull;
-
 import java.util.List;
 import java.util.Map;
 

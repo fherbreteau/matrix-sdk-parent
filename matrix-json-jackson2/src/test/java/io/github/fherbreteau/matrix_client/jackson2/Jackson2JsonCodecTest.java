@@ -12,7 +12,6 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.ServiceLoader;
 
@@ -69,25 +68,27 @@ class Jackson2JsonCodecTest {
                 .isThrownBy(() -> codec.deserialize((byte[]) null, (TypeRef<UserId>) null));
         assertThatExceptionOfType(NullPointerException.class)
                 .isThrownBy(() -> codec.deserialize(new byte[] { 1 }, (TypeRef<UserId>) null));
+        TypeRef<UserId> typeRef = TypeRef.of(UserId.class);
         assertThatExceptionOfType(NullPointerException.class)
-                .isThrownBy(() -> codec.deserialize((String) null, TypeRef.of(UserId.class)));
+                .isThrownBy(() -> codec.deserialize((String) null, typeRef));
         assertThatExceptionOfType(CodecMatrixException.class)
                 .isThrownBy(() -> codec.deserialize("[]", WhoAmIResponse.class));
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec
                 .deserialize("{\"device_id\":\"x\",\"is_guest\":false,\"user_id\":\"invalid\"}", WhoAmIResponse.class));
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{", TypeRef.of(UserId.class)));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{", typeRef));
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec
                 .deserialize("{\"device_id\":\"x\",\"is_guest\":false,\"user_id\":\"bad\"}", WhoAmIResponse.class));
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.serialize(new StringBuilder("unsupported")));
+        StringBuilder builder = new StringBuilder("unsupported");
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.serialize(builder));
         assertThatExceptionOfType(NullPointerException.class).isThrownBy(() -> codec.serializeToBytes("value", null));
         assertThatExceptionOfType(NullPointerException.class).isThrownBy(() -> codec.serialize("value", null));
-        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.serializeToBytes(new Object()));
+        Object object = new Object();
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.serializeToBytes(object));
+        Map<String, Object> map = Map.of("n", Double.NaN);
         assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.serializeToBytes(Map.of("n", Double.NaN), JsonSerializationMode.REQUEST));
+                .isThrownBy(() -> codec.serializeToBytes(map, JsonSerializationMode.REQUEST));
         assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.serialize(new Object(), JsonSerializationMode.CANONICAL_JSON));
+                .isThrownBy(() -> codec.serialize(object, JsonSerializationMode.CANONICAL_JSON));
     }
 
     @Test
@@ -160,8 +161,9 @@ class Jackson2JsonCodecTest {
                 .containsExactly("{\"display_name\":\"München\"}".getBytes(StandardCharsets.UTF_8));
         assertThat(codec.serializeToBytes(Map.of("fraction", 1), JsonSerializationMode.CANONICAL_JSON))
                 .containsExactly("{\"fraction\":1}".getBytes(StandardCharsets.UTF_8));
-        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(
-                () -> codec.serializeToBytes(Map.of("fraction", 1.25), JsonSerializationMode.CANONICAL_JSON));
+        Map<String, Object> data = Map.of("fraction", 1.5);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.serializeToBytes(data, JsonSerializationMode.CANONICAL_JSON));
     }
 
     @Test
@@ -231,15 +233,16 @@ class Jackson2JsonCodecTest {
                 .isThrownBy(() -> codec.deserialize("{\"a\":1,\"a\":2}", mapTypeRef));
     }
 
+    @SuppressWarnings("unchecked")
     @Test
     void convertsNestedArraysAndParameterizedCollections() {
         String[][] values = codec.deserialize("[[\"a\"],[\"b\"]]", String[][].class);
         assertThat(Arrays.deepEquals(values, new String[][] { { "a" }, { "b" } })).isTrue();
         assertThat(codec.deserialize("[1,2]", new TypeRef<List<Integer>>() {
         })).containsExactly(1, 2);
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("[null]", new TypeRef<List<Integer>>() {
-                }));
+        TypeRef<List<Integer>> type = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[null]", type));
         assertThat(codec.deserialize("{\"one\":2}", new TypeRef<Map<String, Integer>>() {
         })).containsEntry("one", 2);
         Map<String, Object> nested = codec.deserialize("{\"nested\":[1,true,null]}", Map.class);
