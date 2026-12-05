@@ -1,11 +1,9 @@
 # API reference
 
-The Javadoc of the latest release is published with this site:
+The SDK has not yet been released, so versioned Javadoc is not published. Build Javadocs from the repository with:
 
-- [`matrix-core`](https://fherbreteau.github.io/matrix-sdk-parent/apidocs/latest/matrix-core/): the client and the
-  service interfaces of the JSON codecs and HTTP transports.
-- [`matrix-model`](https://fherbreteau.github.io/matrix-sdk-parent/apidocs/latest/matrix-model/): the records of the
-  Matrix specification. Each type links to the section of the specification that defines it.
+```bash
+./mvnw compile javadoc:javadoc
+```
 
-!!! note
-    These links will work after the first release.
+The public API is split between `matrix-core` (client, endpoint management, authentication, and SPIs) and `matrix-model` (Matrix data records and event contracts). The model Javadocs reference the relevant Matrix specification sections.

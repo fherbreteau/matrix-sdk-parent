@@ -1,8 +1,6 @@
 # Compatibility
 
-!!! note "Coming soon"
-    This page will be written once the API is stable. The sections below summarize the compatibility rules already
-    decided.
+This page describes the currently documented compatibility boundaries. The SDK is still pre-release; APIs and supported behavior may change.
 
 ## Java
 

@@ -11,12 +11,24 @@
 
 ## Maven
 
+The first release has not been published to Maven Central. For a local build, use the same SDK version for all modules and add the core, model, and provider modules. For example, using the currently implemented providers:
+
 ```xml
 <dependency>
   <groupId>io.github.fherbreteau</groupId>
   <artifactId>matrix-core</artifactId>
-  <version>1.0.0</version>
+  <version>1.0.0-SNAPSHOT</version>
+</dependency>
+<dependency>
+  <groupId>io.github.fherbreteau</groupId>
+  <artifactId>matrix-http-jdk</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+</dependency>
+<dependency>
+  <groupId>io.github.fherbreteau</groupId>
+  <artifactId>matrix-json-jackson2</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
 </dependency>
 ```
 
-The SDK also needs one JSON codec module and one HTTP transport module on the classpath. They are not available yet.
+`matrix-model` is brought in transitively by these modules. To resolve snapshot artifacts, build and install the project from its repository with `./mvnw install` first. The provider modules depend on Jackson 2 only for the codec; the JDK transport uses `java.net.http`.
