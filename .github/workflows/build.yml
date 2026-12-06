@@ -51,11 +51,40 @@ jobs:
       - name: Build and test
         run: ./mvnw -B -ntp verify
 
+  docs:
+    name: Build documentation and check Javadoc
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
       - name: Check the Javadoc
         # matrix-model fails on any Javadoc warning (failOnWarnings in its POM);
         # the other modules only fail on Javadoc errors.
-        if: matrix.java == '21'
         run: ./mvnw -B -ntp compile javadoc:javadoc
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+
+      - name: Install MkDocs Material
+        run: pip install -r matrix-docs/requirements.txt
+
+      - name: Build the documentation site
+        working-directory: matrix-docs
+        run: mkdocs build --strict
 
   quality:
     name: SonarCloud analysis
