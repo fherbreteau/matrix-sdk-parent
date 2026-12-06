@@ -80,7 +80,7 @@ jobs:
           python-version: '3.14'
 
       - name: Install MkDocs Material
-        run: pip install -r matrix-docs/requirements.txt
+        run: pip install --require-hashes --only-binary=:all: -r matrix-docs/requirements.txt
 
       - name: Build the documentation site
         working-directory: matrix-docs
