@@ -44,6 +44,7 @@ nav:
       - Rooms: guide/rooms.md
       - Synchronization: guide/sync.md
       - Events: guide/events.md
+      - Custom event content: guide/custom-events.md
       - Application services: guide/application-service.md
       - Error handling: guide/errors.md
   - Compatibility: compatibility.md

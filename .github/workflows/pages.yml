@@ -50,7 +50,9 @@ jobs:
           python-version: '3.14'
 
       - name: Install MkDocs Material
-        run: pip install -r matrix-docs/requirements.txt
+        uses: py-actions/py-dependency-install@30aa0023464ed4b5b116bd9fbdab87acf01a484e # v4.1.0
+        with:
+          path: matrix-docs/requirements.txt
 
       - name: Build the site
         working-directory: matrix-docs
@@ -63,13 +65,13 @@ jobs:
         run: |
           BASE=https://repo1.maven.org/maven2/io/github/fherbreteau
           for MODULE in matrix-core matrix-model; do
-            if ! METADATA=$(curl -fsSL "$BASE/$MODULE/maven-metadata.xml"); then
+            if ! METADATA=$(curl --proto "=https" -fsSL "$BASE/$MODULE/maven-metadata.xml"); then
               echo "No release of $MODULE on Maven Central yet: Javadoc not deployed"
               continue
             fi
             VERSION=$(echo "$METADATA" | grep -o '<release>[^<]*</release>' | sed 's/<[^>]*>//g')
             echo "Latest release of $MODULE: $VERSION"
-            curl -fsSL -o javadoc.jar "$BASE/$MODULE/$VERSION/$MODULE-$VERSION-javadoc.jar"
+            curl --proto "=https" -fsSL -o javadoc.jar "$BASE/$MODULE/$VERSION/$MODULE-$VERSION-javadoc.jar"
             mkdir -p "matrix-docs/site/apidocs/latest/$MODULE"
             unzip -q -o javadoc.jar -d "matrix-docs/site/apidocs/latest/$MODULE"
             rm javadoc.jar

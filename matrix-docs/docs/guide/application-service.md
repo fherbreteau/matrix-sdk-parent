@@ -1,10 +1,9 @@
 # Application services
 
-!!! note "Coming soon"
-    This page will be written once the API is stable. The headings below give its planned content.
+The SDK's scope includes regular Matrix users and application services acting as Client-Server API clients. This is distinct from the Application Service API, where a homeserver calls an application service.
 
-## Authenticating with the `as_token`
+## Current limitation
 
-## Acting as a virtual user
+Application-service mode is incomplete. In particular, login with `m.login.application_service` is deferred, and the behavior of account-management endpoints for application-service clients still needs verification against a reference homeserver. Do not assume that the SDK currently provides a complete application-service authentication or multi-virtual-user workflow.
 
-## Sharing one client context between virtual users
+The general client APIs and supported authentication modes are described in [getting started](getting-started.md) and [authentication](authentication.md).

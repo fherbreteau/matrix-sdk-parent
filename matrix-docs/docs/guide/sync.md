@@ -1,12 +1,21 @@
 # Synchronization
 
-!!! note "Coming soon"
-    This page will be written once the API is stable. The headings below give its planned content.
+`client.syncClient()` exposes authenticated sync requests and server-side filter operations. The SDK currently supports one sync request at a time; it does not maintain a local room state or run a background polling/reconnection loop.
 
-## A single `/sync` call
+## One request
 
-## The background synchronization loop
+```java
+SyncResponse response = client.syncClient().syncImmediate(
+        null, null, null, nextBatch, null);
+String nextBatch = response.nextBatch();
+```
+
+Use the returned `next_batch` token as `since` on the next request. For long polling, use the asynchronous `sync(filter, fullState, presence, since, timeoutMillis, useStateAfter)` method, which returns a `CompletableFuture<SyncResponse>`.
 
 ## Filters
 
-## Reconnection and rate limiting
+Register a filter with `registerFilter(Filter)` and pass the returned filter ID to subsequent sync calls. `getFilter(filterId)` retrieves a stored filter.
+
+## Limitations and rate limiting
+
+There is no built-in background loop, automatic token persistence, reconnection policy, or rate-limit retry policy. The application is responsible for retaining the batch token, scheduling subsequent requests, handling `MatrixException`, and respecting server rate limits.
