@@ -48,7 +48,6 @@
     <module>matrix-json-jsonb</module>
     <module>matrix-test</module>
     <module>matrix-tck</module>
-    <module>matrix-docs</module>
   </modules>
 
   <properties>
