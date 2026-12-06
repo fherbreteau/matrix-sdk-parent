@@ -50,7 +50,9 @@ jobs:
           python-version: '3.14'
 
       - name: Install MkDocs Material
-        run: pip install -r matrix-docs/requirements.txt
+        uses: py-actions/py-dependency-install@30aa0023464ed4b5b116bd9fbdab87acf01a484e # v4.1.0
+        with:
+          path: matrix-docs/requirements.txt
 
       - name: Build the site
         working-directory: matrix-docs
