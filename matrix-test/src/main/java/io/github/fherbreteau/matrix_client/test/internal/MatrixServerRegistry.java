@@ -1,0 +1,65 @@
+package io.github.fherbreteau.matrix_client.test.internal;
+
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+
+import io.github.fherbreteau.matrix_client.test.MatrixServer;
+import io.github.fherbreteau.matrix_client.test.MatrixServerConfiguration;
+
+public final class MatrixServerRegistry {
+    private static final ConcurrentMap<MatrixServerConfiguration, ManagedServer> SERVERS = new ConcurrentHashMap<>();
+
+    private static volatile ServerFactory serverFactory = SynapseContainer::new;
+
+    interface ManagedServer extends MatrixServer, AutoCloseable {
+        @Override
+        void close();
+    }
+
+    @FunctionalInterface
+    interface ServerFactory {
+        ManagedServer create(MatrixServerConfiguration configuration);
+    }
+
+    static void setServerFactoryForTesting(ServerFactory factory) {
+        serverFactory = factory;
+    }
+
+    static void resetServerFactoryForTesting() {
+        serverFactory = SynapseContainer::new;
+    }
+
+    private MatrixServerRegistry() {
+    }
+
+    public static MatrixServer acquire(MatrixServerConfiguration configuration) {
+        return SERVERS.computeIfAbsent(configuration, serverFactory::create);
+    }
+
+    public static MatrixServer get(MatrixServerConfiguration configuration) {
+        ManagedServer server = SERVERS.get(configuration);
+        if (server == null) {
+            throw new IllegalStateException("Matrix server was not started for this configuration");
+        }
+        return server;
+    }
+
+    public static void closeAll() {
+        RuntimeException closeFailure = null;
+        for (ManagedServer server : SERVERS.values()) {
+            try {
+                server.close();
+            } catch (RuntimeException e) {
+                if (closeFailure == null) {
+                    closeFailure = new IllegalStateException("Unable to close a Matrix test server", e);
+                } else {
+                    closeFailure.addSuppressed(e);
+                }
+            }
+        }
+        SERVERS.clear();
+        if (closeFailure != null) {
+            throw closeFailure;
+        }
+    }
+}

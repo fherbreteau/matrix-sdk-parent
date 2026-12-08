@@ -1,0 +1,208 @@
+package io.github.fherbreteau.matrix_client.test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+
+import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
+import java.lang.reflect.Proxy;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ConditionEvaluationResult;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.ParameterContext;
+
+class MatrixServerExtensionTest {
+    private static final String PROFILE_PROPERTY = "matrix.synapse.integration";
+    private final MatrixServerExtension extension = new MatrixServerExtension();
+    private String originalProfile;
+
+    @AfterEach
+    void restoreGlobalState() {
+        if (originalProfile == null) {
+            System.clearProperty(PROFILE_PROPERTY);
+        } else {
+            System.setProperty(PROFILE_PROPERTY, originalProfile);
+        }
+    }
+
+    @Test
+    void disablesClassWhenIntegrationProfileIsAbsent() {
+        setProfile(null);
+        assertThat(extension.evaluateExecutionCondition(context(EnabledTest.class)).isDisabled()).isTrue();
+    }
+
+    @Test
+    void disablesClassWhenEnableMatrixAnnotationIsAbsent() {
+        setProfile("true");
+        assertThat(extension.evaluateExecutionCondition(context(UnannotatedTest.class)).isDisabled()).isTrue();
+    }
+
+    @Test
+    void disablesClassWhenAnnotationIsDisabled() {
+        setProfile("true");
+        assertThat(extension.evaluateExecutionCondition(context(DisabledTest.class)).isDisabled()).isTrue();
+    }
+
+    @Test
+    void enablesAnnotatedClassWhenIntegrationProfileIsActive() {
+        setProfile("true");
+        ConditionEvaluationResult result = extension.evaluateExecutionCondition(context(EnabledTest.class));
+        assertThat(result.isDisabled()).isFalse();
+    }
+
+    @Test
+    void rejectsBeforeAllWhenAnnotationIsMissingOrDisabled() {
+        assertThatIllegalStateException().isThrownBy(() -> extension.beforeAll(context(UnannotatedTest.class)))
+                .withMessage("@EnableMatrix must be enabled before starting a Matrix server");
+        assertThatIllegalStateException().isThrownBy(() -> extension.beforeAll(context(DisabledTest.class)))
+                .withMessage("@EnableMatrix must be enabled before starting a Matrix server");
+    }
+
+    @Test
+    void supportsOnlyMatrixServerParametersOnEnabledClasses() throws Exception {
+        ExtensionContext enabled = context(EnabledTest.class);
+        ExtensionContext disabled = context(DisabledTest.class);
+        Parameter serverParameter = EnabledTest.class.getDeclaredMethod("test", MatrixServer.class).getParameters()[0];
+        Parameter stringParameter = EnabledTest.class.getDeclaredMethod("other", String.class).getParameters()[0];
+
+        assertThat(extension.supportsParameter(parameter(serverParameter), enabled)).isTrue();
+        assertThat(extension.supportsParameter(parameter(stringParameter), enabled)).isFalse();
+        assertThat(extension.supportsParameter(parameter(serverParameter), disabled)).isFalse();
+    }
+
+    @Test
+    void resolvesMatrixServerFromExtensionStore() throws Exception {
+        MatrixServer server = new FakeServer();
+        ExtensionContext context = context(EnabledTest.class);
+        context.getStore(ExtensionContext.Namespace.create(MatrixServerExtension.class)).put(MatrixServer.class,
+                server);
+        Parameter parameter = EnabledTest.class.getDeclaredMethod("test", MatrixServer.class).getParameters()[0];
+
+        assertThat(extension.resolveParameter(parameter(parameter), context)).isSameAs(server);
+    }
+
+    private void setProfile(String value) {
+        originalProfile = System.getProperty(PROFILE_PROPERTY);
+        if (value == null) {
+            System.clearProperty(PROFILE_PROPERTY);
+        } else {
+            System.setProperty(PROFILE_PROPERTY, value);
+        }
+    }
+
+    private static ParameterContext parameter(Parameter parameter) {
+        return (ParameterContext) Proxy.newProxyInstance(ParameterContext.class.getClassLoader(),
+                new Class<?>[] { ParameterContext.class }, (proxy, method, args) -> switch (method.getName()) {
+                case "getParameter" -> parameter;
+                case "getIndex" -> 0;
+                case "isAnnotated" -> false;
+                case "findAnnotation" -> Optional.empty();
+                case "findRepeatableAnnotations" -> java.util.List.of();
+                default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    private static ExtensionContext context(Class<?> testClass) {
+        Map<Object, Object> values = new HashMap<>();
+        ExtensionContext.Store store = (ExtensionContext.Store) Proxy.newProxyInstance(
+                ExtensionContext.Store.class.getClassLoader(), new Class<?>[] { ExtensionContext.Store.class },
+                (proxy, method, args) -> switch (method.getName()) {
+                case "put" -> {
+                    values.put(args[0], args[1]);
+                    yield null;
+                }
+                case "get" -> {
+                    Object value = values.get(args[0]);
+                    yield args.length == 2 && value != null ? ((Class<?>) args[1]).cast(value) : value;
+                }
+                case "remove" -> {
+                    Object value = values.remove(args[0]);
+                    yield args.length == 2 && value != null ? ((Class<?>) args[1]).cast(value) : value;
+                }
+                case "close" -> null;
+                default -> throw new UnsupportedOperationException(method.getName());
+                });
+        return (ExtensionContext) Proxy.newProxyInstance(ExtensionContext.class.getClassLoader(),
+                new Class<?>[] { ExtensionContext.class }, (proxy, method, args) -> switch (method.getName()) {
+                case "getTestClass" -> Optional.of(testClass);
+                case "getRequiredTestClass" -> testClass;
+                case "getStore" -> store;
+                case "getElement" -> Optional.of(testClass);
+                case "getParent" -> Optional.empty();
+                case "getRoot" -> proxy;
+                case "getUniqueId" -> "test-id";
+                case "getDisplayName" -> testClass.getSimpleName();
+                case "getTags" -> java.util.Set.of();
+                case "getTestMethod", "getTestInstance", "getTestInstances", "getTestInstanceLifecycle",
+                        "getExecutionException", "getConfigurationParameters", "getExecutionMode",
+                        "getExecutableInvoker" ->
+                    Optional.empty();
+                case "getChildren" -> java.util.Set.of();
+                case "publishReportEntry" -> null;
+                default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    @EnableMatrix(image = "matrixdotorg/synapse:v1.164.1")
+    private static final class EnabledTest {
+        void test(MatrixServer server) {
+        }
+
+        void other(String value) {
+        }
+    }
+
+    @EnableMatrix(image = "matrixdotorg/synapse:v1.164.1", enabled = false)
+    private static final class DisabledTest {
+    }
+
+    private static final class UnannotatedTest {
+    }
+
+    private static final class FakeServer implements MatrixServer {
+        @Override
+        public java.net.URI baseUri() {
+            return java.net.URI.create("http://localhost");
+        }
+
+        @Override
+        public String image() {
+            return "matrixdotorg/synapse:v1.164.1";
+        }
+
+        @Override
+        public String username() {
+            return "@user:localhost";
+        }
+
+        @Override
+        public String password() {
+            return "password";
+        }
+
+        @Override
+        public boolean testUserAdmin() {
+            return false;
+        }
+
+        @Override
+        public boolean adminsOnlyInvitations() {
+            return false;
+        }
+
+        @Override
+        public java.util.List<ApplicationServiceRegistration> applicationServices() {
+            return java.util.List.of();
+        }
+
+        @Override
+        public ApplicationServiceRegistration applicationService(String id) {
+            throw new IllegalArgumentException(id);
+        }
+    }
+}
