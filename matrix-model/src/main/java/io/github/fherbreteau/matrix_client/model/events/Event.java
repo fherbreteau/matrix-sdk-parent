@@ -1,6 +1,7 @@
 package io.github.fherbreteau.matrix_client.model.events;
 
 import java.util.Map;
+import java.util.List;
 
 /**
  * Event of any shape returned or accepted by the homeserver. Every shape keeps its {@code content} raw, as decoded from
@@ -25,8 +26,8 @@ public sealed interface Event permits BasicEvent, PresenceEvent, ToDeviceEvent, 
     /**
      * Returns the content of the event, as decoded from JSON.
      *
-     * @return the raw content: nested {@link Map}, {@link java.util.List}, {@link String}, {@link Number},
-     *         {@link Boolean} and {@code null} values, in the order of the JSON keys
+     * @return the raw content: nested {@link Map}, {@link List}, {@link String}, {@link Number}, {@link Boolean} and
+     *         {@code null} values, in the order of the JSON keys
      */
     Map<String, Object> content();
 

@@ -1,8 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events;
 
+import java.util.ServiceLoader;
+
 /**
  * Contributes event type and discriminator mappings to an event mapper. Providers are discovered with
- * {@link java.util.ServiceLoader}.
+ * {@link ServiceLoader}.
  */
 public interface EventTypeProvider {
 

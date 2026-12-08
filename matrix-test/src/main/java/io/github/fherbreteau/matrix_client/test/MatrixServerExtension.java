@@ -35,14 +35,18 @@ public final class MatrixServerExtension implements BeforeAllCallback, Execution
         if (annotation == null || !annotation.enabled()) {
             throw new IllegalStateException("@EnableMatrix must be enabled before starting a Matrix server");
         }
-        MatrixServerConfiguration configuration = new MatrixServerConfiguration(annotation.image(),
-                annotation.refreshTokens(), annotation.userRegistration(), annotation.mediaRepository(),
-                rateLimitSettings(annotation.rateLimits()), annotation.adminsOnlyInvitations(),
-                annotation.testUserAdmin(), annotation.testUserLocalpart(), annotation.testUserPassword(),
-                Arrays.stream(annotation.applicationServices()).map(MatrixServerExtension::toRegistration).toList());
+        MatrixServerConfiguration configuration = configuration(annotation);
         MatrixServer server = MatrixServerRegistry.acquire(configuration);
         context.getStore(ExtensionContext.Namespace.create(MatrixServerExtension.class)).put(MatrixServer.class,
                 server);
+    }
+
+    private static MatrixServerConfiguration configuration(EnableMatrix annotation) {
+        return new MatrixServerConfiguration(annotation.image(), annotation.refreshTokens(),
+                annotation.userRegistration(), annotation.mediaRepository(), rateLimitSettings(annotation.rateLimits()),
+                annotation.adminsOnlyInvitations(), annotation.testUserAdmin(), annotation.testUserLocalpart(),
+                annotation.testUserPassword(),
+                Arrays.stream(annotation.applicationServices()).map(MatrixServerExtension::toRegistration).toList());
     }
 
     private static Map<EnableMatrix.RateLimitName, MatrixServerConfiguration.RateLimitSettings> rateLimitSettings(

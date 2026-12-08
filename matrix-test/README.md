@@ -2,7 +2,7 @@
 
 ## Synapse integration tests
 
-`matrix-test` provides the JUnit 5 `@EnableMatrix` extension for integration tests against a real Synapse homeserver. Tests receive a `MatrixServer` parameter containing the base URI, an automatically created test user's full Matrix ID and password, the user's admin status, and any configured application-service registrations. The user account is created through Synapse's shared-secret registration endpoint after the homeserver becomes ready. Override `testUserLocalpart` or `testUserPassword` to use fixed credentials; otherwise random credentials are generated once per effective configuration and shared with its container.
+`matrix-test` provides the JUnit 5 `@EnableMatrix` extension for integration tests against a real Synapse homeserver. Tests receive a `MatrixServer` parameter containing the base URI, an automatically created test user's full Matrix ID and password, the user's admin status, and any configured application-service registrations. The user account is created through Synapse's shared-secret registration endpoint after the homeserver becomes ready. Override `testUserLocalpart` or `testUserPassword` to use fixed credentials; otherwise random credentials are generated once per effective configuration and shared with its container. Individual Synapse Client-Server rate limits can be configured independently with `@EnableMatrix.RateLimit`; omitted `perSecond` or `burstCount` fields retain that setting's default from Synapse v1.164.1.
 
 
 ```java

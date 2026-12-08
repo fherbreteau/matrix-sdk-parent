@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,6 @@ class MatrixRateLimitConfigurationTest {
     private static MatrixServerConfiguration configuration(
             Map<EnableMatrix.RateLimitName, MatrixServerConfiguration.RateLimitSettings> settings) {
         return new MatrixServerConfiguration("matrixdotorg/synapse:v1.164.1", false, false, true, settings, false,
-                false, "user", "password", java.util.List.of());
+                false, "user", "password", List.of());
     }
 }

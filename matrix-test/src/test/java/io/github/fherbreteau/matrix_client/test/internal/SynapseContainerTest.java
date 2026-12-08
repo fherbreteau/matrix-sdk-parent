@@ -12,25 +12,23 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.net.Authenticator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
-import java.net.Authenticator;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.GenericContainer;
 
 import io.github.fherbreteau.matrix_client.test.ApplicationServiceRegistration;
 import io.github.fherbreteau.matrix_client.test.EnableMatrix;
-import io.github.fherbreteau.matrix_client.test.MatrixServer;
 import io.github.fherbreteau.matrix_client.test.MatrixServerConfiguration;
-import io.github.fherbreteau.matrix_client.test.MatrixServerExtension;
 
 class SynapseContainerTest {
     private static final String ORIGINAL_INTEGRATION_PROPERTY = System.getProperty("matrix.synapse.integration");
@@ -114,7 +112,7 @@ class SynapseContainerTest {
         FakeHttpClient httpClient = new FakeHttpClient(List.of(new FakeResponse(200, "{\"nonce\":\"test-nonce\"}"),
                 new FakeResponse(200, "{\"user_id\":\"@matrix_test_user:localhost\"}")));
         SynapseContainer.setFactoriesForTesting((configuration, secret) -> configDirectory,
-                image -> new StartedContainer(image, closeCount), () -> httpClient);
+                image -> new StartedContainer(closeCount), () -> httpClient);
 
         SynapseContainer server = new SynapseContainer(CONFIGURATION);
 
@@ -155,7 +153,7 @@ class SynapseContainerTest {
         Path configDirectory = newConfigurationDirectory();
         AtomicInteger closeCount = new AtomicInteger();
         SynapseContainer.setFactoriesForTesting((configuration, secret) -> configDirectory,
-                image -> new StartedContainer(image, closeCount),
+                image -> new StartedContainer(closeCount),
                 () -> new FakeHttpClient(List.of(new FakeResponse(500, "server error"))));
 
         assertThatThrownBy(() -> new SynapseContainer(CONFIGURATION)).isInstanceOf(IllegalStateException.class)
@@ -180,7 +178,7 @@ class SynapseContainerTest {
         FakeHttpClient httpClient = new FakeHttpClient(
                 List.of(new FakeResponse(200, "{\"nonce\":\"nonce\"}"), new FakeResponse(500, "server error")));
         SynapseContainer.setFactoriesForTesting((configuration, secret) -> configDirectory,
-                image -> new StartedContainer(image, closeCount), () -> httpClient);
+                image -> new StartedContainer(closeCount), () -> httpClient);
 
         assertThatThrownBy(() -> new SynapseContainer(withRegistration)).isInstanceOf(IllegalStateException.class);
         assertThat(Files.exists(configDirectory.resolve("appservice-0.yaml"))).isFalse();
@@ -193,7 +191,7 @@ class SynapseContainerTest {
         Path configDirectory = newConfigurationDirectory();
         AtomicInteger closeCount = new AtomicInteger();
         SynapseContainer.setFactoriesForTesting((configuration, secret) -> configDirectory,
-                image -> new FailingContainer(image, closeCount), HttpClient::newHttpClient);
+                image -> new FailingContainer(closeCount), HttpClient::newHttpClient);
 
         assertThatThrownBy(() -> new SynapseContainer(CONFIGURATION)).isInstanceOf(IllegalStateException.class)
                 .hasMessage("synthetic startup failure");
@@ -264,7 +262,10 @@ class SynapseContainerTest {
         }
     }
 
+    @SuppressWarnings("unused")
     private static final class FakeServer implements MatrixServerRegistry.ManagedServer {
+        private boolean closed;
+
         @Override
         public URI baseUri() {
             return URI.create("http://localhost");
@@ -307,6 +308,8 @@ class SynapseContainerTest {
 
         @Override
         public void close() {
+            // The registry fixture has no external resource to release.
+            closed = true;
         }
     }
 
@@ -333,15 +336,15 @@ class SynapseContainerTest {
         }
 
         @Override
-        public <T> java.util.concurrent.CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request,
+        public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request,
                 HttpResponse.BodyHandler<T> bodyHandler) {
-            throw new UnsupportedOperationException();
+            throw new UnsupportedOperationException("Async client behavior is not used by these tests");
         }
 
         @Override
-        public <T> java.util.concurrent.CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request,
+        public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request,
                 HttpResponse.BodyHandler<T> bodyHandler, HttpResponse.PushPromiseHandler<T> pushPromiseHandler) {
-            throw new UnsupportedOperationException();
+            throw new UnsupportedOperationException("Async client behavior is not used by these tests");
         }
 
         @Override
@@ -366,12 +369,12 @@ class SynapseContainerTest {
 
         @Override
         public SSLContext sslContext() {
-            throw new UnsupportedOperationException();
+            throw new UnsupportedOperationException("TLS client behavior is not used by these tests");
         }
 
         @Override
         public SSLParameters sslParameters() {
-            throw new UnsupportedOperationException();
+            throw new UnsupportedOperationException("TLS client behavior is not used by these tests");
         }
 
         @Override
@@ -390,25 +393,52 @@ class SynapseContainerTest {
         }
     }
 
-    private static final class StartedContainer extends GenericContainer<StartedContainer> {
+    private static final class StartedContainer implements SynapseContainer.ContainerController {
         private final AtomicInteger closeCount;
 
-        private StartedContainer(String image, AtomicInteger closeCount) {
-            super(image);
+        private StartedContainer(AtomicInteger closeCount) {
             this.closeCount = closeCount;
         }
 
         @Override
-        public void start() {
+        public SynapseContainer.ContainerController withEnv(String name, String value) {
+            return this;
         }
 
         @Override
-        public String getHost() {
+        public SynapseContainer.ContainerController withFile(Path hostPath, String containerPath) {
+            return this;
+        }
+
+        @Override
+        public SynapseContainer.ContainerController exposePort(int port) {
+            return this;
+        }
+
+        @Override
+        public SynapseContainer.ContainerController withLogConsumer(
+                org.testcontainers.containers.output.Slf4jLogConsumer logConsumer) {
+            return this;
+        }
+
+        @Override
+        public SynapseContainer.ContainerController waitingFor(
+                org.testcontainers.containers.wait.strategy.WaitStrategy strategy) {
+            return this;
+        }
+
+        @Override
+        public void start() {
+            // Container lifecycle is simulated; no Docker resource is created.
+        }
+
+        @Override
+        public String host() {
             return "localhost";
         }
 
         @Override
-        public Integer getMappedPort(int originalPort) {
+        public int mappedPort(int port) {
             return 8008;
         }
 
@@ -423,17 +453,58 @@ class SynapseContainerTest {
         }
     }
 
-    private static final class FailingContainer extends GenericContainer<FailingContainer> {
+    private static final class FailingContainer implements SynapseContainer.ContainerController {
         private final AtomicInteger closeCount;
 
-        private FailingContainer(String image, AtomicInteger closeCount) {
-            super(image);
+        private FailingContainer(AtomicInteger closeCount) {
             this.closeCount = closeCount;
+        }
+
+        @Override
+        public SynapseContainer.ContainerController withEnv(String name, String value) {
+            return this;
+        }
+
+        @Override
+        public SynapseContainer.ContainerController withFile(Path hostPath, String containerPath) {
+            return this;
+        }
+
+        @Override
+        public SynapseContainer.ContainerController exposePort(int port) {
+            return this;
+        }
+
+        @Override
+        public SynapseContainer.ContainerController withLogConsumer(
+                org.testcontainers.containers.output.Slf4jLogConsumer logConsumer) {
+            return this;
+        }
+
+        @Override
+        public SynapseContainer.ContainerController waitingFor(
+                org.testcontainers.containers.wait.strategy.WaitStrategy strategy) {
+            return this;
         }
 
         @Override
         public void start() {
             throw new IllegalStateException("synthetic startup failure");
+        }
+
+        @Override
+        public String host() {
+            return "localhost";
+        }
+
+        @Override
+        public int mappedPort(int port) {
+            return 8008;
+        }
+
+        @Override
+        public void stop() {
+            closeCount.incrementAndGet();
         }
 
         @Override

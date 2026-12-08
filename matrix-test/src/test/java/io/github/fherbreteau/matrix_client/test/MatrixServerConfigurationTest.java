@@ -5,13 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
 class MatrixServerConfigurationTest {
     @Test
     void acceptsUpToTenApplicationServicesAndCopiesTheList() {
-        List<ApplicationServiceRegistration> registrations = java.util.stream.IntStream.range(0, 10)
+        List<ApplicationServiceRegistration> registrations = IntStream.range(0, 10)
                 .mapToObj(index -> registration("service-" + index)).toList();
 
         MatrixServerConfiguration configuration = configuration(registrations);
@@ -21,7 +22,7 @@ class MatrixServerConfigurationTest {
 
     @Test
     void rejectsMoreThanTenApplicationServices() {
-        List<ApplicationServiceRegistration> registrations = java.util.stream.IntStream.range(0, 11)
+        List<ApplicationServiceRegistration> registrations = IntStream.range(0, 11)
                 .mapToObj(index -> registration("service-" + index)).toList();
 
         assertThatIllegalArgumentException().isThrownBy(() -> configuration(registrations))

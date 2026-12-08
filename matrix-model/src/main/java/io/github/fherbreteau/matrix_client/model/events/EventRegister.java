@@ -1,5 +1,7 @@
 package io.github.fherbreteau.matrix_client.model.events;
 
+import java.util.ServiceLoader;
+
 import io.github.fherbreteau.matrix_client.model.events.e2ee.Encrypted;
 import io.github.fherbreteau.matrix_client.model.events.message.RoomMessage;
 import io.github.fherbreteau.matrix_client.model.events.verification.VerificationStart;
@@ -8,7 +10,7 @@ import io.github.fherbreteau.matrix_client.model.events.verification.Verificatio
  * Defines the SDK registry for mapping Matrix event types and content discriminators to Java classes.
  * <p>
  * This is an SDK extension point, not a Matrix protocol object or operation. Implementations may be supplied through
- * {@link java.util.ServiceLoader} and are used by the SDK's event-mapping facilities.
+ * {@link ServiceLoader} and are used by the SDK's event-mapping facilities.
  */
 public interface EventRegister {
 

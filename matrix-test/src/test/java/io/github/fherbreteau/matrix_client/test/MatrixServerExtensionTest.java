@@ -6,9 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.Proxy;
+import java.net.URI;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -67,8 +70,8 @@ class MatrixServerExtensionTest {
     void supportsOnlyMatrixServerParametersOnEnabledClasses() throws Exception {
         ExtensionContext enabled = context(EnabledTest.class);
         ExtensionContext disabled = context(DisabledTest.class);
-        Parameter serverParameter = EnabledTest.class.getDeclaredMethod("test", MatrixServer.class).getParameters()[0];
-        Parameter stringParameter = EnabledTest.class.getDeclaredMethod("other", String.class).getParameters()[0];
+        Parameter serverParameter = parameter(MatrixServer.class);
+        Parameter stringParameter = parameter(String.class);
 
         assertThat(extension.supportsParameter(parameter(serverParameter), enabled)).isTrue();
         assertThat(extension.supportsParameter(parameter(stringParameter), enabled)).isFalse();
@@ -81,7 +84,7 @@ class MatrixServerExtensionTest {
         ExtensionContext context = context(EnabledTest.class);
         context.getStore(ExtensionContext.Namespace.create(MatrixServerExtension.class)).put(MatrixServer.class,
                 server);
-        Parameter parameter = EnabledTest.class.getDeclaredMethod("test", MatrixServer.class).getParameters()[0];
+        Parameter parameter = parameter(MatrixServer.class);
 
         assertThat(extension.resolveParameter(parameter(parameter), context)).isSameAs(server);
     }
@@ -95,6 +98,13 @@ class MatrixServerExtensionTest {
         }
     }
 
+    private static Parameter parameter(Class<?> type) throws NoSuchMethodException {
+        Method method = type == MatrixServer.class
+                ? ParameterFixtures.class.getDeclaredMethod("matrixServer", MatrixServer.class)
+                : ParameterFixtures.class.getDeclaredMethod("other", String.class);
+        return method.getParameters()[0];
+    }
+
     private static ParameterContext parameter(Parameter parameter) {
         return (ParameterContext) Proxy.newProxyInstance(ParameterContext.class.getClassLoader(),
                 new Class<?>[] { ParameterContext.class }, (proxy, method, args) -> switch (method.getName()) {
@@ -102,7 +112,7 @@ class MatrixServerExtensionTest {
                 case "getIndex" -> 0;
                 case "isAnnotated" -> false;
                 case "findAnnotation" -> Optional.empty();
-                case "findRepeatableAnnotations" -> java.util.List.of();
+                case "findRepeatableAnnotations" -> List.of();
                 default -> throw new UnsupportedOperationException(method.getName());
                 });
     }
@@ -137,12 +147,12 @@ class MatrixServerExtensionTest {
                 case "getRoot" -> proxy;
                 case "getUniqueId" -> "test-id";
                 case "getDisplayName" -> testClass.getSimpleName();
-                case "getTags" -> java.util.Set.of();
+                case "getTags" -> Set.of();
                 case "getTestMethod", "getTestInstance", "getTestInstances", "getTestInstanceLifecycle",
                         "getExecutionException", "getConfigurationParameters", "getExecutionMode",
                         "getExecutableInvoker" ->
                     Optional.empty();
-                case "getChildren" -> java.util.Set.of();
+                case "getChildren" -> Set.of();
                 case "publishReportEntry" -> null;
                 default -> throw new UnsupportedOperationException(method.getName());
                 });
@@ -150,10 +160,17 @@ class MatrixServerExtensionTest {
 
     @EnableMatrix(image = "matrixdotorg/synapse:v1.164.1")
     private static final class EnabledTest {
-        void test(MatrixServer server) {
+    }
+
+    private static final class ParameterFixtures {
+        @SuppressWarnings({ "unused", "java:S1172" })
+        void matrixServer(MatrixServer server) {
+            throw new UnsupportedOperationException("Reflection fixture only");
         }
 
-        void other(String value) {
+        @SuppressWarnings({ "unused", "java:S1172" })
+        void other(String ignored) {
+            throw new UnsupportedOperationException("Reflection fixture only");
         }
     }
 
@@ -166,8 +183,8 @@ class MatrixServerExtensionTest {
 
     private static final class FakeServer implements MatrixServer {
         @Override
-        public java.net.URI baseUri() {
-            return java.net.URI.create("http://localhost");
+        public URI baseUri() {
+            return URI.create("http://localhost");
         }
 
         @Override
@@ -196,8 +213,8 @@ class MatrixServerExtensionTest {
         }
 
         @Override
-        public java.util.List<ApplicationServiceRegistration> applicationServices() {
-            return java.util.List.of();
+        public List<ApplicationServiceRegistration> applicationServices() {
+            return List.of();
         }
 
         @Override

@@ -95,7 +95,7 @@ The same unknown value comes back on every `/sync` response, so it is logged onc
 
 ### 6. Tests against several server versions with Testcontainers
 
-Behaviour against older servers is tested by starting reference homeservers in Docker containers with [Testcontainers](https://java.testcontainers.org/). The JUnit 5 extension in `matrix-test` provides this infrastructure for integration tests, supporting selection of a pinned Synapse image, configuration of refresh tokens, user registration, the media repository, independently overridden two-parameter client rate limits, Synapse's admin-only invitation setting, creation of a test account, and up to ten application-service registrations (including none). Unspecified rate-limit values retain Synapse's defaults.
+Behaviour against older servers is tested by starting reference homeservers in Docker containers with [Testcontainers](https://java.testcontainers.org/). The JUnit 5 extension in `matrix-test` provides this infrastructure for integration tests, supporting selection of a pinned Synapse image, configuration of refresh tokens, user registration, the media repository, independent overrides of Synapse v1.164.1's two-parameter Client-Server rate limits, Synapse's admin-only invitation setting, creation of a test account, and up to ten application-service registrations (including none). Unspecified rate-limit fields retain Synapse's defaults.
 
 - Testcontainers is a **test-scope** dependency of `matrix-test`, never of `matrix-core` or `matrix-model`.
 - These tests need Docker, so they run in a separate Maven profile. `./mvnw clean verify` keeps working without Docker.

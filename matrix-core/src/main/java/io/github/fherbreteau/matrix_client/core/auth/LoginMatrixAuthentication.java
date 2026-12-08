@@ -121,7 +121,7 @@ class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Di
         throw handler.handleException(response);
     }
 
-    private java.util.concurrent.CompletableFuture<LoginResponse> refreshAsync(LoginResponse oldSession) {
+    private CompletableFuture<LoginResponse> refreshAsync(LoginResponse oldSession) {
         RefreshRequest input = new RefreshRequest(oldSession.refreshToken());
         String body = codec.serialize(input);
         Request request = new Request(Method.POST, refreshUri, null, body);

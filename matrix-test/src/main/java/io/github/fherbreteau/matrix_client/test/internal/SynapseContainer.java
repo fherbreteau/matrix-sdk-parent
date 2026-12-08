@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.crypto.Mac;
@@ -39,9 +40,11 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
     private static final String CLEANUP_FAILURE_MESSAGE = "Unable to delete temporary Synapse configuration";
     private static final String USER_CREATION_FAILURE_MESSAGE = "Unable to create test user";
     private static final String NONCE_FAILURE_MESSAGE = "Unable to obtain Synapse registration nonce";
+    private static final String YAML_EXTENSION = ".yaml";
     private final MatrixServerConfiguration configuration;
     private final Path dataDirectory;
-    private final GenericContainer<?> container;
+    @SuppressWarnings("java:S2095")
+    private final ContainerController container;
     private final String username;
     private final String password;
     private final String registrationSharedSecret;
@@ -51,9 +54,99 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
         Path create(MatrixServerConfiguration configuration, String registrationSharedSecret);
     }
 
-    @FunctionalInterface
     interface ContainerFactory {
-        GenericContainer<?> create(String image);
+        ContainerController create(String image);
+    }
+
+    interface ContainerController extends AutoCloseable {
+        ContainerController withEnv(String name, String value);
+
+        ContainerController withFile(Path hostPath, String containerPath);
+
+        ContainerController exposePort(int port);
+
+        ContainerController withLogConsumer(Slf4jLogConsumer logConsumer);
+
+        ContainerController waitingFor(org.testcontainers.containers.wait.strategy.WaitStrategy strategy);
+
+        void start();
+
+        String host();
+
+        int mappedPort(int port);
+
+        void stop();
+
+        @Override
+        void close();
+    }
+
+    static final class TestcontainersController implements ContainerController {
+        @SuppressWarnings("java:S2095")
+        private final GenericContainer<?> delegate;
+
+        TestcontainersController(String image) {
+            this(new GenericContainer<>(image));
+        }
+
+        TestcontainersController(GenericContainer<?> delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public ContainerController withEnv(String name, String value) {
+            delegate.withEnv(name, value);
+            return this;
+        }
+
+        @Override
+        public ContainerController withFile(Path hostPath, String containerPath) {
+            delegate.withCopyFileToContainer(MountableFile.forHostPath(hostPath), containerPath);
+            return this;
+        }
+
+        @Override
+        public ContainerController exposePort(int port) {
+            delegate.withExposedPorts(port);
+            return this;
+        }
+
+        @Override
+        public ContainerController withLogConsumer(Slf4jLogConsumer logConsumer) {
+            delegate.withLogConsumer(logConsumer);
+            return this;
+        }
+
+        @Override
+        public ContainerController waitingFor(org.testcontainers.containers.wait.strategy.WaitStrategy strategy) {
+            delegate.waitingFor(strategy);
+            return this;
+        }
+
+        @Override
+        public void start() {
+            delegate.start();
+        }
+
+        @Override
+        public String host() {
+            return delegate.getHost();
+        }
+
+        @Override
+        public int mappedPort(int port) {
+            return delegate.getMappedPort(port);
+        }
+
+        @Override
+        public void stop() {
+            delegate.stop();
+        }
+
+        @Override
+        public void close() {
+            delegate.close();
+        }
     }
 
     @FunctionalInterface
@@ -61,21 +154,21 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
         HttpClient create();
     }
 
-    private static volatile ConfigurationDirectoryFactory configurationDirectoryFactory = SynapseContainer::createConfigurationDirectory;
-    private static volatile ContainerFactory containerFactory = GenericContainer::new;
-    private static volatile HttpClientFactory httpClientFactory = HttpClient::newHttpClient;
+    private record TestFactories(ConfigurationDirectoryFactory configurationDirectoryFactory,
+            ContainerFactory containerFactory, HttpClientFactory httpClientFactory) {
+    }
+
+    private static final TestFactories DEFAULT_FACTORIES = new TestFactories(
+            SynapseContainer::createConfigurationDirectory, TestcontainersController::new, HttpClient::newHttpClient);
+    private static final AtomicReference<TestFactories> TEST_FACTORIES = new AtomicReference<>(DEFAULT_FACTORIES);
 
     static void setFactoriesForTesting(ConfigurationDirectoryFactory configurationFactory,
             ContainerFactory testContainerFactory, HttpClientFactory testHttpClientFactory) {
-        configurationDirectoryFactory = configurationFactory;
-        containerFactory = testContainerFactory;
-        httpClientFactory = testHttpClientFactory;
+        TEST_FACTORIES.set(new TestFactories(configurationFactory, testContainerFactory, testHttpClientFactory));
     }
 
     static void resetFactoriesForTesting() {
-        configurationDirectoryFactory = SynapseContainer::createConfigurationDirectory;
-        containerFactory = GenericContainer::new;
-        httpClientFactory = HttpClient::newHttpClient;
+        TEST_FACTORIES.set(DEFAULT_FACTORIES);
     }
 
     static String nonceFrom(String responseBody) {
@@ -90,20 +183,20 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
     SynapseContainer(MatrixServerConfiguration configuration) {
         this.configuration = configuration;
         registrationSharedSecret = UUID.randomUUID().toString() + UUID.randomUUID();
-        dataDirectory = configurationDirectoryFactory.create(configuration, registrationSharedSecret);
+        TestFactories factories = TEST_FACTORIES.get();
+        dataDirectory = factories.configurationDirectoryFactory().create(configuration, registrationSharedSecret);
         username = resolveUsername(configuration);
         password = resolvePassword(configuration);
-        GenericContainer<?> synapseContainer = containerFactory.create(configuration.image())
+        ContainerController synapseContainer = factories.containerFactory().create(configuration.image())
                 .withEnv("SYNAPSE_SERVER_NAME", "localhost").withEnv("SYNAPSE_REPORT_STATS", "no")
-                .withEnv("SYNAPSE_CONFIG_DIR", "/data").withEnv("SYNAPSE_CONFIG_PATH", "/data/homeserver.yaml")
+                .withEnv("SYNAPSE_CONFIG_DIR", "/data")
+                .withEnv("SYNAPSE_CONFIG_PATH", "/data/homeserver" + YAML_EXTENSION)
                 .withEnv("SYNAPSE_DATA_DIR", "/data").withEnv("SYNAPSE_MEDIA_STORE_PATH", "/data/media_store")
-                .withCopyFileToContainer(MountableFile.forHostPath(dataDirectory.resolve("homeserver.yaml")),
-                        "/data/homeserver.yaml")
-                .withExposedPorts(HTTP_PORT).withLogConsumer(new Slf4jLogConsumer(LOGGER));
+                .withFile(dataDirectory.resolve("homeserver" + YAML_EXTENSION), "/data/homeserver" + YAML_EXTENSION)
+                .exposePort(HTTP_PORT).withLogConsumer(new Slf4jLogConsumer(LOGGER));
         for (int index = 0; index < configuration.applicationServices().size(); index++) {
-            synapseContainer.withCopyFileToContainer(
-                    MountableFile.forHostPath(dataDirectory.resolve("appservice-" + index + ".yaml")),
-                    "/data/appservice-" + index + ".yaml");
+            synapseContainer.withFile(dataDirectory.resolve("appservice-" + index + YAML_EXTENSION),
+                    "/data/appservice-" + index + YAML_EXTENSION);
         }
         synapseContainer.waitingFor(Wait.forHttp("/_matrix/client/versions").forPort(HTTP_PORT).forStatusCode(200)
                 .withStartupTimeout(Duration.ofMinutes(3)));
@@ -133,7 +226,7 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
     private void createTestUser() {
         String localpart = username.substring(1, username.indexOf(':'));
         try {
-            HttpClient client = httpClientFactory.create();
+            HttpClient client = TEST_FACTORIES.get().httpClientFactory().create();
             HttpRequest nonceRequest = HttpRequest.newBuilder(baseUri().resolve("/_synapse/admin/v1/register")).GET()
                     .build();
             HttpResponse<String> nonceResponse = send(client, nonceRequest);
@@ -309,13 +402,13 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
             }
             for (int index = 0; index < config.applicationServices().size(); index++) {
                 ApplicationServiceRegistration registration = config.applicationServices().get(index);
-                Path registrationPath = directory.resolve("appservice-" + index + ".yaml");
+                Path registrationPath = directory.resolve("appservice-" + index + YAML_EXTENSION);
                 Files.writeString(registrationPath, registrationYaml(registration), StandardCharsets.UTF_8);
-                yaml.append("  - /data/appservice-").append(index).append(".yaml\n");
+                yaml.append("  - /data/appservice-").append(index).append(YAML_EXTENSION).append('\n');
             }
             yaml.append(
                     "listeners:\n  - port: 8008\n    tls: false\n    type: http\n    x_forwarded: true\n    resources:\n      - names: [client, federation]\n        compress: false\n");
-            Files.writeString(directory.resolve("homeserver.yaml"), yaml, StandardCharsets.UTF_8);
+            Files.writeString(directory.resolve("homeserver" + YAML_EXTENSION), yaml, StandardCharsets.UTF_8);
             return directory;
         } catch (IOException e) {
             throw new IllegalStateException(INVALID_CONFIG_MESSAGE, e);
@@ -324,7 +417,7 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
 
     @Override
     public URI baseUri() {
-        return URI.create("http://%s:%d".formatted(container.getHost(), container.getMappedPort(HTTP_PORT)));
+        return URI.create("http://%s:%d".formatted(container.host(), container.mappedPort(HTTP_PORT)));
     }
 
     @Override

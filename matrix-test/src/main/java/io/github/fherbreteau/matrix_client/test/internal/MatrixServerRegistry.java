@@ -2,6 +2,7 @@ package io.github.fherbreteau.matrix_client.test.internal;
 
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 import io.github.fherbreteau.matrix_client.test.MatrixServer;
 import io.github.fherbreteau.matrix_client.test.MatrixServerConfiguration;
@@ -9,7 +10,7 @@ import io.github.fherbreteau.matrix_client.test.MatrixServerConfiguration;
 public final class MatrixServerRegistry {
     private static final ConcurrentMap<MatrixServerConfiguration, ManagedServer> SERVERS = new ConcurrentHashMap<>();
 
-    private static volatile ServerFactory serverFactory = SynapseContainer::new;
+    private static final AtomicReference<ServerFactory> SERVER_FACTORY = new AtomicReference<>(SynapseContainer::new);
 
     interface ManagedServer extends MatrixServer, AutoCloseable {
         @Override
@@ -21,19 +22,19 @@ public final class MatrixServerRegistry {
         ManagedServer create(MatrixServerConfiguration configuration);
     }
 
-    static void setServerFactoryForTesting(ServerFactory factory) {
-        serverFactory = factory;
+    static synchronized void setServerFactoryForTesting(ServerFactory factory) {
+        SERVER_FACTORY.set(factory);
     }
 
-    static void resetServerFactoryForTesting() {
-        serverFactory = SynapseContainer::new;
+    static synchronized void resetServerFactoryForTesting() {
+        SERVER_FACTORY.set(SynapseContainer::new);
     }
 
     private MatrixServerRegistry() {
     }
 
     public static MatrixServer acquire(MatrixServerConfiguration configuration) {
-        return SERVERS.computeIfAbsent(configuration, serverFactory::create);
+        return SERVERS.computeIfAbsent(configuration, key -> SERVER_FACTORY.get().create(key));
     }
 
     public static MatrixServer get(MatrixServerConfiguration configuration) {

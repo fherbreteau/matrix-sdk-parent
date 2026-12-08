@@ -99,6 +99,10 @@
                 <include>**/*Test.java</include>
                 <include>**/*SynapseIntegrationTest.java</include>
                 <include>**/*IntegrationTest.java</include>
+                <exclude>**/MatrixServerExtensionTest.java</exclude>
+                <exclude>**/SynapseContainerTest.java</exclude>
+                <exclude>**/MatrixRateLimitConfigurationTest.java</exclude>
+                <exclude>**/RateLimitYamlTest.java</exclude>
               </includes>
             </configuration>
           </plugin>

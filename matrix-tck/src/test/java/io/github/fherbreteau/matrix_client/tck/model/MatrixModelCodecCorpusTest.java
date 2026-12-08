@@ -2,6 +2,7 @@ package io.github.fherbreteau.matrix_client.tck.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
@@ -169,7 +170,7 @@ class MatrixModelCodecCorpusTest {
             return new byte[] { 1 };
         }
         if (rawType.isArray()) {
-            return java.lang.reflect.Array.newInstance(rawType.getComponentType(), 0);
+            return Array.newInstance(rawType.getComponentType(), 0);
         }
         if (rawType.isEnum()) {
             Object[] values = rawType.getEnumConstants();

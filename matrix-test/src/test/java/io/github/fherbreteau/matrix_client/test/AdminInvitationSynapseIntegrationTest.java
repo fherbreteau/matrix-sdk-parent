@@ -10,6 +10,16 @@ import org.junit.jupiter.api.Test;
 
 @EnableMatrix(image = "matrixdotorg/synapse:v1.164.1", adminsOnlyInvitations = true, testUserAdmin = false, enabled = true)
 public class AdminInvitationSynapseIntegrationTest {
+    private static String extractAccessToken(String json) {
+        String tokenField = "\"access_token\":\"";
+        int fieldPosition = json.indexOf(tokenField);
+        assertThat(fieldPosition).isGreaterThanOrEqualTo(0);
+        int tokenStart = fieldPosition + tokenField.length();
+        int tokenEnd = json.indexOf('"', tokenStart);
+        assertThat(tokenEnd).isGreaterThan(tokenStart);
+        return json.substring(tokenStart, tokenEnd);
+    }
+
     @Test
     void configuresAdminOnlyLocalInvitations(MatrixServer matrixServer) throws Exception {
         String body = "{\"type\":\"m.login.password\",\"identifier\":{\"type\":\"m.id.user\",\"user\":\""
@@ -19,7 +29,7 @@ public class AdminInvitationSynapseIntegrationTest {
         HttpResponse<String> loginResponse = HttpClient.newHttpClient().send(loginRequest,
                 HttpResponse.BodyHandlers.ofString());
         assertThat(loginResponse.statusCode()).isEqualTo(200);
-        String accessToken = loginResponse.body().replaceAll(".*\\\"access_token\\\":\\\"([^\\\"]+)\\\".*", "$1");
+        String accessToken = extractAccessToken(loginResponse.body());
         String roomBody = "{\"preset\":\"private_chat\"}";
         HttpRequest roomRequest = HttpRequest
                 .newBuilder(matrixServer.baseUri().resolve("/_matrix/client/v3/createRoom"))
