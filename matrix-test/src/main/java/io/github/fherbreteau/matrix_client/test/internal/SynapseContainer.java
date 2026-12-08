@@ -24,6 +24,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.output.Slf4jLogConsumer;
 import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.containers.wait.strategy.WaitStrategy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testcontainers.utility.MountableFile;
@@ -67,7 +68,7 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
 
         ContainerController withLogConsumer(Slf4jLogConsumer logConsumer);
 
-        ContainerController waitingFor(org.testcontainers.containers.wait.strategy.WaitStrategy strategy);
+        ContainerController waitingFor(WaitStrategy strategy);
 
         void start();
 
@@ -118,7 +119,7 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
         }
 
         @Override
-        public ContainerController waitingFor(org.testcontainers.containers.wait.strategy.WaitStrategy strategy) {
+        public ContainerController waitingFor(WaitStrategy strategy) {
             delegate.waitingFor(strategy);
             return this;
         }

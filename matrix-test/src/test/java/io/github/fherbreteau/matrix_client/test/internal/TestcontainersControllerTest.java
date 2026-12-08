@@ -5,19 +5,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.output.OutputFrame;
 import org.testcontainers.containers.output.Slf4jLogConsumer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.containers.wait.strategy.WaitStrategy;
+import org.testcontainers.utility.MountableFile;
 
 class TestcontainersControllerTest {
     @Test
     void delegatesContainerConfigurationLifecycleAndAccessors() {
         RecordingContainer delegate = new RecordingContainer();
         SynapseContainer.TestcontainersController controller = new SynapseContainer.TestcontainersController(delegate);
-        Slf4jLogConsumer logConsumer = new Slf4jLogConsumer(org.slf4j.LoggerFactory.getLogger("test"));
-        WaitStrategy waitStrategy = org.testcontainers.containers.wait.strategy.Wait.forListeningPort();
+        Slf4jLogConsumer logConsumer = new Slf4jLogConsumer(LoggerFactory.getLogger("test"));
+        WaitStrategy waitStrategy = Wait.forListeningPort();
 
         controller.withEnv("ENV_NAME", "value").withFile(Path.of("fixture.yaml"), "/data/fixture.yaml").exposePort(8008)
                 .withLogConsumer(logConsumer).waitingFor(waitStrategy);
@@ -46,8 +51,7 @@ class TestcontainersControllerTest {
         }
 
         @Override
-        public RecordingContainer withCopyFileToContainer(org.testcontainers.utility.MountableFile file,
-                String containerPath) {
+        public RecordingContainer withCopyFileToContainer(MountableFile file, String containerPath) {
             calls.add("file:" + containerPath);
             return this;
         }
@@ -61,8 +65,7 @@ class TestcontainersControllerTest {
         }
 
         @Override
-        public RecordingContainer withLogConsumer(
-                java.util.function.Consumer<org.testcontainers.containers.output.OutputFrame> consumer) {
+        public RecordingContainer withLogConsumer(Consumer<OutputFrame> consumer) {
             calls.add("logs");
             return this;
         }

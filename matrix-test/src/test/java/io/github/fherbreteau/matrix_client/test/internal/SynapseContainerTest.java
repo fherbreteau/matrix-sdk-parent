@@ -11,8 +11,11 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.net.Authenticator;
+import java.net.CookieHandler;
+import java.net.ProxySelector;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -25,6 +28,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.testcontainers.containers.output.Slf4jLogConsumer;
+import org.testcontainers.containers.wait.strategy.WaitStrategy;
 
 import io.github.fherbreteau.matrix_client.test.ApplicationServiceRegistration;
 import io.github.fherbreteau.matrix_client.test.EnableMatrix;
@@ -348,12 +353,12 @@ class SynapseContainerTest {
         }
 
         @Override
-        public Optional<java.net.CookieHandler> cookieHandler() {
+        public Optional<CookieHandler> cookieHandler() {
             return Optional.empty();
         }
 
         @Override
-        public Optional<java.time.Duration> connectTimeout() {
+        public Optional<Duration> connectTimeout() {
             return Optional.empty();
         }
 
@@ -363,7 +368,7 @@ class SynapseContainerTest {
         }
 
         @Override
-        public Optional<java.net.ProxySelector> proxy() {
+        public Optional<ProxySelector> proxy() {
             return Optional.empty();
         }
 
@@ -416,14 +421,12 @@ class SynapseContainerTest {
         }
 
         @Override
-        public SynapseContainer.ContainerController withLogConsumer(
-                org.testcontainers.containers.output.Slf4jLogConsumer logConsumer) {
+        public SynapseContainer.ContainerController withLogConsumer(Slf4jLogConsumer logConsumer) {
             return this;
         }
 
         @Override
-        public SynapseContainer.ContainerController waitingFor(
-                org.testcontainers.containers.wait.strategy.WaitStrategy strategy) {
+        public SynapseContainer.ContainerController waitingFor(WaitStrategy strategy) {
             return this;
         }
 
@@ -476,14 +479,12 @@ class SynapseContainerTest {
         }
 
         @Override
-        public SynapseContainer.ContainerController withLogConsumer(
-                org.testcontainers.containers.output.Slf4jLogConsumer logConsumer) {
+        public SynapseContainer.ContainerController withLogConsumer(Slf4jLogConsumer logConsumer) {
             return this;
         }
 
         @Override
-        public SynapseContainer.ContainerController waitingFor(
-                org.testcontainers.containers.wait.strategy.WaitStrategy strategy) {
+        public SynapseContainer.ContainerController waitingFor(WaitStrategy strategy) {
             return this;
         }
 
