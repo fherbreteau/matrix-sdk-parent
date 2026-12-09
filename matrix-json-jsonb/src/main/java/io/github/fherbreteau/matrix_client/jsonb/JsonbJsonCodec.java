@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.jsonb;
 import java.io.StringReader;
 import java.lang.reflect.Type;
 import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Array;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -30,6 +31,9 @@ import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 /** JSON-B implementation of the SDK JSON codec SPI. */
 public final class JsonbJsonCodec implements JsonCodec {
 
+    private static final String OTHER = "other";
+    private static final String OTHER_PROPERTIES = "otherProperties";
+
     private final Jsonb jsonb;
 
     /** Creates a codec using the module's standard wire naming convention. */
@@ -54,8 +58,12 @@ public final class JsonbJsonCodec implements JsonCodec {
         Objects.requireNonNull(json, "json");
         Objects.requireNonNull(type, "type");
         try {
+            JsonValue jsonValue;
+            try (var reader = Json.createReader(new StringReader(json))) {
+                jsonValue = reader.readValue();
+            }
             @SuppressWarnings("unchecked")
-            T value = (T) convert(Json.createReader(new StringReader(json)).readValue(), type.type());
+            T value = (T) convert(jsonValue, type.type());
             return value;
         } catch (ReflectiveOperationException | RuntimeException exception) {
             throw CodecMatrixException.deserializationException("Could not deserialize JSON value", exception);
@@ -88,7 +96,10 @@ public final class JsonbJsonCodec implements JsonCodec {
         Objects.requireNonNull(mode, "mode");
         try {
             String intermediate = jsonb.toJson(normalize(value));
-            JsonValue parsed = Json.createReader(new StringReader(intermediate)).readValue();
+            JsonValue parsed;
+            try (var reader = Json.createReader(new StringReader(intermediate))) {
+                parsed = reader.readValue();
+            }
             return CanonicalJsonWriter.write(toJavaValue(parsed), mode);
         } catch (CodecMatrixException exception) {
             throw exception;
@@ -110,7 +121,7 @@ public final class JsonbJsonCodec implements JsonCodec {
             for (var component : value.getClass().getRecordComponents()) {
                 try {
                     Object fieldValue = component.getAccessor().invoke(value);
-                    if (component.getName().equals("otherProperties") || component.getName().equals("other")) {
+                    if (component.getName().equals(OTHER_PROPERTIES) || component.getName().equals(OTHER)) {
                         if (fieldValue instanceof Map<?, ?> map)
                             extraProperties = map;
                     } else {
@@ -147,12 +158,10 @@ public final class JsonbJsonCodec implements JsonCodec {
             return null;
         }
         if (type instanceof Class<?> target) {
-            if (target == Object.class) {
+            if (target == Object.class)
                 return toJavaValue(node);
-            }
-            if (target == String.class) {
+            if (target == String.class)
                 return ((JsonString) node).getString();
-            }
             if (target == Integer.class || target == int.class)
                 return ((JsonNumber) node).intValueExact();
             if (target == Long.class || target == long.class)
@@ -163,61 +172,12 @@ public final class JsonbJsonCodec implements JsonCodec {
                 return ((JsonNumber) node).doubleValue();
             if (target == Float.class || target == float.class)
                 return (float) ((JsonNumber) node).doubleValue();
-            if (target.isEnum()) {
-                String text = ((JsonString) node).getString();
-                for (Object constant : target.getEnumConstants()) {
-                    if (constant.toString().equals(text))
-                        return constant;
-                }
-                if (target.getName().equals("io.github.fherbreteau.matrix_client.model.presence.Presence")) {
-                    for (Object constant : target.getEnumConstants())
-                        if (((Enum<?>) constant).name().equalsIgnoreCase(text))
-                            return constant;
-                }
-                throw new IllegalArgumentException("Unknown enum value");
-            }
-            if (target.isRecord() && node.getValueType() == JsonValue.ValueType.STRING) {
-                var components = target.getRecordComponents();
-                if (components.length == 1 && components[0].getType() == String.class) {
-                    return target.getDeclaredConstructor(String.class).newInstance(((JsonString) node).getString());
-                }
-            }
-            if (target.isRecord() && node instanceof JsonObject object) {
-                var components = target.getRecordComponents();
-                Class<?>[] parameterTypes = new Class<?>[components.length];
-                Object[] arguments = new Object[components.length];
-                Map<String, Object> extras = new LinkedHashMap<>();
-                for (int index = 0; index < components.length; index++) {
-                    var component = components[index];
-                    parameterTypes[index] = component.getType();
-                    if (component.getName().equals("otherProperties") || component.getName().equals("other"))
-                        continue;
-                    String wire = wireName(component.getName());
-                    JsonValue field = object.get(wire);
-                    if (field == null)
-                        field = object.get(component.getName());
-                    if (field != null)
-                        arguments[index] = convert(field, component.getGenericType());
-                }
-                for (String key : object.keySet()) {
-                    boolean known = false;
-                    for (var component : components) {
-                        if (key.equals(wireName(component.getName())) || key.equals(component.getName()))
-                            known = true;
-                    }
-                    if (!known)
-                        extras.put(key, toJavaValue(object.get(key)));
-                }
-                for (int index = 0; index < components.length; index++) {
-                    if (components[index].getName().equals("otherProperties")
-                            || components[index].getName().equals("other"))
-                        arguments[index] = extras;
-                }
-                var constructor = target.getDeclaredConstructor(parameterTypes);
-                if (!constructor.canAccess(null))
-                    constructor.setAccessible(true);
-                return constructor.newInstance(arguments);
-            }
+            if (target.isEnum())
+                return convertEnum(node, target);
+            if (target.isRecord() && node.getValueType() == JsonValue.ValueType.STRING)
+                return convertScalarRecord(node, target);
+            if (target.isRecord() && node instanceof JsonObject object)
+                return convertRecord(object, target);
             return jsonb.fromJson(node.toString(), target);
         }
         if (type instanceof ParameterizedType parameterized) {
@@ -242,6 +202,71 @@ public final class JsonbJsonCodec implements JsonCodec {
             }
         }
         throw new IllegalArgumentException("Unsupported target type");
+    }
+
+    private Object convertEnum(JsonValue node, Class<?> target) {
+        String text = ((JsonString) node).getString();
+        for (Object constant : target.getEnumConstants()) {
+            if (constant.toString().equals(text))
+                return constant;
+        }
+        if (target.getName().equals("io.github.fherbreteau.matrix_client.model.presence.Presence")) {
+            for (Object constant : target.getEnumConstants()) {
+                if (((Enum<?>) constant).name().equalsIgnoreCase(text))
+                    return constant;
+            }
+        }
+        throw new IllegalArgumentException("Unknown enum value");
+    }
+
+    private Object convertScalarRecord(JsonValue node, Class<?> target) throws ReflectiveOperationException {
+        var components = target.getRecordComponents();
+        if (components.length == 1 && components[0].getType() == String.class)
+            return target.getDeclaredConstructor(String.class).newInstance(((JsonString) node).getString());
+        return jsonb.fromJson(node.toString(), target);
+    }
+
+    private Object convertRecord(JsonObject object, Class<?> target) throws ReflectiveOperationException {
+        var components = target.getRecordComponents();
+        Class<?>[] parameterTypes = new Class<?>[components.length];
+        Object[] arguments = new Object[components.length];
+        Map<String, Object> extras = new LinkedHashMap<>();
+        for (int index = 0; index < components.length; index++) {
+            var component = components[index];
+            parameterTypes[index] = component.getType();
+            if (isExtras(component.getName()))
+                continue;
+            String wire = wireName(component.getName());
+            JsonValue field = object.get(wire);
+            if (field == null)
+                field = object.get(component.getName());
+            if (field != null)
+                arguments[index] = convert(field, component.getGenericType());
+        }
+        for (var entry : object.entrySet()) {
+            if (!isKnownProperty(entry.getKey(), components))
+                extras.put(entry.getKey(), toJavaValue(entry.getValue()));
+        }
+        for (int index = 0; index < components.length; index++) {
+            if (isExtras(components[index].getName()))
+                arguments[index] = extras;
+        }
+        var constructor = target.getDeclaredConstructor(parameterTypes);
+        if (!constructor.canAccess(null))
+            constructor.setAccessible(true);
+        return constructor.newInstance(arguments);
+    }
+
+    private boolean isExtras(String name) {
+        return name.equals(OTHER_PROPERTIES) || name.equals(OTHER);
+    }
+
+    private boolean isKnownProperty(String key, RecordComponent[] components) {
+        for (var component : components) {
+            if (key.equals(wireName(component.getName())) || key.equals(component.getName()))
+                return true;
+        }
+        return false;
     }
 
     private static String wireName(String name) {
