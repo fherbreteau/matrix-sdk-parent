@@ -1,0 +1,275 @@
+package io.github.fherbreteau.matrix_client.jsonb;
+
+import java.io.StringReader;
+import java.lang.reflect.Type;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Array;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import javax.json.Json;
+import javax.json.JsonArray;
+import javax.json.JsonNumber;
+import javax.json.JsonObject;
+import javax.json.JsonString;
+import javax.json.JsonValue;
+import javax.json.bind.Jsonb;
+import javax.json.bind.JsonbBuilder;
+import javax.json.bind.JsonbConfig;
+
+import io.github.fherbreteau.matrix_client.core.codec.CanonicalJsonWriter;
+import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
+import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
+import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
+
+/** JSON-B implementation of the SDK JSON codec SPI. */
+public final class JsonbJsonCodec implements JsonCodec {
+
+    private final Jsonb jsonb;
+
+    /** Creates a codec using the module's standard wire naming convention. */
+    public JsonbJsonCodec() {
+        jsonb = JsonbBuilder.create(new JsonbConfig().withPropertyNamingStrategy("LOWER_CASE_WITH_UNDERSCORES"));
+    }
+
+    @Override
+    public <T> T deserialize(String json, Class<T> type) {
+        Objects.requireNonNull(type, "type");
+        return deserialize(json, TypeRef.of(type));
+    }
+
+    @Override
+    public <T> T deserialize(byte[] json, Class<T> type) {
+        Objects.requireNonNull(json, "json");
+        return deserialize(new String(json, StandardCharsets.UTF_8), type);
+    }
+
+    @Override
+    public <T> T deserialize(String json, TypeRef<T> type) {
+        Objects.requireNonNull(json, "json");
+        Objects.requireNonNull(type, "type");
+        try {
+            @SuppressWarnings("unchecked")
+            T value = (T) convert(Json.createReader(new StringReader(json)).readValue(), type.type());
+            return value;
+        } catch (ReflectiveOperationException | RuntimeException exception) {
+            throw CodecMatrixException.deserializationException("Could not deserialize JSON value", exception);
+        }
+    }
+
+    @Override
+    public <T> T deserialize(byte[] json, TypeRef<T> type) {
+        Objects.requireNonNull(json, "json");
+        return deserialize(new String(json, StandardCharsets.UTF_8), type);
+    }
+
+    @Override
+    public <T> String serialize(T value) {
+        return serialize(value, JsonSerializationMode.REQUEST);
+    }
+
+    @Override
+    public <T> byte[] serializeToBytes(T value) {
+        return serializeToBytes(value, JsonSerializationMode.REQUEST);
+    }
+
+    @Override
+    public <T> byte[] serializeToBytes(T value, JsonSerializationMode mode) {
+        return serialize(value, mode).getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Override
+    public <T> String serialize(T value, JsonSerializationMode mode) {
+        Objects.requireNonNull(mode, "mode");
+        try {
+            String intermediate = jsonb.toJson(normalize(value));
+            JsonValue parsed = Json.createReader(new StringReader(intermediate)).readValue();
+            return CanonicalJsonWriter.write(toJavaValue(parsed), mode);
+        } catch (CodecMatrixException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw CodecMatrixException.serializationException("Could not serialize JSON value", exception);
+        }
+    }
+
+    private Object normalize(Object value) {
+        if (value == null || value instanceof String || value instanceof Number || value instanceof Boolean)
+            return value;
+        if (value instanceof java.net.URI || value instanceof java.time.Instant)
+            return value.toString();
+        if (value instanceof Enum<?> enumeration)
+            return enumeration.toString();
+        if (value.getClass().isRecord()) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            Map<?, ?> extraProperties = Map.of();
+            for (var component : value.getClass().getRecordComponents()) {
+                try {
+                    Object fieldValue = component.getAccessor().invoke(value);
+                    if (component.getName().equals("otherProperties") || component.getName().equals("other")) {
+                        if (fieldValue instanceof Map<?, ?> map)
+                            extraProperties = map;
+                    } else {
+                        result.put(wireName(component.getName()), normalize(fieldValue));
+                    }
+                } catch (ReflectiveOperationException exception) {
+                    throw new IllegalArgumentException(exception);
+                }
+            }
+            extraProperties.forEach((key, item) -> result.put((String) key, normalize(item)));
+            return result;
+        }
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            map.forEach((key, item) -> result.put((String) key, normalize(item)));
+            return result;
+        }
+        if (value instanceof Iterable<?> iterable) {
+            List<Object> result = new ArrayList<>();
+            iterable.forEach(item -> result.add(normalize(item)));
+            return result;
+        }
+        if (value.getClass().isArray()) {
+            List<Object> result = new ArrayList<>();
+            for (int index = 0; index < Array.getLength(value); index++)
+                result.add(normalize(Array.get(value, index)));
+            return result;
+        }
+        throw new IllegalArgumentException("Unsupported JSON value type: " + value.getClass().getName());
+    }
+
+    private Object convert(JsonValue node, Type type) throws ReflectiveOperationException {
+        if (node == JsonValue.NULL) {
+            return null;
+        }
+        if (type instanceof Class<?> target) {
+            if (target == Object.class) {
+                return toJavaValue(node);
+            }
+            if (target == String.class) {
+                return ((JsonString) node).getString();
+            }
+            if (target == Integer.class || target == int.class)
+                return ((JsonNumber) node).intValueExact();
+            if (target == Long.class || target == long.class)
+                return ((JsonNumber) node).longValueExact();
+            if (target == Boolean.class || target == boolean.class)
+                return node == JsonValue.TRUE;
+            if (target == Double.class || target == double.class)
+                return ((JsonNumber) node).doubleValue();
+            if (target == Float.class || target == float.class)
+                return (float) ((JsonNumber) node).doubleValue();
+            if (target.isEnum()) {
+                String text = ((JsonString) node).getString();
+                for (Object constant : target.getEnumConstants()) {
+                    if (constant.toString().equals(text))
+                        return constant;
+                }
+                if (target.getName().equals("io.github.fherbreteau.matrix_client.model.presence.Presence")) {
+                    for (Object constant : target.getEnumConstants())
+                        if (((Enum<?>) constant).name().equalsIgnoreCase(text))
+                            return constant;
+                }
+                throw new IllegalArgumentException("Unknown enum value");
+            }
+            if (target.isRecord() && node.getValueType() == JsonValue.ValueType.STRING) {
+                var components = target.getRecordComponents();
+                if (components.length == 1 && components[0].getType() == String.class) {
+                    return target.getDeclaredConstructor(String.class).newInstance(((JsonString) node).getString());
+                }
+            }
+            if (target.isRecord() && node instanceof JsonObject object) {
+                var components = target.getRecordComponents();
+                Class<?>[] parameterTypes = new Class<?>[components.length];
+                Object[] arguments = new Object[components.length];
+                Map<String, Object> extras = new LinkedHashMap<>();
+                for (int index = 0; index < components.length; index++) {
+                    var component = components[index];
+                    parameterTypes[index] = component.getType();
+                    if (component.getName().equals("otherProperties") || component.getName().equals("other"))
+                        continue;
+                    String wire = wireName(component.getName());
+                    JsonValue field = object.get(wire);
+                    if (field == null)
+                        field = object.get(component.getName());
+                    if (field != null)
+                        arguments[index] = convert(field, component.getGenericType());
+                }
+                for (String key : object.keySet()) {
+                    boolean known = false;
+                    for (var component : components) {
+                        if (key.equals(wireName(component.getName())) || key.equals(component.getName()))
+                            known = true;
+                    }
+                    if (!known)
+                        extras.put(key, toJavaValue(object.get(key)));
+                }
+                for (int index = 0; index < components.length; index++) {
+                    if (components[index].getName().equals("otherProperties")
+                            || components[index].getName().equals("other"))
+                        arguments[index] = extras;
+                }
+                var constructor = target.getDeclaredConstructor(parameterTypes);
+                if (!constructor.canAccess(null))
+                    constructor.setAccessible(true);
+                return constructor.newInstance(arguments);
+            }
+            return jsonb.fromJson(node.toString(), target);
+        }
+        if (type instanceof ParameterizedType parameterized) {
+            Type raw = parameterized.getRawType();
+            Type[] args = parameterized.getActualTypeArguments();
+            if (raw == List.class && node instanceof JsonArray array) {
+                List<Object> values = new ArrayList<>();
+                for (JsonValue item : array)
+                    values.add(convert(item, args[0]));
+                return values;
+            }
+            if (raw == Map.class && node instanceof JsonObject object) {
+                Map<String, Object> values = new LinkedHashMap<>();
+                object.forEach((key, value) -> {
+                    try {
+                        values.put(key, convert(value, args[1]));
+                    } catch (ReflectiveOperationException exception) {
+                        throw new IllegalArgumentException(exception);
+                    }
+                });
+                return values;
+            }
+        }
+        throw new IllegalArgumentException("Unsupported target type");
+    }
+
+    private static String wireName(String name) {
+        return name.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private Object toJavaValue(JsonValue value) {
+        return switch (value.getValueType()) {
+        case NULL -> null;
+        case TRUE -> true;
+        case FALSE -> false;
+        case STRING -> ((JsonString) value).getString();
+        case NUMBER -> {
+            JsonNumber number = (JsonNumber) value;
+            yield number.isIntegral() ? number.bigIntegerValue() : number.bigDecimalValue();
+        }
+        case ARRAY -> {
+            JsonArray array = (JsonArray) value;
+            List<Object> values = new ArrayList<>(array.size());
+            array.forEach(item -> values.add(toJavaValue(item)));
+            yield values;
+        }
+        case OBJECT -> {
+            JsonObject object = (JsonObject) value;
+            Map<String, Object> values = new LinkedHashMap<>();
+            object.forEach((key, item) -> values.put(key, toJavaValue(item)));
+            yield values;
+        }
+        };
+    }
+}
