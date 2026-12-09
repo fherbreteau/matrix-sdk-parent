@@ -19,8 +19,6 @@ import org.junit.jupiter.api.extension.ConditionEvaluationResult;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.ParameterContext;
 
-import io.github.fherbreteau.matrix_client.test.internal.MatrixServerRegistry;
-
 class MatrixServerExtensionTest {
     private static final String PROFILE_PROPERTY = "matrix.synapse.integration";
     private final MatrixServerExtension extension = new MatrixServerExtension();

@@ -41,7 +41,7 @@ public final class MatrixServerExtension implements BeforeAllCallback, Execution
                 server);
     }
 
-    private static volatile ExtensionTestFactory testServerFactory = MatrixServerRegistry::acquire;
+    private static ExtensionTestFactory testServerFactory = MatrixServerRegistry::acquire;
 
     @FunctionalInterface
     interface ExtensionTestFactory {
