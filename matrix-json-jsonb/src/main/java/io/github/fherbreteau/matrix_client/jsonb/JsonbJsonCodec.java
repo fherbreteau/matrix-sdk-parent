@@ -27,6 +27,7 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
+import io.github.fherbreteau.matrix_client.model.presence.Presence;
 
 /** JSON-B implementation of the SDK JSON codec SPI. */
 public final class JsonbJsonCodec implements JsonCodec {
@@ -210,10 +211,10 @@ public final class JsonbJsonCodec implements JsonCodec {
             if (constant.toString().equals(text))
                 return constant;
         }
-        if (target.getName().equals("io.github.fherbreteau.matrix_client.model.presence.Presence")) {
-            for (Object constant : target.getEnumConstants()) {
-                if (((Enum<?>) constant).name().equalsIgnoreCase(text))
-                    return constant;
+        if (target == Presence.class) {
+            for (Presence presence : Presence.values()) {
+                if (presence.name().equalsIgnoreCase(text))
+                    return presence;
             }
         }
         throw new IllegalArgumentException("Unknown enum value");
