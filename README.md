@@ -18,7 +18,7 @@ User documentation: <https://fherbreteau.github.io/matrix-sdk-parent/> (sources 
 - **Minimal dependencies** — the core relies only on `java.base` and `java.net.http`.
 - **No coupling** with Spring, Reactor, RxJava or Netty.
 - **Synchronous and asynchronous** — blocking API by default (a natural fit for virtual threads), a `CompletableFuture` variant, and background `/sync` processing.
-- **Pluggable JSON** — Jackson 2 is implemented; Jackson 3, Gson and JSON-B providers are planned.
+- **Pluggable JSON** — Jackson 2 and Jackson 3 are implemented; Gson and JSON-B providers are planned.
 - **Pluggable HTTP** — JDK `HttpClient` transport is implemented; OkHttp and Apache HttpClient 5 transports are planned.
 - **Extensible through SPI** — implementations are discovered automatically with `ServiceLoader`, like JDBC drivers or SLF4J providers.
 - **Stable public API** and strict compliance with the Matrix specification.
@@ -33,7 +33,7 @@ matrix-sdk-parent
 ├── matrix-http-okhttp   OkHttp transport (planned)
 ├── matrix-http-apache5  Apache HttpClient 5 transport (planned)
 ├── matrix-json-jackson2 Jackson 2 JSON codec (implemented; strict serialization context pending)
-├── matrix-json-jackson3 Jackson 3 JSON codec (planned)
+├── matrix-json-jackson3 Jackson 3 JSON codec
 ├── matrix-json-gson     Gson JSON codec (planned)
 ├── matrix-json-jsonb    JSON-B JSON codec (planned)
 ├── matrix-test          Shared test tooling
