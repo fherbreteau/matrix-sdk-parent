@@ -1,6 +1,7 @@
 package io.github.fherbreteau.matrix_client.model.events;
 
 import java.util.List;
+import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 
 import io.github.fherbreteau.matrix_client.model.events.e2ee.Encrypted;
@@ -33,8 +34,8 @@ public class EventRegistrar implements EventRegister {
      * Provides the shared registry backed by the discovered {@link EventRegister} provider.
      *
      * @return the shared event registry
-     * @throws ExceptionInInitializerError         if no provider is available or multiple providers are discovered
-     * @throws java.util.ServiceConfigurationError if a provider cannot be loaded
+     * @throws ExceptionInInitializerError if no provider is available or multiple providers are discovered
+     * @throws ServiceConfigurationError   if a provider cannot be loaded
      */
     public static EventRegister getInstance() {
         return INSTANCE;

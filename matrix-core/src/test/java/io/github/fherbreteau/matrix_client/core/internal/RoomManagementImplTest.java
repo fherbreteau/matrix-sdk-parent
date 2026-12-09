@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import java.net.URI;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLStreamHandler;
@@ -436,7 +437,7 @@ class RoomManagementImplTest {
                         }
 
                         @Override
-                        public java.io.InputStream getInputStream() {
+                        public InputStream getInputStream() {
                             return new ByteArrayInputStream(PROVIDER.getBytes(StandardCharsets.UTF_8));
                         }
                     };

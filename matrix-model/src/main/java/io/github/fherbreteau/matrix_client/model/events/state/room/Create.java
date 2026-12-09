@@ -2,6 +2,7 @@ package io.github.fherbreteau.matrix_client.model.events.state.room;
 
 import static java.util.Objects.requireNonNull;
 
+import java.util.List;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.EventId;
@@ -31,9 +32,8 @@ import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
  *                               11 the field serves no purpose, is not validated by servers and may hold any JSON
  *                               value, so clients should not parse it. In room version 12 and later, it is a JSON array
  *                               of user ID strings. Typed {@link Object} for that reason, so that an invalid value in
- *                               an older room never hides the rest of the content: the raw decoded value
- *                               ({@link java.util.List} of {@link String} in valid room version 12 rooms). Added in
- *                               Matrix v1.16.
+ *                               an older room never hides the rest of the content: the raw decoded value ({@link List}
+ *                               of {@link String} in valid room version 12 rooms). Added in Matrix v1.16.
  * @param creator            the user who created the room; {@code null} when absent. Required in, and only present in,
  *                               room versions 1 to 10 (not checked, since the room version is not known here); removed
  *                               in room version 11, where the {@code sender} of the event must be used instead.

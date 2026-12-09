@@ -6,6 +6,7 @@
 package io.github.fherbreteau.matrix_client.core.auth;
 
 import java.util.Map;
+import java.util.NoSuchElementException;
 
 import io.github.fherbreteau.matrix_client.model.UserId;
 
@@ -39,7 +40,7 @@ public interface MatrixAuthentication {
      * Identifies the user associated with the current authenticated session.
      *
      * @return the authenticated Matrix user
-     * @throws java.util.NoSuchElementException if no authenticated session is available
+     * @throws NoSuchElementException if no authenticated session is available
      */
     public UserId userId();
 }

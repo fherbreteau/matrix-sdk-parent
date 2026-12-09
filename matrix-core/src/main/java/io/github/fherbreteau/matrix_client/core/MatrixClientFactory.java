@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Objects;
 import java.util.ServiceLoader;
+import java.util.ServiceConfigurationError;
 
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthenticationProvider;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
@@ -123,9 +124,9 @@ public class MatrixClientFactory {
      * explicitly selected.
      *
      * @return a configured Matrix client
-     * @throws IllegalStateException               if no authenticator is configured, or if automatic discovery finds
-     *                                                 zero or multiple implementations of an SPI
-     * @throws java.util.ServiceConfigurationError if an SPI provider cannot be loaded
+     * @throws IllegalStateException     if no authenticator is configured, or if automatic discovery finds zero or
+     *                                       multiple implementations of an SPI
+     * @throws ServiceConfigurationError if an SPI provider cannot be loaded
      */
     public MatrixClient build() {
         if (jsonCodec == null) {

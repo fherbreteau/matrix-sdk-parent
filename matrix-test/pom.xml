@@ -60,9 +60,54 @@
       <scope>test</scope>
     </dependency>
     <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-launcher</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-simple</artifactId>
+      <version>1.7.36</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>org.assertj</groupId>
       <artifactId>assertj-core</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <profiles>
+    <profile>
+      <id>synapse-integration</id>
+      <build>
+        <plugins>
+          <plugin>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <systemPropertyVariables>
+                <matrix.synapse.integration>true</matrix.synapse.integration>
+              </systemPropertyVariables>
+              <includes>
+                <include>**/*Test.java</include>
+                <include>**/*SynapseIntegrationTest.java</include>
+                <include>**/*IntegrationTest.java</include>
+                <exclude>**/MatrixServerExtensionTest.java</exclude>
+                <exclude>**/SynapseContainerTest.java</exclude>
+                <exclude>**/MatrixRateLimitConfigurationTest.java</exclude>
+                <exclude>**/RateLimitYamlTest.java</exclude>
+              </includes>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>
