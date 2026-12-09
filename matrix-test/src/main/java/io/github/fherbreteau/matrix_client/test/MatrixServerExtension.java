@@ -36,9 +36,24 @@ public final class MatrixServerExtension implements BeforeAllCallback, Execution
             throw new IllegalStateException("@EnableMatrix must be enabled before starting a Matrix server");
         }
         MatrixServerConfiguration configuration = configuration(annotation);
-        MatrixServer server = MatrixServerRegistry.acquire(configuration);
+        MatrixServer server = testServerFactory.acquire(configuration);
         context.getStore(ExtensionContext.Namespace.create(MatrixServerExtension.class)).put(MatrixServer.class,
                 server);
+    }
+
+    private static volatile ExtensionTestFactory testServerFactory = MatrixServerRegistry::acquire;
+
+    @FunctionalInterface
+    interface ExtensionTestFactory {
+        MatrixServer acquire(MatrixServerConfiguration configuration);
+    }
+
+    static void setTestServerFactory(ExtensionTestFactory factory) {
+        testServerFactory = factory;
+    }
+
+    static void resetTestServerFactory() {
+        testServerFactory = MatrixServerRegistry::acquire;
     }
 
     private static MatrixServerConfiguration configuration(EnableMatrix annotation) {

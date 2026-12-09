@@ -19,6 +19,8 @@ import org.junit.jupiter.api.extension.ConditionEvaluationResult;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.ParameterContext;
 
+import io.github.fherbreteau.matrix_client.test.internal.MatrixServerRegistry;
+
 class MatrixServerExtensionTest {
     private static final String PROFILE_PROPERTY = "matrix.synapse.integration";
     private final MatrixServerExtension extension = new MatrixServerExtension();
@@ -26,6 +28,7 @@ class MatrixServerExtensionTest {
 
     @AfterEach
     void restoreGlobalState() {
+        MatrixServerExtension.resetTestServerFactory();
         if (originalProfile == null) {
             System.clearProperty(PROFILE_PROPERTY);
         } else {
@@ -56,6 +59,20 @@ class MatrixServerExtensionTest {
         setProfile("true");
         ConditionEvaluationResult result = extension.evaluateExecutionCondition(context(EnabledTest.class));
         assertThat(result.isDisabled()).isFalse();
+    }
+
+    @Test
+    void beforeAllBuildsConfigurationAndStoresTheCreatedServer() throws Exception {
+        MatrixServer server = new FakeServer();
+        MatrixServerExtension.setTestServerFactory(configuration -> {
+            assertThat(configuration.image()).isEqualTo("matrixdotorg/synapse:v1.164.1");
+            assertThat(configuration.applicationServices()).hasSize(1);
+            return server;
+        });
+        ExtensionContext context = context(EnabledTest.class);
+        extension.beforeAll(context);
+
+        assertThat(extension.resolveParameter(parameter(parameter(MatrixServer.class)), context)).isSameAs(server);
     }
 
     @Test
@@ -158,7 +175,10 @@ class MatrixServerExtensionTest {
                 });
     }
 
-    @EnableMatrix(image = "matrixdotorg/synapse:v1.164.1")
+    @EnableMatrix(image = "matrixdotorg/synapse:v1.164.1", rateLimits = {
+            @EnableMatrix.RateLimit(name = EnableMatrix.RateLimitName.MESSAGE, perSecond = 0.5) }, applicationServices = {
+                    @EnableMatrix.ApplicationService(id = "bridge", asToken = "as-token", hsToken = "hs-token", senderLocalpart = "bridgebot", users = {
+                            @EnableMatrix.Namespace(regex = "^@bridge_.*:localhost$", exclusive = true) }, rateLimited = false) })
     private static final class EnabledTest {
     }
 
