@@ -143,192 +143,202 @@ public final class Jackson3JsonCodec implements JsonCodec {
         }
     }
 
-    @SuppressWarnings({ "java:S3776", "java:S3011" })
     private Object convert(JsonNode node, Type type) throws ReflectiveOperationException, IOException {
         if (node == null || node.isNull()) {
-            if (type == PushValue.class) {
-                return new PushValue.NullValue();
-            }
-            return null;
+            return convertNull(type);
         }
         if (type instanceof Class<?> targetClass) {
-            if (targetClass == Object.class) {
-                return toJavaValue(node);
-            }
-            if (targetClass == String.class) {
-                if (!node.isString()) {
-                    throw new IllegalArgumentException("Expected a string");
-                }
-                return node.stringValue();
-            }
-            if (targetClass == int.class || targetClass == Integer.class) {
-                return exactInteger(node, Integer.MIN_VALUE, Integer.MAX_VALUE).intValueExact();
-            }
-            if (targetClass == long.class || targetClass == Long.class) {
-                return exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact();
-            }
-            if (targetClass == double.class || targetClass == Double.class) {
-                if (!node.isNumber()) {
-                    throw new IllegalArgumentException("Expected a number");
-                }
-                return node.doubleValue();
-            }
-            if (targetClass == boolean.class || targetClass == Boolean.class) {
-                if (!node.isBoolean()) {
-                    throw new IllegalArgumentException("Expected a boolean");
-                }
-                return node.booleanValue();
-            }
-            if (targetClass == byte.class || targetClass == Byte.class) {
-                return exactInteger(node, Byte.MIN_VALUE, Byte.MAX_VALUE).byteValueExact();
-            }
-            if (targetClass == short.class || targetClass == Short.class) {
-                return exactInteger(node, Short.MIN_VALUE, Short.MAX_VALUE).shortValueExact();
-            }
-            if (targetClass == float.class || targetClass == Float.class) {
-                return node.floatValue();
-            }
-            if (targetClass == BigInteger.class) {
-                return exactInteger(node, null, null).toBigIntegerExact();
-            }
-            if (targetClass == BigDecimal.class) {
-                return node.decimalValue();
-            }
-            if (targetClass == URI.class) {
-                if (!node.isTextual()) {
-                    throw new IllegalArgumentException("Expected a URI string");
-                }
-                return URI.create(node.textValue());
-            }
-            if (targetClass == Instant.class) {
-                return node.isNumber()
-                        ? Instant.ofEpochMilli(exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
-                        : Instant.parse(node.asText());
-            }
-            if (targetClass == Duration.class) {
-                return node.isNumber()
-                        ? Duration.ofMillis(exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
-                        : parseDuration(node.asText());
-            }
-            if (targetClass.isEnum()) {
-                if (!node.isTextual()) {
-                    throw new IllegalArgumentException("Expected an enum identifier string");
-                }
-                String enumValue = node.textValue();
-                for (Object constant : targetClass.getEnumConstants()) {
-                    Enum<?> candidate = (Enum<?>) constant;
-                    if (candidate.toString().equals(enumValue)) {
-                        return candidate;
-                    }
-                }
-                throw new IllegalArgumentException("Unknown enum value");
-            }
-            if (targetClass == CallVersion.class) {
-                if (node.isIntegralNumber()) {
-                    return new CallVersion.IntegerVersion(exactInteger(node, null, null).longValueExact());
-                }
-                if (node.isTextual()) {
-                    return new CallVersion.StringVersion(node.textValue());
-                }
-                throw new IllegalArgumentException("Expected a call version string or integer");
-            }
-            if (targetClass == IdentityServer.BaseUrl.class) {
-                if (node.isNull()) {
-                    return IdentityServer.BaseUrl.NoIdentityServer.class.getDeclaredConstructor().newInstance();
-                }
-                if (!node.isTextual()) {
-                    throw new IllegalArgumentException("Expected an identity server URL string");
-                }
-                Class<?> urlType = Class
-                        .forName("io.github.fherbreteau.matrix_client.model.events.account.IdentityServer$BaseUrl$Url");
-                return convert(node, urlType);
-            }
-            if (targetClass == PushValue.class) {
-                if (node.isNull()) {
-                    return new PushValue.NullValue();
-                }
-                Class<?> variant;
-                if (node.isTextual()) {
-                    variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$StringValue");
-                } else if (node.isBoolean()) {
-                    variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$BooleanValue");
-                } else if (node.isIntegralNumber()) {
-                    variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$IntegerValue");
-                } else if (node.isNull()) {
-                    variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$NullValue");
-                    return variant.getDeclaredConstructor().newInstance();
-                } else {
-                    throw new IllegalArgumentException("Unsupported push value");
-                }
-                var componentType = variant.getRecordComponents()[0].getType();
-                return variant.getDeclaredConstructor(componentType).newInstance(convert(node, componentType));
-            }
-            if (targetClass.isRecord() && node.isTextual()) {
-                var components = targetClass.getRecordComponents();
-                if (components.length == 1 && components[0].getType() == String.class) {
-                    Constructor<?> constructor = targetClass.getDeclaredConstructor(String.class);
-                    if (!constructor.canAccess(null)) {
-                        constructor.setAccessible(true);
-                    }
-                    return constructor.newInstance(node.asText());
-                }
-            }
-            if (targetClass == RoomAlias.class && node.isTextual() && node.textValue().isEmpty()) {
-                return null;
-            }
-            if (targetClass.isArray() && node.isArray()) {
-                Class<?> componentType = targetClass.getComponentType();
-                Object array = Array.newInstance(componentType, node.size());
-                for (int i = 0; i < node.size(); i++) {
-                    Array.set(array, i, convert(node.get(i), componentType));
-                }
-                return array;
-            }
-            if (Map.class.isAssignableFrom(targetClass) || List.class.isAssignableFrom(targetClass)) {
-                return toJavaValue(node);
-            }
-            if (targetClass.isRecord() && node.isObject()) {
-                return convertRecord(node, targetClass);
-            }
-            if (targetClass.isSealed() && node.isObject()) {
-                Class<?>[] permitted = targetClass.getPermittedSubclasses();
-                if (permitted.length == 1 && permitted[0].isRecord()) {
-                    return convertRecord(node, permitted[0]);
-                }
-            }
-            return mapper.treeToValue(node, targetClass);
+            return convertClass(node, targetClass);
         }
         if (type instanceof ParameterizedType parameterizedType) {
-            Type rawType = parameterizedType.getRawType();
-            Type[] arguments = parameterizedType.getActualTypeArguments();
-            if (rawType == List.class || rawType == Collection.class) {
-                List<Object> values = new ArrayList<>(node.size());
-                if (!node.isArray()) {
-                    throw new IllegalArgumentException("Expected a JSON array");
-                }
-                for (JsonNode item : node) {
-                    values.add(convert(item, arguments[0]));
-                }
-                return List.copyOf(values);
-            }
-            if (rawType == Map.class) {
-                if (!node.isObject()) {
-                    throw new IllegalArgumentException("Expected a JSON object");
-                }
-                Map<Object, Object> values = new LinkedHashMap<>();
-                node.properties().forEach(field -> {
-                    try {
-                        Object key = convert(mapper.valueToTree(field.getKey()), arguments[0]);
-                        values.put(key, convert(field.getValue(), arguments[1]));
-                    } catch (ReflectiveOperationException | IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                });
-                return values;
-            }
-            return mapper.treeToValue(node, mapper.getTypeFactory().constructType(type));
+            return convertParameterized(node, parameterizedType);
         }
         throw new IllegalArgumentException("Unsupported reflective target type");
+    }
+
+    private Object convertNull(Type type) throws ReflectiveOperationException {
+        return type == PushValue.class ? new PushValue.NullValue() : null;
+    }
+
+    @SuppressWarnings({ "java:S3776", "java:S3011" })
+    private Object convertClass(JsonNode node, Class<?> targetClass) throws ReflectiveOperationException, IOException {
+        if (targetClass == Object.class) {
+            return toJavaValue(node);
+        }
+        if (targetClass == String.class) {
+            if (!node.isString()) {
+                throw new IllegalArgumentException("Expected a string");
+            }
+            return node.stringValue();
+        }
+        if (targetClass == int.class || targetClass == Integer.class) {
+            return exactInteger(node, Integer.MIN_VALUE, Integer.MAX_VALUE).intValueExact();
+        }
+        if (targetClass == long.class || targetClass == Long.class) {
+            return exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact();
+        }
+        if (targetClass == double.class || targetClass == Double.class) {
+            if (!node.isNumber()) {
+                throw new IllegalArgumentException("Expected a number");
+            }
+            return node.doubleValue();
+        }
+        if (targetClass == boolean.class || targetClass == Boolean.class) {
+            if (!node.isBoolean()) {
+                throw new IllegalArgumentException("Expected a boolean");
+            }
+            return node.booleanValue();
+        }
+        if (targetClass == byte.class || targetClass == Byte.class) {
+            return exactInteger(node, Byte.MIN_VALUE, Byte.MAX_VALUE).byteValueExact();
+        }
+        if (targetClass == short.class || targetClass == Short.class) {
+            return exactInteger(node, Short.MIN_VALUE, Short.MAX_VALUE).shortValueExact();
+        }
+        if (targetClass == float.class || targetClass == Float.class) {
+            return node.floatValue();
+        }
+        if (targetClass == BigInteger.class) {
+            return exactInteger(node, null, null).toBigIntegerExact();
+        }
+        if (targetClass == BigDecimal.class) {
+            return node.decimalValue();
+        }
+        if (targetClass == URI.class) {
+            if (!node.isTextual()) {
+                throw new IllegalArgumentException("Expected a URI string");
+            }
+            return URI.create(node.textValue());
+        }
+        if (targetClass == Instant.class) {
+            return node.isNumber()
+                    ? Instant.ofEpochMilli(exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
+                    : Instant.parse(node.asText());
+        }
+        if (targetClass == Duration.class) {
+            return node.isNumber()
+                    ? Duration.ofMillis(exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
+                    : parseDuration(node.asText());
+        }
+        if (targetClass.isEnum()) {
+            if (!node.isTextual()) {
+                throw new IllegalArgumentException("Expected an enum identifier string");
+            }
+            String enumValue = node.textValue();
+            for (Object constant : targetClass.getEnumConstants()) {
+                Enum<?> candidate = (Enum<?>) constant;
+                if (candidate.toString().equals(enumValue)) {
+                    return candidate;
+                }
+            }
+            throw new IllegalArgumentException("Unknown enum value");
+        }
+        if (targetClass == CallVersion.class) {
+            if (node.isIntegralNumber()) {
+                return new CallVersion.IntegerVersion(exactInteger(node, null, null).longValueExact());
+            }
+            if (node.isTextual()) {
+                return new CallVersion.StringVersion(node.textValue());
+            }
+            throw new IllegalArgumentException("Expected a call version string or integer");
+        }
+        if (targetClass == IdentityServer.BaseUrl.class) {
+            if (node.isNull()) {
+                return IdentityServer.BaseUrl.NoIdentityServer.class.getDeclaredConstructor().newInstance();
+            }
+            if (!node.isTextual()) {
+                throw new IllegalArgumentException("Expected an identity server URL string");
+            }
+            Class<?> urlType = Class
+                    .forName("io.github.fherbreteau.matrix_client.model.events.account.IdentityServer$BaseUrl$Url");
+            return convert(node, urlType);
+        }
+        if (targetClass == PushValue.class) {
+            if (node.isNull()) {
+                return new PushValue.NullValue();
+            }
+            Class<?> variant;
+            if (node.isTextual()) {
+                variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$StringValue");
+            } else if (node.isBoolean()) {
+                variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$BooleanValue");
+            } else if (node.isIntegralNumber()) {
+                variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$IntegerValue");
+            } else if (node.isNull()) {
+                variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$NullValue");
+                return variant.getDeclaredConstructor().newInstance();
+            } else {
+                throw new IllegalArgumentException("Unsupported push value");
+            }
+            var componentType = variant.getRecordComponents()[0].getType();
+            return variant.getDeclaredConstructor(componentType).newInstance(convert(node, componentType));
+        }
+        if (targetClass.isRecord() && node.isTextual()) {
+            var components = targetClass.getRecordComponents();
+            if (components.length == 1 && components[0].getType() == String.class) {
+                Constructor<?> constructor = targetClass.getDeclaredConstructor(String.class);
+                if (!constructor.canAccess(null)) {
+                    constructor.setAccessible(true);
+                }
+                return constructor.newInstance(node.asText());
+            }
+        }
+        if (targetClass == RoomAlias.class && node.isTextual() && node.textValue().isEmpty()) {
+            return null;
+        }
+        if (targetClass.isArray() && node.isArray()) {
+            Class<?> componentType = targetClass.getComponentType();
+            Object array = Array.newInstance(componentType, node.size());
+            for (int i = 0; i < node.size(); i++) {
+                Array.set(array, i, convert(node.get(i), componentType));
+            }
+            return array;
+        }
+        if (Map.class.isAssignableFrom(targetClass) || List.class.isAssignableFrom(targetClass)) {
+            return toJavaValue(node);
+        }
+        if (targetClass.isRecord() && node.isObject()) {
+            return convertRecord(node, targetClass);
+        }
+        if (targetClass.isSealed() && node.isObject()) {
+            Class<?>[] permitted = targetClass.getPermittedSubclasses();
+            if (permitted.length == 1 && permitted[0].isRecord()) {
+                return convertRecord(node, permitted[0]);
+            }
+        }
+        return mapper.treeToValue(node, targetClass);
+    }
+
+    private Object convertParameterized(JsonNode node, ParameterizedType parameterizedType)
+            throws ReflectiveOperationException, IOException {
+        Type rawType = parameterizedType.getRawType();
+        Type[] arguments = parameterizedType.getActualTypeArguments();
+        if (rawType == List.class || rawType == Collection.class) {
+            List<Object> values = new ArrayList<>(node.size());
+            if (!node.isArray()) {
+                throw new IllegalArgumentException("Expected a JSON array");
+            }
+            for (JsonNode item : node) {
+                values.add(convert(item, arguments[0]));
+            }
+            return List.copyOf(values);
+        }
+        if (rawType == Map.class) {
+            if (!node.isObject()) {
+                throw new IllegalArgumentException("Expected a JSON object");
+            }
+            Map<Object, Object> values = new LinkedHashMap<>();
+            node.properties().forEach(field -> {
+                try {
+                    Object key = convert(mapper.valueToTree(field.getKey()), arguments[0]);
+                    values.put(key, convert(field.getValue(), arguments[1]));
+                } catch (ReflectiveOperationException | IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+            return values;
+        }
+        return mapper.treeToValue(node, mapper.getTypeFactory().constructType(parameterizedType));
     }
 
     private BigDecimal exactInteger(JsonNode node, Number minimum, Number maximum) {
