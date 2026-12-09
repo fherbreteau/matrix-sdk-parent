@@ -110,121 +110,166 @@ public final class GsonJsonCodec implements JsonCodec {
     }
 
     private Object convert(JsonElement node, Type type) throws ReflectiveOperationException {
-        if (node == null || node.isJsonNull()) {
-            if (type == PushValue.class)
-                return new PushValue.NullValue();
-            if (type == IdentityServer.BaseUrl.class)
-                return IdentityServer.BaseUrl.NoIdentityServer.class.getDeclaredConstructor().newInstance();
-            return null;
-        }
-        if (type instanceof ParameterizedType p) {
-            Type raw = p.getRawType();
-            Type[] args = p.getActualTypeArguments();
-            if (raw == List.class || raw == Collection.class) {
-                if (!node.isJsonArray())
-                    throw new IllegalArgumentException("Expected a JSON array");
-                List<Object> list = new ArrayList<>();
-                for (JsonElement item : node.getAsJsonArray())
-                    list.add(convert(item, args[0]));
-                return List.copyOf(list);
-            }
-            if (raw == Map.class) {
-                if (!node.isJsonObject())
-                    throw new IllegalArgumentException("Expected a JSON object");
-                Map<Object, Object> map = new LinkedHashMap<>();
-                for (var entry : node.getAsJsonObject().entrySet())
-                    map.put(convert(gson.toJsonTree(entry.getKey()), args[0]), convert(entry.getValue(), args[1]));
-                return map;
-            }
-            return gson.fromJson(node, type);
-        }
+        if (node == null || node.isJsonNull())
+            return convertNull(type);
+        if (type instanceof ParameterizedType p)
+            return convertParameterized(node, p);
         if (!(type instanceof Class<?> c))
             throw new IllegalArgumentException("Unsupported reflective target type");
-        if (c == Object.class)
+        return convertClass(node, c);
+    }
+
+    private Object convertNull(Type type) throws ReflectiveOperationException {
+        if (type == PushValue.class)
+            return new PushValue.NullValue();
+        if (type == IdentityServer.BaseUrl.class)
+            return IdentityServer.BaseUrl.NoIdentityServer.class.getDeclaredConstructor().newInstance();
+        return null;
+    }
+
+    private Object convertParameterized(JsonElement node, ParameterizedType parameterized)
+            throws ReflectiveOperationException {
+        Type raw = parameterized.getRawType();
+        Type[] arguments = parameterized.getActualTypeArguments();
+        if (raw == List.class || raw == Collection.class)
+            return convertCollection(node, arguments[0]);
+        if (raw == Map.class)
+            return convertMap(node, arguments[0], arguments[1]);
+        return gson.fromJson(node, parameterized);
+    }
+
+    private List<Object> convertCollection(JsonElement node, Type elementType) throws ReflectiveOperationException {
+        if (!node.isJsonArray())
+            throw new IllegalArgumentException("Expected a JSON array");
+        List<Object> values = new ArrayList<>();
+        for (JsonElement item : node.getAsJsonArray())
+            values.add(convert(item, elementType));
+        return List.copyOf(values);
+    }
+
+    private Map<Object, Object> convertMap(JsonElement node, Type keyType, Type valueType)
+            throws ReflectiveOperationException {
+        if (!node.isJsonObject())
+            throw new IllegalArgumentException("Expected a JSON object");
+        Map<Object, Object> values = new LinkedHashMap<>();
+        for (var entry : node.getAsJsonObject().entrySet())
+            values.put(convert(gson.toJsonTree(entry.getKey()), keyType), convert(entry.getValue(), valueType));
+        return values;
+    }
+
+    private Object convertClass(JsonElement node, Class<?> type) throws ReflectiveOperationException {
+        if (type == Object.class)
             return toJava(node);
-        if (c == String.class) {
-            if (!node.isJsonPrimitive() || !node.getAsJsonPrimitive().isString())
-                throw new IllegalArgumentException("Expected a string");
-            return node.getAsString();
-        }
-        if (c == boolean.class || c == Boolean.class)
+        if (type == String.class)
+            return stringValue(node);
+        if (type == boolean.class || type == Boolean.class)
             return node.getAsBoolean();
-        if (c == int.class || c == Integer.class)
+        if (type == int.class || type == Integer.class)
             return integer(node).intValueExact();
-        if (c == long.class || c == Long.class)
+        if (type == long.class || type == Long.class)
             return integer(node).longValueExact();
-        if (c == short.class || c == Short.class)
+        if (type == short.class || type == Short.class)
             return integer(node).shortValueExact();
-        if (c == byte.class || c == Byte.class)
+        if (type == byte.class || type == Byte.class)
             return integer(node).byteValueExact();
-        if (c == float.class || c == Float.class)
+        if (type == float.class || type == Float.class)
             return node.getAsFloat();
-        if (c == double.class || c == Double.class)
+        if (type == double.class || type == Double.class)
             return node.getAsDouble();
-        if (c == BigInteger.class)
+        if (type == BigInteger.class)
             return integer(node).toBigIntegerExact();
-        if (c == BigDecimal.class)
+        if (type == BigDecimal.class)
             return node.getAsBigDecimal();
-        if (c == URI.class)
+        if (type == URI.class)
             return URI.create(node.getAsString());
-        if (c == Instant.class)
-            return node.getAsJsonPrimitive().isNumber() ? Instant.ofEpochMilli(integer(node).longValueExact())
-                    : Instant.parse(node.getAsString());
-        if (c == Duration.class) {
-            String s = node.getAsString();
-            try {
-                return Duration.ofMillis(Long.parseLong(s));
-            } catch (NumberFormatException e) {
-                return Duration.parse(s);
-            }
-        }
-        if (c.isEnum()) {
-            String s = node.getAsString();
-            for (Object o : c.getEnumConstants())
-                if (((Enum<?>) o).toString().equals(s))
-                    return o;
-            throw new IllegalArgumentException("Unknown enum value");
-        }
-        if (c == CallVersion.class)
-            return node.getAsJsonPrimitive().isNumber() ? new CallVersion.IntegerVersion(integer(node).longValueExact())
-                    : new CallVersion.StringVersion(node.getAsString());
-        if (c == PushValue.class) {
-            var p = node.getAsJsonPrimitive();
-            if (p.isString())
-                return new PushValue.StringValue(p.getAsString());
-            if (p.isBoolean())
-                return new PushValue.BooleanValue(p.getAsBoolean());
-            if (p.isNumber())
-                return new PushValue.IntegerValue(integer(node).intValueExact());
-            throw new IllegalArgumentException("Unsupported push value");
-        }
-        if (c == IdentityServer.BaseUrl.class)
+        if (type == Instant.class)
+            return convertInstant(node);
+        if (type == Duration.class)
+            return convertDuration(node);
+        if (type.isEnum())
+            return convertEnum(node, type);
+        if (type == CallVersion.class)
+            return convertCallVersion(node);
+        if (type == PushValue.class)
+            return convertPushValue(node);
+        if (type == IdentityServer.BaseUrl.class)
             return new IdentityServer.BaseUrl.Url(URI.create(node.getAsString()));
-        if (c == RoomAlias.class && node.getAsString().isEmpty())
+        if (type == RoomAlias.class && node.getAsString().isEmpty())
             return null;
-        if (c.isRecord() && node.isJsonPrimitive() && node.getAsJsonPrimitive().isString()) {
-            var components = c.getRecordComponents();
-            if (components.length == 1 && components[0].getType() == String.class) {
-                Constructor<?> constructor = c.getDeclaredConstructor(String.class);
-                if (!constructor.canAccess(null))
-                    constructor.setAccessible(true);
-                return constructor.newInstance(node.getAsString());
-            }
-        }
-        if (c.isArray()) {
-            int n = node.getAsJsonArray().size();
-            Object a = Array.newInstance(c.getComponentType(), n);
-            for (int i = 0; i < n; i++)
-                Array.set(a, i, convert(node.getAsJsonArray().get(i), c.getComponentType()));
-            return a;
-        }
-        if ((Map.class.isAssignableFrom(c) || List.class.isAssignableFrom(c)))
+        if (type.isRecord() && node.isJsonPrimitive() && node.getAsJsonPrimitive().isString())
+            return convertScalarRecord(node, type);
+        if (type.isArray())
+            return convertArray(node, type.getComponentType());
+        if (Map.class.isAssignableFrom(type) || List.class.isAssignableFrom(type))
             return toJava(node);
-        if (c.isRecord() && node.isJsonObject())
-            return convertRecord(node.getAsJsonObject(), c);
-        if (c.isSealed() && node.isJsonObject() && c.getPermittedSubclasses().length == 1)
-            return convertRecord(node.getAsJsonObject(), c.getPermittedSubclasses()[0]);
-        return gson.fromJson(node, c);
+        if (type.isRecord() && node.isJsonObject())
+            return convertRecord(node.getAsJsonObject(), type);
+        if (type.isSealed() && node.isJsonObject() && type.getPermittedSubclasses().length == 1)
+            return convertRecord(node.getAsJsonObject(), type.getPermittedSubclasses()[0]);
+        return gson.fromJson(node, type);
+    }
+
+    private String stringValue(JsonElement node) {
+        if (!node.isJsonPrimitive() || !node.getAsJsonPrimitive().isString())
+            throw new IllegalArgumentException("Expected a string");
+        return node.getAsString();
+    }
+
+    private Instant convertInstant(JsonElement node) {
+        return node.getAsJsonPrimitive().isNumber() ? Instant.ofEpochMilli(integer(node).longValueExact())
+                : Instant.parse(node.getAsString());
+    }
+
+    private Duration convertDuration(JsonElement node) {
+        String value = node.getAsString();
+        try {
+            return Duration.ofMillis(Long.parseLong(value));
+        } catch (NumberFormatException exception) {
+            return Duration.parse(value);
+        }
+    }
+
+    private Object convertEnum(JsonElement node, Class<?> type) {
+        String value = node.getAsString();
+        for (Object constant : type.getEnumConstants()) {
+            if (((Enum<?>) constant).toString().equals(value))
+                return constant;
+        }
+        throw new IllegalArgumentException("Unknown enum value");
+    }
+
+    private CallVersion convertCallVersion(JsonElement node) {
+        return node.getAsJsonPrimitive().isNumber() ? new CallVersion.IntegerVersion(integer(node).longValueExact())
+                : new CallVersion.StringVersion(node.getAsString());
+    }
+
+    private PushValue convertPushValue(JsonElement node) {
+        var primitive = node.getAsJsonPrimitive();
+        if (primitive.isString())
+            return new PushValue.StringValue(primitive.getAsString());
+        if (primitive.isBoolean())
+            return new PushValue.BooleanValue(primitive.getAsBoolean());
+        if (primitive.isNumber())
+            return new PushValue.IntegerValue(integer(node).intValueExact());
+        throw new IllegalArgumentException("Unsupported push value");
+    }
+
+    private Object convertScalarRecord(JsonElement node, Class<?> type) throws ReflectiveOperationException {
+        var components = type.getRecordComponents();
+        if (components.length != 1 || components[0].getType() != String.class)
+            return gson.fromJson(node, type);
+        Constructor<?> constructor = type.getDeclaredConstructor(String.class);
+        if (!constructor.canAccess(null))
+            constructor.setAccessible(true);
+        return constructor.newInstance(node.getAsString());
+    }
+
+    private Object convertArray(JsonElement node, Class<?> componentType) throws ReflectiveOperationException {
+        int size = node.getAsJsonArray().size();
+        Object array = Array.newInstance(componentType, size);
+        for (int index = 0; index < size; index++)
+            Array.set(array, index, convert(node.getAsJsonArray().get(index), componentType));
+        return array;
     }
 
     private BigDecimal integer(JsonElement node) {
@@ -233,39 +278,54 @@ public final class GsonJsonCodec implements JsonCodec {
 
     private Object convertRecord(JsonObject object, Class<?> type) throws ReflectiveOperationException {
         var components = type.getRecordComponents();
-        Class<?>[] types = new Class<?>[components.length];
-        Object[] args = new Object[components.length];
-        Set<String> used = new HashSet<>();
-        List<Integer> extras = new ArrayList<>();
-        for (int i = 0; i < components.length; i++) {
-            var c = components[i];
-            types[i] = c.getType();
-            if (c.getName().equals(OTHER) || c.getName().equals(OTHER_PROPERTIES)) {
-                extras.add(i);
-                continue;
+        Class<?>[] parameterTypes = new Class<?>[components.length];
+        Object[] arguments = new Object[components.length];
+        Set<String> consumed = new HashSet<>();
+        List<Integer> extrasIndexes = new ArrayList<>();
+        for (int index = 0; index < components.length; index++) {
+            var component = components[index];
+            parameterTypes[index] = component.getType();
+            if (isExtrasComponent(component.getName())) {
+                extrasIndexes.add(index);
+            } else {
+                arguments[index] = convertRecordComponent(object, component, consumed);
             }
-            String wire = explicit(c.getName());
-            if (wire == null)
-                wire = wireName(c.getName());
-            JsonElement field = object.has(wire) ? object.get(wire) : object.get(c.getName());
-            if (field != null) {
-                used.add(wire);
-                used.add(c.getName());
-            }
-            args[i] = convert(field, c.getGenericType());
         }
-        if (!extras.isEmpty()) {
-            Map<String, Object> extra = new LinkedHashMap<>();
-            for (var e : object.entrySet())
-                if (!used.contains(e.getKey()))
-                    extra.put(e.getKey(), toJava(e.getValue()));
-            for (int i : extras)
-                args[i] = extra;
+        assignExtras(object, arguments, extrasIndexes, consumed);
+        Constructor<?> constructor = type.getDeclaredConstructor(parameterTypes);
+        if (!constructor.canAccess(null))
+            constructor.setAccessible(true);
+        return constructor.newInstance(arguments);
+    }
+
+    private boolean isExtrasComponent(String name) {
+        return name.equals(OTHER) || name.equals(OTHER_PROPERTIES);
+    }
+
+    private Object convertRecordComponent(JsonObject object, java.lang.reflect.RecordComponent component,
+            Set<String> consumed) throws ReflectiveOperationException {
+        String wireName = explicit(component.getName());
+        if (wireName == null)
+            wireName = wireName(component.getName());
+        JsonElement field = object.has(wireName) ? object.get(wireName) : object.get(component.getName());
+        if (field != null) {
+            consumed.add(wireName);
+            consumed.add(component.getName());
         }
-        Constructor<?> ctor = type.getDeclaredConstructor(types);
-        if (!ctor.canAccess(null))
-            ctor.setAccessible(true);
-        return ctor.newInstance(args);
+        return convert(field, component.getGenericType());
+    }
+
+    private void assignExtras(JsonObject object, Object[] arguments, List<Integer> extrasIndexes,
+            Set<String> consumed) {
+        if (extrasIndexes.isEmpty())
+            return;
+        Map<String, Object> extras = new LinkedHashMap<>();
+        for (var entry : object.entrySet()) {
+            if (!consumed.contains(entry.getKey()))
+                extras.put(entry.getKey(), toJava(entry.getValue()));
+        }
+        for (int index : extrasIndexes)
+            arguments[index] = extras;
     }
 
     private Object toJava(JsonElement n) {
@@ -294,56 +354,76 @@ public final class GsonJsonCodec implements JsonCodec {
             return v;
         if (v instanceof URI || v instanceof Instant)
             return v.toString();
-        if (v instanceof UserId || v instanceof RoomId || v instanceof EventId || v instanceof DeviceId
-                || v instanceof RoomAlias || v instanceof RoomIdOrAlias)
+        if (isIdentifier(v))
             return v.toString();
-        if (v instanceof Duration d)
-            return d.toMillis();
-        if (v instanceof Enum<?> e)
-            return e.toString();
-        if (v instanceof Map<?, ?> m) {
-            Map<String, Object> r = new LinkedHashMap<>();
-            for (var e : m.entrySet()) {
-                if (!(e.getKey() instanceof String))
-                    throw new IllegalArgumentException("JSON object keys must be strings");
-                r.put((String) e.getKey(), toJsonValue(e.getValue()));
-            }
-            return r;
-        }
-        if (v instanceof Iterable<?> it) {
-            List<Object> r = new ArrayList<>();
-            it.forEach(x -> r.add(toJsonValue(x)));
-            return r;
-        }
-        if (v.getClass().isArray()) {
-            List<Object> r = new ArrayList<>();
-            for (int i = 0; i < Array.getLength(v); i++)
-                r.add(toJsonValue(Array.get(v, i)));
-            return r;
-        }
-        if (v.getClass().isRecord()) {
-            var cs = v.getClass().getRecordComponents();
-            try {
-                if (cs.length == 1 && cs[0].getType() == String.class && !cs[0].getName().equals(OTHER_PROPERTIES))
-                    return cs[0].getAccessor().invoke(v);
-                Map<String, Object> r = new LinkedHashMap<>(), extra = Map.of();
-                for (var c : cs) {
-                    Object x = c.getAccessor().invoke(v);
-                    if (c.getName().equals(OTHER) || c.getName().equals(OTHER_PROPERTIES)) {
-                        if (x != null)
-                            extra = (Map<String, Object>) x;
-                    } else {
-                        String k = explicit(c.getName());
-                        r.put(k == null ? wireName(c.getName()) : k, toJsonValue(x));
-                    }
-                }
-                extra.forEach((k, x) -> r.put(k, toJsonValue(x)));
-                return r;
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalArgumentException(e);
-            }
-        }
+        if (v instanceof Duration duration)
+            return duration.toMillis();
+        if (v instanceof Enum<?> enumValue)
+            return enumValue.toString();
+        if (v instanceof Map<?, ?> map)
+            return toJsonMap(map);
+        if (v instanceof Iterable<?> iterable)
+            return toJsonIterable(iterable);
+        if (v.getClass().isArray())
+            return toJsonArray(v);
+        if (v.getClass().isRecord())
+            return toJsonRecord(v);
         throw new IllegalArgumentException("Unsupported JSON value type: " + v.getClass().getName());
+    }
+
+    private boolean isIdentifier(Object value) {
+        return value instanceof UserId || value instanceof RoomId || value instanceof EventId
+                || value instanceof DeviceId || value instanceof RoomAlias || value instanceof RoomIdOrAlias;
+    }
+
+    private Map<String, Object> toJsonMap(Map<?, ?> map) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (var entry : map.entrySet()) {
+            if (!(entry.getKey() instanceof String key))
+                throw new IllegalArgumentException("JSON object keys must be strings");
+            result.put(key, toJsonValue(entry.getValue()));
+        }
+        return result;
+    }
+
+    private List<Object> toJsonIterable(Iterable<?> iterable) {
+        List<Object> result = new ArrayList<>();
+        iterable.forEach(item -> result.add(toJsonValue(item)));
+        return result;
+    }
+
+    private List<Object> toJsonArray(Object array) {
+        List<Object> result = new ArrayList<>();
+        for (int index = 0; index < Array.getLength(array); index++)
+            result.add(toJsonValue(Array.get(array, index)));
+        return result;
+    }
+
+    @SuppressWarnings("java:S3011")
+    private Object toJsonRecord(Object value) {
+        var components = value.getClass().getRecordComponents();
+        try {
+            if (components.length == 1 && components[0].getType() == String.class
+                    && !components[0].getName().equals(OTHER_PROPERTIES))
+                return components[0].getAccessor().invoke(value);
+            Map<String, Object> properties = new LinkedHashMap<>();
+            Map<String, Object> extras = Map.of();
+            for (var component : components) {
+                Object componentValue = component.getAccessor().invoke(value);
+                if (isExtrasComponent(component.getName())) {
+                    if (componentValue != null)
+                        extras = (Map<String, Object>) componentValue;
+                } else {
+                    String key = explicit(component.getName());
+                    properties.put(key == null ? wireName(component.getName()) : key, toJsonValue(componentValue));
+                }
+            }
+            for (var entry : extras.entrySet())
+                properties.put(entry.getKey(), toJsonValue(entry.getValue()));
+            return properties;
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalArgumentException(exception);
+        }
     }
 
     private String explicit(String n) {
