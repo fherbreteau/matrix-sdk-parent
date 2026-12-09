@@ -3,6 +3,11 @@ package io.github.fherbreteau.matrix_client.jsonb;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import java.net.URI;
+import java.time.Instant;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.ServiceLoader;
@@ -21,6 +26,18 @@ class JsonbJsonCodecTest {
     private final JsonbJsonCodec codec = new JsonbJsonCodec();
 
     private record Fixture(String displayName, Map<String, Object> otherProperties) {
+    }
+
+    private enum WireState {
+        READY {
+            @Override
+            public String toString() {
+                return "ready";
+            }
+        }
+    }
+
+    private record Values(int count, long total, boolean active, double ratio, float score) {
     }
 
     @Test
@@ -46,6 +63,51 @@ class JsonbJsonCodecTest {
         assertThat(codec.serialize(Map.of("n", 1.5), JsonSerializationMode.REQUEST)).isEqualTo("{\"n\":1.5}");
         assertThatExceptionOfType(CodecMatrixException.class)
                 .isThrownBy(() -> codec.serialize(Map.of("n", 1.5), JsonSerializationMode.CANONICAL_JSON));
+    }
+
+    @Test
+    void convertsPrimitiveFieldsAliasesEnumsAndNestedCollections() {
+        Values values = codec.deserialize(
+                "{\"count\":3,\"total\":922337203685477580," + "\"active\":true,\"ratio\":1.25,\"score\":2.5}",
+                Values.class);
+        assertThat(values).isEqualTo(new Values(3, 922337203685477580L, true, 1.25, 2.5f));
+        assertThat(codec.deserialize("\"ready\"", WireState.class)).isSameAs(WireState.READY);
+
+        Map<String, List<Integer>> nested = codec.deserialize("{\"values\":[1,2]}",
+                new TypeRef<Map<String, List<Integer>>>() {
+                });
+        assertThat(nested).containsEntry("values", List.of(1, 2));
+        Map<String, Integer> integers = codec.deserialize("{\"one\":1}", new TypeRef<Map<String, Integer>>() {
+        });
+        assertThat(integers).containsEntry("one", 1);
+    }
+
+    @Test
+    void convertsUntypedJsonValuesAndRecordExtras() {
+        Map<String, Object> value = codec.deserialize(
+                "{\"text\":\"x\",\"truth\":true,"
+                        + "\"falsehood\":false,\"whole\":2,\"decimal\":2.5,\"items\":[null,{\"x\":1}]}",
+                new TypeRef<Map<String, Object>>() {
+                });
+        assertThat(value).containsEntry("text", "x").containsEntry("truth", true).containsEntry("falsehood", false)
+                .containsEntry("whole", new BigInteger("2")).containsEntry("decimal", new BigDecimal("2.5"));
+        assertThat(value.get("items")).isEqualTo(Arrays.asList(null, Map.of("x", BigInteger.ONE)));
+
+        Fixture fixture = codec.deserialize("{\"display_name\":\"Room\",\"custom\":7}", Fixture.class);
+        assertThat(fixture.displayName()).isEqualTo("Room");
+        assertThat(fixture.otherProperties()).containsEntry("custom", BigInteger.valueOf(7));
+    }
+
+    @Test
+    void serializesSupportedValuesAndRejectsUnsupportedValues() {
+        assertThat(codec.serialize(URI.create("https://example.org"))).isEqualTo("\"https://example.org\"");
+        assertThat(codec.serialize(Instant.parse("2025-01-01T00:00:00Z"))).isEqualTo("\"2025-01-01T00:00:00Z\"");
+        assertThat(codec.serialize(new int[] { 1, 2 })).isEqualTo("[1,2]");
+        assertThat(codec.serialize(List.of("a", "b"))).isEqualTo("[\"a\",\"b\"]");
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.serialize(new Object()));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", Integer.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"unknown\"", WireState.class));
     }
 
     @Test
