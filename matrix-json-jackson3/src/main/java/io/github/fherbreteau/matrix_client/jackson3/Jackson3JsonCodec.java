@@ -58,6 +58,11 @@ public final class Jackson3JsonCodec implements JsonCodec {
     private static final String HIDDEN_PUSH_BOOLEAN_VALUE = "io.github.fherbreteau.matrix_client.model.push.PushValue$BooleanValue";
     private static final String HIDDEN_PUSH_INTEGER_VALUE = "io.github.fherbreteau.matrix_client.model.push.PushValue$IntegerValue";
     private static final String HIDDEN_PUSH_NULL_VALUE = "io.github.fherbreteau.matrix_client.model.push.PushValue$NullValue";
+    private static final String EXPECTED_JSON_STRING = "Expected a string";
+    private static final String EXPECTED_JSON_NUMBER = "Expected a number";
+    private static final String UNKNOWN_ENUM_VALUE = "Unknown enum value";
+    private static final String UNSUPPORTED_PUSH_VALUE = "Unsupported push value";
+    private static final String COULD_NOT_READ_RECORD_COMPONENT = "Could not read record component";
     private final ObjectMapper mapper;
 
     /**
@@ -161,7 +166,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
         throw new IllegalArgumentException("Unsupported reflective target type");
     }
 
-    private Object convertNull(Type type) throws ReflectiveOperationException {
+    private Object convertNull(Type type) {
         return type == PushValue.class ? new PushValue.NullValue() : null;
     }
 
@@ -172,7 +177,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
         }
         if (targetClass == String.class) {
             if (!node.isString()) {
-                throw new IllegalArgumentException("Expected a string");
+                throw new IllegalArgumentException(EXPECTED_JSON_STRING);
             }
             return node.stringValue();
         }
@@ -184,7 +189,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
         }
         if (targetClass == double.class || targetClass == Double.class) {
             if (!node.isNumber()) {
-                throw new IllegalArgumentException("Expected a number");
+                throw new IllegalArgumentException(EXPECTED_JSON_NUMBER);
             }
             return node.doubleValue();
         }
@@ -236,7 +241,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
                     return candidate;
                 }
             }
-            throw new IllegalArgumentException("Unknown enum value");
+            throw new IllegalArgumentException(UNKNOWN_ENUM_VALUE);
         }
         if (targetClass == CallVersion.class) {
             if (node.isIntegralNumber()) {
@@ -302,7 +307,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
             return new PushValue.NullValue();
         Class<?> variant = pushValueClass(node);
         if (variant == null)
-            throw new IllegalArgumentException("Unsupported push value");
+            throw new IllegalArgumentException(UNSUPPORTED_PUSH_VALUE);
         Class<?> componentType = variant.getRecordComponents()[0].getType();
         Constructor<?> constructor = variant.getDeclaredConstructor(componentType);
         return constructor.newInstance(convert(node, componentType));
@@ -354,7 +359,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
 
     private BigDecimal exactInteger(JsonNode node, Number minimum, Number maximum) {
         if (!node.isNumber()) {
-            throw new IllegalArgumentException("Expected a number");
+            throw new IllegalArgumentException(EXPECTED_JSON_NUMBER);
         }
         BigDecimal value = node.decimalValue();
         BigInteger integer = value.toBigIntegerExact();
@@ -373,7 +378,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
             return noUrlType.getDeclaredConstructor().newInstance();
         }
         if (componentType == PushValue.class) {
-            Class<?> nullType = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$NullValue");
+            Class<?> nullType = Class.forName(HIDDEN_PUSH_NULL_VALUE);
             return nullType.getDeclaredConstructor().newInstance();
         }
         return convert(node, componentType);
@@ -588,7 +593,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
                 properties.put(wireName != null ? wireName : toWireName(component.getName()),
                         toJsonValue(componentValue));
             } catch (ReflectiveOperationException e) {
-                throw new IllegalArgumentException("Could not read record component", e);
+                throw new IllegalArgumentException(COULD_NOT_READ_RECORD_COMPONENT, e);
             }
         }
         for (Map.Entry<String, Object> entry : extras.entrySet()) {

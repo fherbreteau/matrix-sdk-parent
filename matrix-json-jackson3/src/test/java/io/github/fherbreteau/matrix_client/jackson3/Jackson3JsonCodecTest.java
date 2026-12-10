@@ -390,11 +390,12 @@ class Jackson3Jackson3JsonCodecTest {
         assertThat(codec.deserialize("1", PushValue.class)).isEqualTo(new PushValue.IntegerValue(1));
         assertThatExceptionOfType(CodecMatrixException.class)
                 .isThrownBy(() -> codec.deserialize("1.5", PushValue.class));
+        String wrongTypeForBaseUrl = "1";
         assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("1", IdentityServer.BaseUrl.class));
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("[1]", new TypeRef<List<String>>() {
-                }));
+                .isThrownBy(() -> codec.deserialize(wrongTypeForBaseUrl, IdentityServer.BaseUrl.class));
+        TypeRef<List<String>> listOfStrings = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[1]", listOfStrings));
     }
 
     @Test
