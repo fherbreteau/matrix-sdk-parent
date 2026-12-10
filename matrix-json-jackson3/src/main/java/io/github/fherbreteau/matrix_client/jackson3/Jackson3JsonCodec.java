@@ -24,19 +24,14 @@ import tools.jackson.databind.json.JsonMapper;
 
 import io.github.fherbreteau.matrix_client.core.codec.CanonicalJsonWriter;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.codec.ModelJsonMapper;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
-import io.github.fherbreteau.matrix_client.model.DeviceId;
-import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
-import io.github.fherbreteau.matrix_client.model.RoomId;
-import io.github.fherbreteau.matrix_client.model.RoomIdOrAlias;
-import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
-import java.lang.reflect.Array;
 import java.lang.reflect.InvocationTargetException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -373,7 +368,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
                 extrasIndexes.add(i);
                 continue;
             }
-            String jsonName = toWireName(component.getName());
+            String jsonName = ModelJsonMapper.toWireName(component.getName());
             JsonNode field = findProperty(node, component.getName(), jsonName);
             if (field != null) {
                 consumed.add(component.getName());
@@ -430,18 +425,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
     }
 
     private String explicitWireName(String componentName) {
-        return switch (componentName) {
-        case "homeServer" -> "m.homeserver";
-        case "identityServer" -> "m.identity_server";
-        case "matrixImageSize" -> "matrix:image:size";
-        case "ogImage" -> "og:image";
-        case "mFullyRead" -> "m.fully_read";
-        case "mRead" -> "m.read";
-        case "mReadPrivate" -> "m.read.private";
-        case "_default" -> "default";
-        case OTHER -> null;
-        default -> null;
-        };
+        return ModelJsonMapper.explicitWireName(componentName);
     }
 
     private Object toJavaValue(JsonNode node) {
@@ -489,108 +473,8 @@ public final class Jackson3JsonCodec implements JsonCodec {
                 .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
     }
 
-    @SuppressWarnings("java:S3776")
     private Object toJsonValue(Object value) {
-        if (value == null || value instanceof String || value instanceof Boolean || value instanceof Number) {
-            return value;
-        }
-        if (value instanceof URI || value instanceof Instant) {
-            return value.toString();
-        }
-        if (value instanceof UserId || value instanceof RoomId || value instanceof EventId || value instanceof DeviceId
-                || value instanceof RoomAlias || value instanceof RoomIdOrAlias) {
-            return value.toString();
-        }
-        if (value instanceof Duration duration) {
-            return duration.toMillis();
-        }
-        if (value instanceof Enum<?> enumValue) {
-            return enumValue.toString();
-        }
-        if (value instanceof Map<?, ?> map) {
-            Map<String, Object> result = new LinkedHashMap<>();
-            for (Map.Entry<?, ?> entry : map.entrySet()) {
-                if (!(entry.getKey() instanceof String key)) {
-                    throw new IllegalArgumentException("JSON object keys must be strings");
-                }
-                result.put(key, toJsonValue(entry.getValue()));
-            }
-            return result;
-        }
-        if (value instanceof Iterable<?> iterable) {
-            List<Object> result = new ArrayList<>();
-            iterable.forEach(item -> result.add(toJsonValue(item)));
-            return result;
-        }
-        if (value.getClass().isArray()) {
-            int length = Array.getLength(value);
-            List<Object> result = new ArrayList<>(length);
-            for (int i = 0; i < length; i++) {
-                result.add(toJsonValue(Array.get(value, i)));
-            }
-            return result;
-        }
-        if (value.getClass().isRecord()) {
-            var components = value.getClass().getRecordComponents();
-            if (components.length == 1 && components[0].getType() == String.class
-                    && !components[0].getName().equals(OTHER_PROPERTIES)) {
-                try {
-                    return components[0].getAccessor().invoke(value);
-                } catch (ReflectiveOperationException e) {
-                    throw new IllegalArgumentException("Could not read identifier value", e);
-                }
-            }
-            return toJsonRecord(value);
-        }
-        throw new IllegalArgumentException("Unsupported JSON value type: " + value.getClass().getName());
-    }
-
-    @SuppressWarnings("java:S3776")
-    private Map<String, Object> toJsonRecord(Object value) {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        Map<String, Object> extras = Map.of();
-        for (var component : value.getClass().getRecordComponents()) {
-            try {
-                Object componentValue = component.getAccessor().invoke(value);
-                if (component.getName().equals(OTHER_PROPERTIES) || component.getName().equals(OTHER)) {
-                    if (componentValue != null) {
-                        if (!(componentValue instanceof Map<?, ?> map)) {
-                            throw new IllegalArgumentException("otherProperties must be a map");
-                        }
-                        @SuppressWarnings("unchecked")
-                        Map<String, Object> typedMap = (Map<String, Object>) map;
-                        extras = typedMap;
-                    }
-                    continue;
-                }
-                String wireName = explicitWireName(component.getName());
-                properties.put(wireName != null ? wireName : toWireName(component.getName()),
-                        toJsonValue(componentValue));
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalArgumentException(COULD_NOT_READ_RECORD_COMPONENT, e);
-            }
-        }
-        for (Map.Entry<String, Object> entry : extras.entrySet()) {
-            properties.put(entry.getKey(), toJsonValue(entry.getValue()));
-        }
-        return properties;
-    }
-
-    private static String toWireName(String name) {
-        if (name.startsWith("m_") || name.equals("userid") || name.equals("mTz") || name.equals("mTopic")
-                || name.startsWith("sdp")) {
-            return name;
-        }
-        StringBuilder wireName = new StringBuilder(name.length() + 4);
-        for (int i = 0; i < name.length(); i++) {
-            char character = name.charAt(i);
-            if (Character.isUpperCase(character)) {
-                wireName.append('_').append(Character.toLowerCase(character));
-            } else {
-                wireName.append(character);
-            }
-        }
-        return wireName.toString();
+        return ModelJsonMapper.toJsonValue(value);
     }
 
 }

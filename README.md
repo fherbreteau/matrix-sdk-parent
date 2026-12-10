@@ -41,7 +41,7 @@ matrix-sdk-parent
 └── matrix-docs          User documentation (project site on GitHub Pages)
 ```
 
-**Next implementation focus:** `matrix-core` should provide the shared Canonical JSON writer and explicit strict-versus-general serialization context before another codec provider is started. See [the core JSON canonicalization plan](docs/architecture/core-json-canonicalization.md). The existing Jackson 2 codec currently serializes ordinary requests but cannot enforce endpoint-specific strict Canonical JSON numeric rules without that core context.
+**Current codec work:** Jackson 2 and Jackson 3 now use the shared, dependency-free model mapper in `matrix-core`; the Jackson 2 provider note describes its contract and the duplication-reduction follow-up for PR #29 is tracked in [shared JSON model mapping](docs/architecture/shared-json-model-mapping.md). Gson and JSON-B can consider adopting the helper in separate follow-up changes. The remaining event-specific strict Canonical JSON context is tracked in [the core JSON canonicalization plan](docs/architecture/core-json-canonicalization.md).
 
 Dependency graph:
 
