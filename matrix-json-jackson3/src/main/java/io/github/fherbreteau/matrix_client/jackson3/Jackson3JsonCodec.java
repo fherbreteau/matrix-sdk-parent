@@ -161,15 +161,15 @@ public final class Jackson3JsonCodec implements JsonCodec {
         if (targetClass == Object.class)
             return toJavaValue(node);
         if (targetClass == String.class)
-            return node.isString() ? node.stringValue() : invalidString();
+            return node.stringValue();
         if (targetClass == int.class || targetClass == Integer.class)
             return exactInteger(node, Integer.MIN_VALUE, Integer.MAX_VALUE).intValueExact();
         if (targetClass == long.class || targetClass == Long.class)
             return exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact();
         if (targetClass == double.class || targetClass == Double.class)
-            return node.isNumber() ? node.doubleValue() : invalidNumber();
+            return node.doubleValue();
         if (targetClass == boolean.class || targetClass == Boolean.class)
-            return node.isBoolean() ? node.booleanValue() : invalidBoolean();
+            return node.booleanValue();
         if (targetClass == byte.class || targetClass == Byte.class)
             return exactInteger(node, Byte.MIN_VALUE, Byte.MAX_VALUE).byteValueExact();
         if (targetClass == short.class || targetClass == Short.class)
@@ -199,7 +199,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
         if (targetClass == RoomAlias.class && node.isTextual() && node.textValue().isEmpty())
             return null;
         if (targetClass.isArray() && node.isArray())
-            return convertArray(node, targetClass.getComponentType());
+            return mapper.treeToValue(node, targetClass);
         if (Map.class.isAssignableFrom(targetClass) || List.class.isAssignableFrom(targetClass))
             return mapper.treeToValue(node, targetClass);
         if (targetClass.isRecord() && node.isObject())
@@ -211,14 +211,6 @@ public final class Jackson3JsonCodec implements JsonCodec {
 
     private Object invalidString() {
         throw new IllegalArgumentException(EXPECTED_JSON_STRING);
-    }
-
-    private Object invalidNumber() {
-        throw new IllegalArgumentException(EXPECTED_JSON_NUMBER);
-    }
-
-    private Object invalidBoolean() {
-        throw new IllegalArgumentException("Expected a boolean");
     }
 
     private URI convertUri(JsonNode node) {
@@ -266,14 +258,6 @@ public final class Jackson3JsonCodec implements JsonCodec {
             return constructor.newInstance(node.asText());
         }
         return mapper.treeToValue(node, targetClass);
-    }
-
-    private Object convertArray(JsonNode node, Class<?> componentType)
-            throws ReflectiveOperationException, IOException {
-        Object result = Array.newInstance(componentType, node.size());
-        for (int index = 0; index < node.size(); index++)
-            Array.set(result, index, convert(node.get(index), componentType));
-        return result;
     }
 
     private Object convertSealedClass(JsonNode node, Class<?> targetClass)
@@ -349,7 +333,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
 
     private BigDecimal exactInteger(JsonNode node, Number minimum, Number maximum) {
         if (!node.isNumber()) {
-            throw new IllegalArgumentException(EXPECTED_JSON_NUMBER);
+            throw new IllegalArgumentException("Expected a number");
         }
         BigDecimal value = node.decimalValue();
         BigInteger integer = value.toBigIntegerExact();
