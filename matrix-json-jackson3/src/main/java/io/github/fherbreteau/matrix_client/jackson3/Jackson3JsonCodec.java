@@ -89,25 +89,19 @@ public final class Jackson3JsonCodec implements JsonCodec {
     public <T> T deserialize(byte[] json, TypeRef<T> type) {
         Objects.requireNonNull(json, "json");
         Objects.requireNonNull(type, "type");
-        try {
-            JsonNode root = mapper.readTree(json);
-            @SuppressWarnings("unchecked")
-            T value = (T) convert(root, type.type());
-            return value;
-        } catch (IOException | ReflectiveOperationException | RuntimeException e) {
-            Throwable cause = e instanceof InvocationTargetException invocation && invocation.getCause() != null
-                    ? invocation.getCause()
-                    : e;
-            throw CodecMatrixException.deserializationException("Could not deserialize JSON value", cause);
-        }
+        return deserializeValue(json, type);
     }
 
     @Override
     public <T> T deserialize(String json, TypeRef<T> type) {
         Objects.requireNonNull(json, "json");
         Objects.requireNonNull(type, "type");
+        return deserializeValue(json, type);
+    }
+
+    private <T> T deserializeValue(Object input, TypeRef<T> type) {
         try {
-            JsonNode root = mapper.readTree(json);
+            JsonNode root = input instanceof byte[] bytes ? mapper.readTree(bytes) : mapper.readTree((String) input);
             @SuppressWarnings("unchecked")
             T value = (T) convert(root, type.type());
             return value;
@@ -131,14 +125,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
 
     @Override
     public <T> byte[] serializeToBytes(T value, JsonSerializationMode mode) {
-        Objects.requireNonNull(mode, "mode");
-        try {
-            return CanonicalJsonWriter.write(toJsonValue(value), mode).getBytes(StandardCharsets.UTF_8);
-        } catch (CodecMatrixException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            throw CodecMatrixException.serializationException("Could not serialize JSON value", e);
-        }
+        return serialize(value, mode).getBytes(StandardCharsets.UTF_8);
     }
 
     @Override
@@ -163,134 +150,137 @@ public final class Jackson3JsonCodec implements JsonCodec {
         if (type instanceof ParameterizedType parameterizedType) {
             return convertParameterized(node, parameterizedType);
         }
-        throw new IllegalArgumentException("Unsupported reflective target type");
+        return mapper.treeToValue(node, mapper.getTypeFactory().constructType(type));
     }
 
     private Object convertNull(Type type) {
         return type == PushValue.class ? new PushValue.NullValue() : null;
     }
 
-    @SuppressWarnings({ "java:S3776", "java:S3011" })
     private Object convertClass(JsonNode node, Class<?> targetClass) throws ReflectiveOperationException, IOException {
-        if (targetClass == Object.class) {
+        if (targetClass == Object.class)
             return toJavaValue(node);
-        }
-        if (targetClass == String.class) {
-            if (!node.isString()) {
-                throw new IllegalArgumentException(EXPECTED_JSON_STRING);
-            }
-            return node.stringValue();
-        }
-        if (targetClass == int.class || targetClass == Integer.class) {
+        if (targetClass == String.class)
+            return node.isString() ? node.stringValue() : invalidString();
+        if (targetClass == int.class || targetClass == Integer.class)
             return exactInteger(node, Integer.MIN_VALUE, Integer.MAX_VALUE).intValueExact();
-        }
-        if (targetClass == long.class || targetClass == Long.class) {
+        if (targetClass == long.class || targetClass == Long.class)
             return exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact();
-        }
-        if (targetClass == double.class || targetClass == Double.class) {
-            if (!node.isNumber()) {
-                throw new IllegalArgumentException(EXPECTED_JSON_NUMBER);
-            }
-            return node.doubleValue();
-        }
-        if (targetClass == boolean.class || targetClass == Boolean.class) {
-            if (!node.isBoolean()) {
-                throw new IllegalArgumentException("Expected a boolean");
-            }
-            return node.booleanValue();
-        }
-        if (targetClass == byte.class || targetClass == Byte.class) {
+        if (targetClass == double.class || targetClass == Double.class)
+            return node.isNumber() ? node.doubleValue() : invalidNumber();
+        if (targetClass == boolean.class || targetClass == Boolean.class)
+            return node.isBoolean() ? node.booleanValue() : invalidBoolean();
+        if (targetClass == byte.class || targetClass == Byte.class)
             return exactInteger(node, Byte.MIN_VALUE, Byte.MAX_VALUE).byteValueExact();
-        }
-        if (targetClass == short.class || targetClass == Short.class) {
+        if (targetClass == short.class || targetClass == Short.class)
             return exactInteger(node, Short.MIN_VALUE, Short.MAX_VALUE).shortValueExact();
-        }
-        if (targetClass == float.class || targetClass == Float.class) {
+        if (targetClass == float.class || targetClass == Float.class)
             return node.floatValue();
-        }
-        if (targetClass == BigInteger.class) {
+        if (targetClass == BigInteger.class)
             return exactInteger(node, null, null).toBigIntegerExact();
-        }
-        if (targetClass == BigDecimal.class) {
+        if (targetClass == BigDecimal.class)
             return node.decimalValue();
-        }
-        if (targetClass == URI.class) {
-            if (!node.isTextual()) {
-                throw new IllegalArgumentException("Expected a URI string");
-            }
-            return URI.create(node.textValue());
-        }
-        if (targetClass == Instant.class) {
-            return node.isNumber()
-                    ? Instant.ofEpochMilli(exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
-                    : Instant.parse(node.asText());
-        }
-        if (targetClass == Duration.class) {
-            return node.isNumber()
-                    ? Duration.ofMillis(exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
-                    : parseDuration(node.asText());
-        }
-        if (targetClass.isEnum()) {
-            if (!node.isTextual()) {
-                throw new IllegalArgumentException("Expected an enum identifier string");
-            }
-            String enumValue = node.textValue();
-            for (Object constant : targetClass.getEnumConstants()) {
-                Enum<?> candidate = (Enum<?>) constant;
-                if (candidate.toString().equals(enumValue)) {
-                    return candidate;
-                }
-            }
-            throw new IllegalArgumentException(UNKNOWN_ENUM_VALUE);
-        }
-        if (targetClass == CallVersion.class) {
-            if (node.isIntegralNumber()) {
-                return new CallVersion.IntegerVersion(exactInteger(node, null, null).longValueExact());
-            }
-            if (node.isTextual()) {
-                return new CallVersion.StringVersion(node.textValue());
-            }
-            throw new IllegalArgumentException("Expected a call version string or integer");
-        }
-        if (targetClass == IdentityServer.BaseUrl.class) {
+        if (targetClass == URI.class)
+            return convertUri(node);
+        if (targetClass == Instant.class)
+            return convertInstant(node);
+        if (targetClass == Duration.class)
+            return convertDuration(node);
+        if (targetClass.isEnum())
+            return convertEnum(node, targetClass);
+        if (targetClass == CallVersion.class)
+            return convertCallVersion(node);
+        if (targetClass == IdentityServer.BaseUrl.class)
             return convertIdentityServerBaseUrl(node);
-        }
-        if (targetClass == PushValue.class) {
+        if (targetClass == PushValue.class)
             return convertPushValue(node);
-        }
-        if (targetClass.isRecord() && node.isTextual()) {
-            var components = targetClass.getRecordComponents();
-            if (components.length == 1 && components[0].getType() == String.class) {
-                Constructor<?> constructor = targetClass.getDeclaredConstructor(String.class);
-                if (!constructor.canAccess(null)) {
-                    constructor.setAccessible(true);
-                }
-                return constructor.newInstance(node.asText());
-            }
-        }
-        if (targetClass == RoomAlias.class && node.isTextual() && node.textValue().isEmpty()) {
+        if (targetClass.isRecord() && node.isTextual())
+            return convertScalarRecord(node, targetClass);
+        if (targetClass == RoomAlias.class && node.isTextual() && node.textValue().isEmpty())
             return null;
-        }
-        if (targetClass.isArray() && node.isArray()) {
-            Class<?> componentType = targetClass.getComponentType();
-            Object array = Array.newInstance(componentType, node.size());
-            for (int i = 0; i < node.size(); i++) {
-                Array.set(array, i, convert(node.get(i), componentType));
-            }
-            return array;
-        }
-        if (Map.class.isAssignableFrom(targetClass) || List.class.isAssignableFrom(targetClass)) {
-            return toJavaValue(node);
-        }
-        if (targetClass.isRecord() && node.isObject()) {
+        if (targetClass.isArray() && node.isArray())
+            return convertArray(node, targetClass.getComponentType());
+        if (Map.class.isAssignableFrom(targetClass) || List.class.isAssignableFrom(targetClass))
+            return mapper.treeToValue(node, targetClass);
+        if (targetClass.isRecord() && node.isObject())
             return convertRecord(node, targetClass);
+        if (targetClass.isSealed() && node.isObject())
+            return convertSealedClass(node, targetClass);
+        return mapper.treeToValue(node, targetClass);
+    }
+
+    private Object invalidString() {
+        throw new IllegalArgumentException(EXPECTED_JSON_STRING);
+    }
+
+    private Object invalidNumber() {
+        throw new IllegalArgumentException(EXPECTED_JSON_NUMBER);
+    }
+
+    private Object invalidBoolean() {
+        throw new IllegalArgumentException("Expected a boolean");
+    }
+
+    private URI convertUri(JsonNode node) {
+        if (!node.isTextual())
+            throw new IllegalArgumentException("Expected a URI string");
+        return URI.create(node.textValue());
+    }
+
+    private Instant convertInstant(JsonNode node) {
+        return node.isNumber()
+                ? Instant.ofEpochMilli(exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
+                : Instant.parse(node.asText());
+    }
+
+    private Duration convertDuration(JsonNode node) {
+        return node.isNumber() ? Duration.ofMillis(exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
+                : parseDuration(node.asText());
+    }
+
+    private Object convertEnum(JsonNode node, Class<?> targetClass) {
+        if (!node.isTextual())
+            throw new IllegalArgumentException("Expected an enum identifier string");
+        String value = node.textValue();
+        for (Object constant : targetClass.getEnumConstants()) {
+            if (((Enum<?>) constant).toString().equals(value))
+                return constant;
         }
-        if (targetClass.isSealed() && node.isObject()) {
-            Class<?>[] permitted = targetClass.getPermittedSubclasses();
-            if (permitted.length == 1 && permitted[0].isRecord()) {
-                return convertRecord(node, permitted[0]);
-            }
+        throw new IllegalArgumentException(UNKNOWN_ENUM_VALUE);
+    }
+
+    private CallVersion convertCallVersion(JsonNode node) {
+        if (node.isIntegralNumber())
+            return new CallVersion.IntegerVersion(exactInteger(node, null, null).longValueExact());
+        if (node.isTextual())
+            return new CallVersion.StringVersion(node.textValue());
+        throw new IllegalArgumentException("Expected a call version string or integer");
+    }
+
+    private Object convertScalarRecord(JsonNode node, Class<?> targetClass) throws ReflectiveOperationException {
+        var components = targetClass.getRecordComponents();
+        if (components.length == 1 && components[0].getType() == String.class) {
+            Constructor<?> constructor = targetClass.getDeclaredConstructor(String.class);
+            if (!constructor.canAccess(null))
+                constructor.setAccessible(true);
+            return constructor.newInstance(node.asText());
         }
+        return mapper.treeToValue(node, targetClass);
+    }
+
+    private Object convertArray(JsonNode node, Class<?> componentType)
+            throws ReflectiveOperationException, IOException {
+        Object result = Array.newInstance(componentType, node.size());
+        for (int index = 0; index < node.size(); index++)
+            Array.set(result, index, convert(node.get(index), componentType));
+        return result;
+    }
+
+    private Object convertSealedClass(JsonNode node, Class<?> targetClass)
+            throws ReflectiveOperationException, IOException {
+        Class<?>[] permitted = targetClass.getPermittedSubclasses();
+        if (permitted.length == 1 && permitted[0].isRecord())
+            return convertRecord(node, permitted[0]);
         return mapper.treeToValue(node, targetClass);
     }
 
@@ -485,7 +475,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
             return result;
         }
         if (node.isTextual()) {
-            return node.textValue();
+            return node.stringValue();
         }
         if (node.isBoolean()) {
             return node.booleanValue();
