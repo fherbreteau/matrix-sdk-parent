@@ -30,7 +30,6 @@ public final class CanonicalJsonWriter {
         return output.toString();
     }
 
-    @SuppressWarnings("java:S3776")
     private static void append(Object value, StringBuilder output, JsonSerializationMode mode) {
         if (value == null) {
             output.append("null");
@@ -73,7 +72,6 @@ public final class CanonicalJsonWriter {
         }
     }
 
-    @SuppressWarnings("java:S3776")
     private static void appendNumber(Number number, StringBuilder output, JsonSerializationMode mode) {
         BigDecimal decimal;
         try {

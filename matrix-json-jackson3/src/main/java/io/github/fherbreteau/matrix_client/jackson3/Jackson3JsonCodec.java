@@ -13,8 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
@@ -36,7 +34,6 @@ import java.lang.reflect.InvocationTargetException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Collection;
-import java.util.HashSet;
 
 /**
  * Jackson 3 implementation of the SDK's JSON codec SPI.
@@ -46,18 +43,13 @@ import java.util.HashSet;
  */
 public final class Jackson3JsonCodec implements JsonCodec {
 
-    private static final String OTHER = "other";
-    private static final String OTHER_PROPERTIES = "otherProperties";
     private static final String HIDDEN_IDENTITY_SERVER_URL = "io.github.fherbreteau.matrix_client.model.events.account.IdentityServer$BaseUrl$Url";
     private static final String HIDDEN_PUSH_STRING_VALUE = "io.github.fherbreteau.matrix_client.model.push.PushValue$StringValue";
     private static final String HIDDEN_PUSH_BOOLEAN_VALUE = "io.github.fherbreteau.matrix_client.model.push.PushValue$BooleanValue";
     private static final String HIDDEN_PUSH_INTEGER_VALUE = "io.github.fherbreteau.matrix_client.model.push.PushValue$IntegerValue";
     private static final String HIDDEN_PUSH_NULL_VALUE = "io.github.fherbreteau.matrix_client.model.push.PushValue$NullValue";
-    private static final String EXPECTED_JSON_STRING = "Expected a string";
-    private static final String EXPECTED_JSON_NUMBER = "Expected a number";
     private static final String UNKNOWN_ENUM_VALUE = "Unknown enum value";
     private static final String UNSUPPORTED_PUSH_VALUE = "Unsupported push value";
-    private static final String COULD_NOT_READ_RECORD_COMPONENT = "Could not read record component";
     private final ObjectMapper mapper;
 
     /**
@@ -136,6 +128,11 @@ public final class Jackson3JsonCodec implements JsonCodec {
     }
 
     private Object convert(JsonNode node, Type type) throws ReflectiveOperationException, IOException {
+        if (ModelJsonMapper.isExplicitNull(node)) {
+            if (type == IdentityServer.BaseUrl.class)
+                return IdentityServer.BaseUrl.NoIdentityServer.class.getDeclaredConstructor().newInstance();
+            return convertNull(type);
+        }
         if (node == null || node.isNull()) {
             return convertNull(type);
         }
@@ -204,10 +201,6 @@ public final class Jackson3JsonCodec implements JsonCodec {
         return mapper.treeToValue(node, targetClass);
     }
 
-    private Object invalidString() {
-        throw new IllegalArgumentException(EXPECTED_JSON_STRING);
-    }
-
     private URI convertUri(JsonNode node) {
         if (!node.isTextual())
             throw new IllegalArgumentException("Expected a URI string");
@@ -244,6 +237,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
         throw new IllegalArgumentException("Expected a call version string or integer");
     }
 
+    @SuppressWarnings("java:S3011")
     private Object convertScalarRecord(JsonNode node, Class<?> targetClass) throws ReflectiveOperationException {
         var components = targetClass.getRecordComponents();
         if (components.length == 1 && components[0].getType() == String.class) {
@@ -255,8 +249,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
         return mapper.treeToValue(node, targetClass);
     }
 
-    private Object convertSealedClass(JsonNode node, Class<?> targetClass)
-            throws ReflectiveOperationException, IOException {
+    private Object convertSealedClass(JsonNode node, Class<?> targetClass) {
         Class<?>[] permitted = targetClass.getPermittedSubclasses();
         if (permitted.length == 1 && permitted[0].isRecord())
             return convertRecord(node, permitted[0]);
@@ -339,93 +332,31 @@ public final class Jackson3JsonCodec implements JsonCodec {
         return new BigDecimal(integer);
     }
 
-    private Object convertExplicitNull(JsonNode node, Class<?> componentType)
-            throws ReflectiveOperationException, IOException {
-        if (componentType == IdentityServer.BaseUrl.class) {
-            Class<?> noUrlType = Class.forName(
-                    "io.github.fherbreteau.matrix_client.model.events.account.IdentityServer$BaseUrl$NoIdentityServer");
-            return noUrlType.getDeclaredConstructor().newInstance();
-        }
-        if (componentType == PushValue.class) {
-            Class<?> nullType = Class.forName(HIDDEN_PUSH_NULL_VALUE);
-            return nullType.getDeclaredConstructor().newInstance();
-        }
-        return convert(node, componentType);
-    }
-
-    @SuppressWarnings({ "java:S3011", "java:S3776" })
-    private Object convertRecord(JsonNode node, Class<?> recordType) throws ReflectiveOperationException, IOException {
-        var components = recordType.getRecordComponents();
-        Class<?>[] parameterTypes = new Class<?>[components.length];
-        Object[] arguments = new Object[components.length];
-        Map<String, Object> extras = new LinkedHashMap<>();
-        Set<String> consumed = new HashSet<>();
-        List<Integer> extrasIndexes = new ArrayList<>();
-        for (int i = 0; i < components.length; i++) {
-            var component = components[i];
-            parameterTypes[i] = component.getType();
-            if (component.getName().equals(OTHER_PROPERTIES) || component.getName().equals(OTHER)) {
-                extrasIndexes.add(i);
-                continue;
-            }
-            String jsonName = ModelJsonMapper.toWireName(component.getName());
-            JsonNode field = findProperty(node, component.getName(), jsonName);
-            if (field != null) {
-                consumed.add(component.getName());
-                consumed.add(jsonName);
-            }
-            if (field != null && field.isNull()) {
-                arguments[i] = convertExplicitNull(field, component.getType());
-            } else {
-                arguments[i] = convert(field, component.getGenericType());
-            }
-        }
-        if (!extrasIndexes.isEmpty()) {
-            node.properties().forEach(entry -> {
-                if (!consumed.contains(entry.getKey())) {
-                    extras.put(entry.getKey(), toJavaValue(entry.getValue()));
+    private Object convertRecord(JsonNode node, Class<?> recordType) {
+        Object value = toJavaValue(node);
+        return ModelJsonMapper.fromJsonRecord((Map<?, ?>) value, recordType, (raw, type) -> {
+            try {
+                if (ModelJsonMapper.isExplicitNull(raw)) {
+                    if (type == IdentityServer.BaseUrl.class)
+                        return new IdentityServer.BaseUrl.NoIdentityServer();
+                    if (type == PushValue.class)
+                        return new PushValue.NullValue();
+                    return null;
                 }
-            });
-            for (Integer index : extrasIndexes) {
-                arguments[index] = extras;
+                if (raw == null && type instanceof ParameterizedType parameterized
+                        && parameterized.getRawType() == List.class
+                        && parameterized.getActualTypeArguments()[0] == String.class)
+                    return List.of();
+                if (raw == null && type == IdentityServer.BaseUrl.class)
+                    return null;
+                if (raw == null && type instanceof ParameterizedType parameterized
+                        && parameterized.getRawType() == Map.class)
+                    return Map.of();
+                return convert(mapper.valueToTree(raw), type);
+            } catch (ReflectiveOperationException | IOException exception) {
+                throw new RuntimeException(exception);
             }
-        }
-        Constructor<?> constructor = recordType.getDeclaredConstructor(parameterTypes);
-        if (!constructor.canAccess(null)) {
-            constructor.setAccessible(true);
-        }
-        return constructor.newInstance(arguments);
-    }
-
-    private JsonNode findProperty(JsonNode object, String componentName, String wireName) {
-        String explicitName = explicitWireName(componentName);
-        if (componentName.equals("order") && object.has(wireName) && !isValidSpaceOrder(object.get(wireName))) {
-            return null;
-        }
-        if (componentName.equals("alias") && object.has(wireName) && object.get(wireName).isTextual()
-                && object.get(wireName).textValue().isEmpty()) {
-            return null;
-        }
-        if (componentName.equals("allowIpLiterals") && object.has(wireName) && !object.get(wireName).isBoolean()) {
-            return mapper.valueToTree(true);
-        }
-        JsonNode field = object.get(explicitName != null ? explicitName : wireName);
-        if (field == null && explicitName == null && !componentName.equals(wireName)) {
-            field = object.get(componentName);
-        }
-        return field;
-    }
-
-    private boolean isValidSpaceOrder(JsonNode value) {
-        if (!value.isTextual()) {
-            return false;
-        }
-        String order = value.textValue();
-        return order.length() <= 50 && order.chars().allMatch(character -> character >= 0x20 && character <= 0x7e);
-    }
-
-    private String explicitWireName(String componentName) {
-        return ModelJsonMapper.explicitWireName(componentName);
+        });
     }
 
     private Object toJavaValue(JsonNode node) {

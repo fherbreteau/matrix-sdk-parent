@@ -25,12 +25,14 @@ import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.call.CallCandidates;
+import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
 import io.github.fherbreteau.matrix_client.model.events.call.SessionDescription;
 import io.github.fherbreteau.matrix_client.model.events.state.room.Policy;
 import io.github.fherbreteau.matrix_client.model.events.state.room.PowerLevels;
 import io.github.fherbreteau.matrix_client.model.events.state.room.ServerAcl;
 import io.github.fherbreteau.matrix_client.model.events.space.SpaceChild;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
+import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.receipt.SetReadMarkersRequest;
 import io.github.fherbreteau.matrix_client.model.UserId;
@@ -66,6 +68,8 @@ class Jackson2JsonCodecTest {
                 .isThrownBy(() -> codec.deserialize((byte[]) null, UserId.class));
         assertThatExceptionOfType(NullPointerException.class)
                 .isThrownBy(() -> codec.deserialize((byte[]) null, (TypeRef<UserId>) null));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize(new byte[] { '{' }, TypeRef.of(UserId.class)));
         assertThatExceptionOfType(NullPointerException.class)
                 .isThrownBy(() -> codec.deserialize(new byte[] { 1 }, (TypeRef<UserId>) null));
         TypeRef<UserId> typeRef = TypeRef.of(UserId.class);
@@ -78,6 +82,8 @@ class Jackson2JsonCodecTest {
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{", typeRef));
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec
                 .deserialize("{\"device_id\":\"x\",\"is_guest\":false,\"user_id\":\"bad\"}", WhoAmIResponse.class));
+        assertThat(codec.deserialize("{\"device_id\":\"x\",\"is_guest\":false,\"user_id\":\"@a:example.org\"}",
+                TypeRef.of(WhoAmIResponse.class)).userId()).isEqualTo(new UserId("@a:example.org"));
         StringBuilder builder = new StringBuilder("unsupported");
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.serialize(builder));
         assertThatExceptionOfType(NullPointerException.class).isThrownBy(() -> codec.serializeToBytes("value", null));
@@ -177,6 +183,9 @@ class Jackson2JsonCodecTest {
     void coversNumericConversionsAndDurationFallback() {
         assertThat(codec.deserialize("5", Byte.class)).isEqualTo((byte) 5);
         assertThat(codec.deserialize("5", Short.class)).isEqualTo((short) 5);
+        assertThat(codec.deserialize("5", Long.class)).isEqualTo(5L);
+        assertThat(codec.deserialize("1.25", Double.class)).isEqualTo(1.25d);
+        assertThat(codec.deserialize("true", Boolean.class)).isTrue();
         assertThat(codec.deserialize("1.25", BigDecimal.class)).isEqualByComparingTo("1.25");
         assertThat(codec.deserialize("1", BigInteger.class)).isEqualTo(BigInteger.ONE);
         assertThat(codec.deserialize("0.25", Float.class)).isEqualTo(0.25f);
@@ -220,6 +229,10 @@ class Jackson2JsonCodecTest {
                 .isThrownBy(() -> codec.deserialize("1.5", Duration.class));
         assertThat(codec.deserialize("123", Duration.class)).isEqualTo(Duration.ofMillis(123));
         assertThat(codec.deserialize("\"PT1.5S\"", Duration.class)).isEqualTo(Duration.ofMillis(1500));
+        assertThat(codec.deserialize("0", CallVersion.class)).isEqualTo(CallVersion.V0);
+        assertThat(codec.deserialize("\"1\"", CallVersion.class)).isEqualTo(CallVersion.V1);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("true", CallVersion.class));
     }
 
     @Test
@@ -245,6 +258,18 @@ class Jackson2JsonCodecTest {
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[null]", type));
         assertThat(codec.deserialize("{\"one\":2}", new TypeRef<Map<String, Integer>>() {
         })).containsEntry("one", 2);
+        assertThat(codec.deserialize("{}", new TypeRef<Map<String, String>>() {
+        })).isEmpty();
+        assertThat(codec.deserialize("{\"1\":\"one\"}", new TypeRef<Map<String, String>>() {
+        })).containsEntry("1", "one");
+        assertThat(codec.deserialize("[1,2]", new TypeRef<java.util.Collection<Integer>>() {
+        })).containsExactly(1, 2);
+        assertThat(codec.deserialize("[]", new TypeRef<java.util.Collection<Integer>>() {
+        })).isEmpty();
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.Collection<Integer>>() {
+                }));
+        assertThat(codec.deserialize("[1,2]", List.class)).containsExactly(1, 2);
         Map<String, Object> nested = codec.deserialize("{\"nested\":[1,true,null]}", Map.class);
         assertThat(nested.get("nested")).isInstanceOf(List.class);
         assertThat(codec.deserialize("{\"unexpected\":true}", SimpleRecord.class).value()).isNull();
@@ -253,6 +278,15 @@ class Jackson2JsonCodecTest {
     @Test
     void supportsClassTokensAndJsonNull() {
         assertThat(codec.deserialize("\"value\"", TypeRef.of(SimpleRecord.class))).isEqualTo(new SimpleRecord("value"));
+        assertThat(codec.deserialize("\"@alice:example.org\"", UserId.class))
+                .isEqualTo(new UserId("@alice:example.org"));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"\"", RoomAlias.class));
+        assertThat(codec.deserialize("\"word\"", PushValue.class)).isInstanceOf(PushValue.StringValue.class);
+        assertThat(codec.deserialize("true", PushValue.class)).isInstanceOf(PushValue.BooleanValue.class);
+        assertThat(codec.deserialize("1", PushValue.class)).isInstanceOf(PushValue.IntegerValue.class);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("1.5", PushValue.class));
         assertThat(codec.deserialize("null", new TypeRef<List<String>>() {
         })).isNull();
         assertThat(codec.deserialize("null", new TypeRef<Map<String, String>>() {
@@ -260,6 +294,8 @@ class Jackson2JsonCodecTest {
         UnionFixture unions = codec.deserialize("{\"base_url\":null,\"value\":null}", UnionFixture.class);
         assertThat(unions.baseUrl()).isInstanceOf(IdentityServer.BaseUrl.NoIdentityServer.class);
         assertThat(unions.value()).isInstanceOf(PushValue.NullValue.class);
+        IdentityServer identityServer = codec.deserialize("{\"base_url\":null}", IdentityServer.class);
+        assertThat(identityServer.baseUrl()).isInstanceOf(IdentityServer.BaseUrl.NoIdentityServer.class);
     }
 
     @Test

@@ -1,13 +1,20 @@
 package io.github.fherbreteau.matrix_client.core.codec;
 
 import java.lang.reflect.Array;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
+import java.lang.reflect.Type;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
+import java.util.function.BiFunction;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.EventId;
@@ -15,9 +22,21 @@ import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.RoomIdOrAlias;
 import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
+import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 
 /** Shared, dependency-free conversion between Matrix model values and neutral JSON-compatible Java values. */
 public final class ModelJsonMapper {
+    /** Marker passed to provider fallback converters for an explicit JSON {@code null} record field. */
+    public enum ExplicitNull {
+        INSTANCE
+    }
+
+    /** Returns whether a value is the marker used for an explicitly present JSON {@code null}. */
+    public static boolean isExplicitNull(Object value) {
+        return value == ExplicitNull.INSTANCE;
+    }
+
     private static final String OTHER = "other";
     private static final String OTHER_PROPERTIES = "otherProperties";
 
@@ -32,6 +51,7 @@ public final class ModelJsonMapper {
      * @return a neutral JSON-compatible value
      * @throws IllegalArgumentException if the value cannot be represented as JSON
      */
+    @SuppressWarnings("java:S3011")
     public static Object toJsonValue(Object value) {
         if (value == null || value instanceof String || value instanceof Boolean || value instanceof Number) {
             return value;
@@ -88,6 +108,7 @@ public final class ModelJsonMapper {
         throw new IllegalArgumentException("Unsupported JSON value type: " + value.getClass().getName());
     }
 
+    @SuppressWarnings("java:S3011")
     private static Map<String, Object> toJsonRecord(Object value, RecordComponent[] components) {
         Map<String, Object> properties = new LinkedHashMap<>();
         Map<?, ?> extras = Map.of();
@@ -121,6 +142,138 @@ public final class ModelJsonMapper {
             properties.put((String) key, toJsonValue(item));
         });
         return properties;
+    }
+
+    /**
+     * Converts an ordered JSON object to a record. Provider-specific scalar conversion is delegated to the fallback.
+     *
+     * @param source     JSON object with wire-name keys
+     * @param recordType destination record type
+     * @param fallback   conversion for non-record and scalar values
+     * @return record instance
+     */
+    public static Object fromJsonRecord(Map<?, ?> source, Class<?> recordType,
+            BiFunction<Object, Type, Object> fallback) {
+        RecordComponent[] components = recordType.getRecordComponents();
+        Class<?>[] constructorTypes = new Class<?>[components.length];
+        Object[] arguments = new Object[components.length];
+        Set<String> consumed = new HashSet<>();
+        List<Integer> extrasIndexes = new ArrayList<>();
+        for (int index = 0; index < components.length; index++) {
+            RecordComponent component = components[index];
+            constructorTypes[index] = component.getType();
+            if (isExtras(component.getName())) {
+                extrasIndexes.add(index);
+                continue;
+            }
+            String wireName = explicitWireName(component.getName());
+            if (wireName == null)
+                wireName = toWireName(component.getName());
+            if (recordType == IdentityServer.class && component.getName().equals("baseUrl"))
+                wireName = "base_url";
+            boolean present = source.containsKey(wireName);
+            Object raw = source.get(wireName);
+            boolean explicitNullIdentityPreference = recordType == IdentityServer.class
+                    && component.getName().equals("baseUrl") && raw == null && present;
+            if (recordType == IdentityServer.class && component.getName().equals("baseUrl") && !(raw instanceof String)
+                    && !explicitNullIdentityPreference) {
+                present = false;
+                raw = null;
+            }
+            if (!present && !component.getName().equals(wireName)) {
+                present = source.containsKey(component.getName());
+                raw = source.get(component.getName());
+            }
+            if (recordType == ServerDiscoveryInformation.class && component.getName().equals("identityServer")
+                    && !source.containsKey("m.identity_server")) {
+                present = false;
+                raw = null;
+            }
+            if (present) {
+                if (recordType != ServerDiscoveryInformation.class || !component.getName().equals("homeServer")) {
+                    consumed.add(toWireName(component.getName()));
+                    consumed.add(component.getName());
+                }
+                raw = normalizeField(component.getName(), raw);
+                boolean explicitNull = (source.containsKey(wireName) && source.get(wireName) == null)
+                        || (source.containsKey(component.getName()) && source.get(component.getName()) == null);
+                arguments[index] = explicitNull ? fallback.apply(ExplicitNull.INSTANCE, component.getGenericType())
+                        : fallback.apply(raw, component.getGenericType());
+            }
+        }
+        assignExtras(source, recordType, components, arguments, extrasIndexes, consumed, fallback);
+        return invokeConstructor(recordType, constructorTypes, arguments);
+    }
+
+    private static Object normalizeField(String name, Object value) {
+        if (name.equals("via") && value == null)
+            return List.of();
+        if (name.equals("candidate") && value == null)
+            return "";
+        if (name.equals("order") && value instanceof Number)
+            return null;
+        if (name.equals("order") && value instanceof String order && !isValidSpaceOrder(order))
+            return null;
+        if (name.equals("alias") && value instanceof String alias && alias.isEmpty())
+            return null;
+        if (name.equals("allowIpLiterals") && value != null && !(value instanceof Boolean))
+            return Boolean.TRUE;
+        return value;
+    }
+
+    private static void assignExtras(Map<?, ?> source, Class<?> recordType, RecordComponent[] components,
+            Object[] arguments, List<Integer> extraIndexes, Set<String> consumed,
+            BiFunction<Object, Type, Object> fallback) {
+        if (extraIndexes.isEmpty())
+            return;
+        Map<String, Object> extras = new LinkedHashMap<>();
+        source.forEach((key, item) -> {
+            if (key instanceof String text && !consumed.contains(text))
+                extras.put(text, item);
+        });
+        for (Integer index : extraIndexes) {
+            Type generic = components[index].getGenericType();
+            if (generic instanceof ParameterizedType parameterized
+                    && parameterized.getActualTypeArguments()[1] != Object.class) {
+                Map<String, Object> typedExtras = new LinkedHashMap<>();
+                for (Map.Entry<String, Object> entry : extras.entrySet())
+                    typedExtras.put(entry.getKey(),
+                            toTypedValue(entry.getValue(), parameterized.getActualTypeArguments()[1], fallback));
+                extras.putAll(typedExtras);
+            }
+            arguments[index] = extras;
+        }
+    }
+
+    @SuppressWarnings("java:S3011")
+    private static Object invokeConstructor(Class<?> recordType, Class<?>[] parameterTypes, Object[] arguments) {
+        try {
+            Constructor<?> constructor = recordType.getDeclaredConstructor(parameterTypes);
+            if (!constructor.canAccess(null))
+                constructor.setAccessible(true);
+            return constructor.newInstance(arguments);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalArgumentException("Could not construct model record", exception);
+        }
+    }
+
+    private static Object toTypedValue(Object value, Type type, BiFunction<Object, Type, Object> fallback) {
+        if (value == null)
+            return null;
+        if (type instanceof ParameterizedType parameterized && parameterized.getRawType() == List.class
+                && value instanceof List<?> list) {
+            return list.stream().map(item -> toTypedValue(item, parameterized.getActualTypeArguments()[0], fallback))
+                    .toList();
+        }
+        return fallback.apply(value, type);
+    }
+
+    private static boolean isExtras(String name) {
+        return name.equals(OTHER_PROPERTIES) || name.equals(OTHER);
+    }
+
+    private static boolean isValidSpaceOrder(String order) {
+        return order.length() <= 50 && order.chars().allMatch(character -> character >= 0x20 && character <= 0x7e);
     }
 
     /** Converts a Java component name to its Matrix JSON wire name. */
