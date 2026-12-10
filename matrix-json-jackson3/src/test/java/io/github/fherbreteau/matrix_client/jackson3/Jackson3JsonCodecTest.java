@@ -23,6 +23,8 @@ import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.Membership;
+import io.github.fherbreteau.matrix_client.model.RoomAlias;
+import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.call.CallCandidates;
 import io.github.fherbreteau.matrix_client.model.events.call.SessionDescription;
@@ -366,6 +368,49 @@ class Jackson3Jackson3JsonCodecTest {
         assertThat(codec.deserialize("{\"order\":12}", SpaceChild.class).order()).isNull();
         assertThat(codec.deserialize("{\"sdp\":\"v=0\",\"type\":\"offer\"}", SessionDescription.class))
                 .isEqualTo(new SessionDescription("v=0", "offer"));
+    }
+
+    @Test
+    void coversRemainingClassAndParameterizedConversionBranches() {
+        assertThat(codec.deserialize("\"!room:example.org\"", RoomId.class)).isEqualTo(new RoomId("!room:example.org"));
+        assertThat(codec.deserialize("{\"value\":\"value\"}", SimpleRecord.class)).isEqualTo(new SimpleRecord("value"));
+        assertThat(codec.deserialize("[1,2]", Object.class)).isEqualTo(List.of(1, 2));
+        assertThat(codec.deserialize("1.5", Object.class)).isInstanceOf(Number.class);
+        assertThat(codec.deserialize("\"value\"", Object.class)).isEqualTo("value");
+        assertThat(codec.deserialize("true", Object.class)).isEqualTo(true);
+        assertThat(codec.deserialize("[1,2]", Integer[].class)).containsExactly(1, 2);
+        assertThat(codec.deserialize("{\"one\":1}", Map.class)).containsKey("one");
+        assertThat(codec.deserialize("[1,2]", new TypeRef<List<Integer>>() {
+        })).containsExactly(1, 2);
+        assertThat(codec.deserialize("{\"one\":1}", new TypeRef<Map<String, Integer>>() {
+        })).containsEntry("one", 1);
+        assertThat(codec.deserialize("\"v1\"", CallVersion.class)).isEqualTo(new CallVersion.StringVersion("v1"));
+        assertThat(codec.deserialize("\"text\"", PushValue.class)).isEqualTo(new PushValue.StringValue("text"));
+        assertThat(codec.deserialize("true", PushValue.class)).isEqualTo(new PushValue.BooleanValue(true));
+        assertThat(codec.deserialize("1", PushValue.class)).isEqualTo(new PushValue.IntegerValue(1));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("1.5", PushValue.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("1", IdentityServer.BaseUrl.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("[1]", new TypeRef<List<String>>() {
+                }));
+    }
+
+    @Test
+    void coversMoreRecordAndSerializationShapes() {
+        RecordFixture fixture = new RecordFixture("name", Map.of("extra", Map.of("nested", List.of(1, 2))));
+        assertThat(codec.serialize(List.of(fixture, new SimpleRecord("scalar"))))
+                .isEqualTo("[{\"display_name\":\"name\",\"extra\":{\"nested\":[1,2]}},\"scalar\"]");
+        assertThat(codec.deserialize("{\"display_name\":\"name\",\"extra\":{\"nested\":[1,2]}}", RecordFixture.class))
+                .isEqualTo(fixture);
+        assertThat(codec.serialize(Map.of("unicode", "München", "instant", Instant.parse("2024-01-01T00:00:00Z"))))
+                .isEqualTo("{\"instant\":\"2024-01-01T00:00:00Z\",\"unicode\":\"München\"}");
+        assertThat(codec.serialize(new int[] { 1, 2, 3 })).isEqualTo("[1,2,3]");
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("{\"alias\":\"\"}", RoomAlias.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"not-an-enum\"", Membership.class));
     }
 
     @Test

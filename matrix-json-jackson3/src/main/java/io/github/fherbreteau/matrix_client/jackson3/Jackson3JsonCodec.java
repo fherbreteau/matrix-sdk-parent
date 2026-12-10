@@ -53,6 +53,11 @@ public final class Jackson3JsonCodec implements JsonCodec {
 
     private static final String OTHER = "other";
     private static final String OTHER_PROPERTIES = "otherProperties";
+    private static final String HIDDEN_IDENTITY_SERVER_URL = "io.github.fherbreteau.matrix_client.model.events.account.IdentityServer$BaseUrl$Url";
+    private static final String HIDDEN_PUSH_STRING_VALUE = "io.github.fherbreteau.matrix_client.model.push.PushValue$StringValue";
+    private static final String HIDDEN_PUSH_BOOLEAN_VALUE = "io.github.fherbreteau.matrix_client.model.push.PushValue$BooleanValue";
+    private static final String HIDDEN_PUSH_INTEGER_VALUE = "io.github.fherbreteau.matrix_client.model.push.PushValue$IntegerValue";
+    private static final String HIDDEN_PUSH_NULL_VALUE = "io.github.fherbreteau.matrix_client.model.push.PushValue$NullValue";
     private final ObjectMapper mapper;
 
     /**
@@ -243,35 +248,10 @@ public final class Jackson3JsonCodec implements JsonCodec {
             throw new IllegalArgumentException("Expected a call version string or integer");
         }
         if (targetClass == IdentityServer.BaseUrl.class) {
-            if (node.isNull()) {
-                return IdentityServer.BaseUrl.NoIdentityServer.class.getDeclaredConstructor().newInstance();
-            }
-            if (!node.isTextual()) {
-                throw new IllegalArgumentException("Expected an identity server URL string");
-            }
-            Class<?> urlType = Class
-                    .forName("io.github.fherbreteau.matrix_client.model.events.account.IdentityServer$BaseUrl$Url");
-            return convert(node, urlType);
+            return convertIdentityServerBaseUrl(node);
         }
         if (targetClass == PushValue.class) {
-            if (node.isNull()) {
-                return new PushValue.NullValue();
-            }
-            Class<?> variant;
-            if (node.isTextual()) {
-                variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$StringValue");
-            } else if (node.isBoolean()) {
-                variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$BooleanValue");
-            } else if (node.isIntegralNumber()) {
-                variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$IntegerValue");
-            } else if (node.isNull()) {
-                variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$NullValue");
-                return variant.getDeclaredConstructor().newInstance();
-            } else {
-                throw new IllegalArgumentException("Unsupported push value");
-            }
-            var componentType = variant.getRecordComponents()[0].getType();
-            return variant.getDeclaredConstructor(componentType).newInstance(convert(node, componentType));
+            return convertPushValue(node);
         }
         if (targetClass.isRecord() && node.isTextual()) {
             var components = targetClass.getRecordComponents();
@@ -307,6 +287,37 @@ public final class Jackson3JsonCodec implements JsonCodec {
             }
         }
         return mapper.treeToValue(node, targetClass);
+    }
+
+    private Object convertIdentityServerBaseUrl(JsonNode node) throws ReflectiveOperationException, IOException {
+        if (node.isNull())
+            return IdentityServer.BaseUrl.NoIdentityServer.class.getDeclaredConstructor().newInstance();
+        if (!node.isTextual())
+            throw new IllegalArgumentException("Expected an identity server URL string");
+        return convert(node, Class.forName(HIDDEN_IDENTITY_SERVER_URL));
+    }
+
+    private Object convertPushValue(JsonNode node) throws ReflectiveOperationException, IOException {
+        if (node.isNull())
+            return new PushValue.NullValue();
+        Class<?> variant = pushValueClass(node);
+        if (variant == null)
+            throw new IllegalArgumentException("Unsupported push value");
+        Class<?> componentType = variant.getRecordComponents()[0].getType();
+        Constructor<?> constructor = variant.getDeclaredConstructor(componentType);
+        return constructor.newInstance(convert(node, componentType));
+    }
+
+    private Class<?> pushValueClass(JsonNode node) throws ClassNotFoundException {
+        if (node.isTextual())
+            return Class.forName(HIDDEN_PUSH_STRING_VALUE);
+        if (node.isBoolean())
+            return Class.forName(HIDDEN_PUSH_BOOLEAN_VALUE);
+        if (node.isIntegralNumber())
+            return Class.forName(HIDDEN_PUSH_INTEGER_VALUE);
+        if (node.isNull())
+            return Class.forName(HIDDEN_PUSH_NULL_VALUE);
+        return null;
     }
 
     private Object convertParameterized(JsonNode node, ParameterizedType parameterizedType)
