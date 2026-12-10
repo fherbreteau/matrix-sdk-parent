@@ -380,7 +380,8 @@ class Jackson3Jackson3JsonCodecTest {
         assertThat(codec.deserialize("true", Object.class)).isEqualTo(true);
         assertThat(codec.deserialize("[1,2]", Integer[].class)).containsExactly(1, 2);
         assertThat(codec.deserialize("[\"first\",\"second\"]", String[].class)).containsExactly("first", "second");
-        assertThat(codec.deserialize("{\"one\":1}", Map.class)).containsKey("one");
+        assertThat(codec.deserialize("{\"one\":1}", new TypeRef<Map<String, Integer>>() {
+        })).containsEntry("one", 1);
         assertThat(codec.deserialize("[1,2]", new TypeRef<List<Integer>>() {
         })).containsExactly(1, 2);
         assertThat(codec.deserialize("{\"one\":1}", new TypeRef<Map<String, Integer>>() {

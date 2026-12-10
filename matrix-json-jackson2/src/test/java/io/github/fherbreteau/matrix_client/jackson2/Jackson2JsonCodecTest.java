@@ -262,8 +262,13 @@ class Jackson2JsonCodecTest {
         })).isEmpty();
         assertThat(codec.deserialize("{\"1\":\"one\"}", new TypeRef<Map<String, String>>() {
         })).containsEntry("1", "one");
+        assertThat(codec.deserialize("{\"1\":1}", new TypeRef<Map<String, Integer>>() {
+        })).containsEntry("1", 1);
         assertThat(codec.deserialize("[1,2]", new TypeRef<java.util.Collection<Integer>>() {
         })).containsExactly(1, 2);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<List<Integer>>() {
+                }));
         assertThat(codec.deserialize("[]", new TypeRef<java.util.Collection<Integer>>() {
         })).isEmpty();
         assertThatExceptionOfType(CodecMatrixException.class)

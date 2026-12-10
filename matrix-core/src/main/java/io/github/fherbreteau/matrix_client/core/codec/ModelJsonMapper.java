@@ -27,6 +27,8 @@ import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 
 /** Shared, dependency-free conversion between Matrix model values and neutral JSON-compatible Java values. */
 public final class ModelJsonMapper {
+    private static final String BASE_URL = "baseUrl";
+
     /** Marker passed to provider fallback converters for an explicit JSON {@code null} record field. */
     public enum ExplicitNull {
         INSTANCE
@@ -169,13 +171,13 @@ public final class ModelJsonMapper {
             String wireName = explicitWireName(component.getName());
             if (wireName == null)
                 wireName = toWireName(component.getName());
-            if (recordType == IdentityServer.class && component.getName().equals("baseUrl"))
+            if (recordType == IdentityServer.class && component.getName().equals(BASE_URL))
                 wireName = "base_url";
             boolean present = source.containsKey(wireName);
             Object raw = source.get(wireName);
             boolean explicitNullIdentityPreference = recordType == IdentityServer.class
-                    && component.getName().equals("baseUrl") && raw == null && present;
-            if (recordType == IdentityServer.class && component.getName().equals("baseUrl") && !(raw instanceof String)
+                    && component.getName().equals(BASE_URL) && raw == null && present;
+            if (recordType == IdentityServer.class && component.getName().equals(BASE_URL) && !(raw instanceof String)
                     && !explicitNullIdentityPreference) {
                 present = false;
                 raw = null;
@@ -201,7 +203,7 @@ public final class ModelJsonMapper {
                         : fallback.apply(raw, component.getGenericType());
             }
         }
-        assignExtras(source, recordType, components, arguments, extrasIndexes, consumed, fallback);
+        assignExtras(source, components, arguments, extrasIndexes, consumed, fallback);
         return invokeConstructor(recordType, constructorTypes, arguments);
     }
 
@@ -221,9 +223,8 @@ public final class ModelJsonMapper {
         return value;
     }
 
-    private static void assignExtras(Map<?, ?> source, Class<?> recordType, RecordComponent[] components,
-            Object[] arguments, List<Integer> extraIndexes, Set<String> consumed,
-            BiFunction<Object, Type, Object> fallback) {
+    private static void assignExtras(Map<?, ?> source, RecordComponent[] components, Object[] arguments,
+            List<Integer> extraIndexes, Set<String> consumed, BiFunction<Object, Type, Object> fallback) {
         if (extraIndexes.isEmpty())
             return;
         Map<String, Object> extras = new LinkedHashMap<>();
