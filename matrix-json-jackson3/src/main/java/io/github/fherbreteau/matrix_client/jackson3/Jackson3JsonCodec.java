@@ -82,32 +82,21 @@ public final class Jackson3JsonCodec implements JsonCodec {
     public <T> T deserialize(String json, TypeRef<T> type) {
         Objects.requireNonNull(json, "json");
         Objects.requireNonNull(type, "type");
+        return deserializeValue(json.getBytes(StandardCharsets.UTF_8), type);
+    }
+
+    private <T> T deserializeValue(byte[] input, TypeRef<T> type) {
         try {
-            JsonNode root = mapper.readTree(json);
+            JsonNode root = mapper.readTree(input);
             @SuppressWarnings("unchecked")
             T value = (T) convert(root, type.type());
             return value;
         } catch (IOException | ReflectiveOperationException | RuntimeException exception) {
-            throw deserializationException(exception);
+            throw CodecMatrixException.deserializationException("Could not deserialize JSON value",
+                    exception instanceof InvocationTargetException invocation && invocation.getCause() != null
+                            ? invocation.getCause()
+                            : exception);
         }
-    }
-
-    private <T> T deserializeValue(Object input, TypeRef<T> type) {
-        try {
-            JsonNode root = input instanceof byte[] bytes ? mapper.readTree(bytes) : mapper.readTree((String) input);
-            @SuppressWarnings("unchecked")
-            T value = (T) convert(root, type.type());
-            return value;
-        } catch (IOException | ReflectiveOperationException | RuntimeException e) {
-            throw deserializationException(e);
-        }
-    }
-
-    private CodecMatrixException deserializationException(Exception exception) {
-        Throwable cause = exception instanceof InvocationTargetException invocation && invocation.getCause() != null
-                ? invocation.getCause()
-                : exception;
-        return CodecMatrixException.deserializationException("Could not deserialize JSON value", cause);
     }
 
     @Override
