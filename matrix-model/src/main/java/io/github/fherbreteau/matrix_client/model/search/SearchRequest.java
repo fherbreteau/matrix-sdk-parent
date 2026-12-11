@@ -28,8 +28,8 @@ public record SearchRequest(Categories searchCategories) {
      * Categories to search in, with their criteria.
      *
      * @param roomEvents the criteria of the search in room events; {@code null} to not search room events
-     * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3search_request_categories search
-     *       Categories
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3search_request_categories POST
+     *       /_matrix/client/v3/search categories
      */
     public record Categories(RoomEventsCriteria roomEvents) {
     }
@@ -112,8 +112,8 @@ public record SearchRequest(Categories searchCategories) {
      * Keys used to partition the results of a room events search.
      *
      * @param groupBy the groups to request; {@code null} for none
-     * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3search_request_groupings search
-     *       Groupings
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3search_request_groupings POST
+     *       /_matrix/client/v3/search groupings
      */
     public record Groupings(List<Group> groupBy) {
     }

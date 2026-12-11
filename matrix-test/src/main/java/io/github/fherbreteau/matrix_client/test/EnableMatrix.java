@@ -92,16 +92,50 @@ public @interface EnableMatrix {
 
     /** A supported Synapse rate-limit setting. */
     enum RateLimitName {
-        MESSAGE("rc_message"), REGISTRATION("rc_registration"),
-        REGISTRATION_TOKEN_VALIDITY("rc_registration_token_validity"), LOGIN_ADDRESS("rc_login.address"),
-        LOGIN_ACCOUNT("rc_login.account"), LOGIN_FAILED_ATTEMPTS("rc_login.failed_attempts"),
-        ADMIN_REDACTION("rc_admin_redaction"), JOINS_LOCAL("rc_joins.local"), JOINS_REMOTE("rc_joins.remote"),
-        JOINS_PER_ROOM("rc_joins_per_room"), THREE_PID_VALIDATION("rc_3pid_validation"),
-        INVITES_PER_ROOM("rc_invites.per_room"), INVITES_PER_USER("rc_invites.per_user"),
-        INVITES_PER_ISSUER("rc_invites.per_issuer"), THIRD_PARTY_INVITE("rc_third_party_invite"),
-        MEDIA_CREATE("rc_media_create"), PRESENCE_PER_USER("rc_presence.per_user"),
-        DELAYED_EVENT_MANAGEMENT("rc_delayed_event_mgmt"), REPORTS("rc_reports"), ROOM_CREATION("rc_room_creation"),
-        USER_DIRECTORY("rc_user_directory"), PROFILE("rc_profile");
+        /** Limits ordinary message events. */
+        MESSAGE("rc_message"),
+        /** Limits user registrations. */
+        REGISTRATION("rc_registration"),
+        /** Limits registration-token validity operations. */
+        REGISTRATION_TOKEN_VALIDITY("rc_registration_token_validity"),
+        /** Limits logins by client address. */
+        LOGIN_ADDRESS("rc_login.address"),
+        /** Limits logins by account. */
+        LOGIN_ACCOUNT("rc_login.account"),
+        /** Limits failed login attempts. */
+        LOGIN_FAILED_ATTEMPTS("rc_login.failed_attempts"),
+        /** Limits administrator redactions. */
+        ADMIN_REDACTION("rc_admin_redaction"),
+        /** Limits joins to local rooms. */
+        JOINS_LOCAL("rc_joins.local"),
+        /** Limits joins to remote rooms. */
+        JOINS_REMOTE("rc_joins.remote"),
+        /** Limits joins to a single room. */
+        JOINS_PER_ROOM("rc_joins_per_room"),
+        /** Limits third-party identifier validation. */
+        THREE_PID_VALIDATION("rc_3pid_validation"),
+        /** Limits invitations per room. */
+        INVITES_PER_ROOM("rc_invites.per_room"),
+        /** Limits invitations per user. */
+        INVITES_PER_USER("rc_invites.per_user"),
+        /** Limits invitations per issuer. */
+        INVITES_PER_ISSUER("rc_invites.per_issuer"),
+        /** Limits third-party invitations. */
+        THIRD_PARTY_INVITE("rc_third_party_invite"),
+        /** Limits media creation requests. */
+        MEDIA_CREATE("rc_media_create"),
+        /** Limits presence updates per user. */
+        PRESENCE_PER_USER("rc_presence.per_user"),
+        /** Limits delayed-event management operations. */
+        DELAYED_EVENT_MANAGEMENT("rc_delayed_event_mgmt"),
+        /** Limits event reports. */
+        REPORTS("rc_reports"),
+        /** Limits room creation. */
+        ROOM_CREATION("rc_room_creation"),
+        /** Limits user-directory requests. */
+        USER_DIRECTORY("rc_user_directory"),
+        /** Limits profile requests. */
+        PROFILE("rc_profile");
 
         private final String yamlKey;
 
@@ -109,6 +143,11 @@ public @interface EnableMatrix {
             this.yamlKey = yamlKey;
         }
 
+        /**
+         * Returns the corresponding Synapse configuration key.
+         *
+         * @return the configuration key used in Synapse YAML
+         */
         public String yamlKey() {
             return yamlKey;
         }
@@ -116,46 +155,101 @@ public @interface EnableMatrix {
 
     /** A limit override; an omitted numeric field inherits its Synapse default. */
     @interface RateLimit {
+        /**
+         * Selects the Synapse rate-limit setting to override.
+         *
+         * @return the setting name
+         */
         RateLimitName name();
 
+        /**
+         * Returns the sustained request rate, or a negative value to keep the default.
+         *
+         * @return the per-second rate override
+         */
         double perSecond() default -1;
 
+        /**
+         * Returns the burst capacity, or a negative value to keep the default.
+         *
+         * @return the burst-count override
+         */
         double burstCount() default -1;
     }
 
     /** Annotation representation of an application-service registration. */
     @interface ApplicationService {
-        /** Returns the stable unique ID of this registration. */
+        /**
+         * Returns the stable unique ID of this registration.
+         *
+         * @return the registration ID
+         */
         String id();
 
-        /** Returns the application-service authentication token. */
+        /**
+         * Returns the application-service authentication token.
+         *
+         * @return the application-service token
+         */
         String asToken();
 
-        /** Returns the homeserver authentication token. */
+        /**
+         * Returns the homeserver authentication token.
+         *
+         * @return the homeserver token
+         */
         String hsToken();
 
-        /** Returns the localpart for the application-service sender user. */
+        /**
+         * Returns the localpart for the application-service sender user.
+         *
+         * @return the sender localpart
+         */
         String senderLocalpart();
 
-        /** Returns the user ID namespaces. */
+        /**
+         * Returns the user ID namespaces.
+         *
+         * @return user ID namespace patterns
+         */
         Namespace[] users() default {};
 
-        /** Returns the room ID namespaces. */
+        /**
+         * Returns the room ID namespaces.
+         *
+         * @return room ID namespace patterns
+         */
         Namespace[] rooms() default {};
 
-        /** Returns the room alias namespaces. */
+        /**
+         * Returns the room alias namespaces.
+         *
+         * @return room alias namespace patterns
+         */
         Namespace[] aliases() default {};
 
-        /** Returns whether this application service is rate limited. */
+        /**
+         * Returns whether this application service is rate limited.
+         *
+         * @return {@code true} if the homeserver rate-limits the service
+         */
         boolean rateLimited() default true;
     }
 
     /** A namespace regex and its exclusivity. */
     @interface Namespace {
-        /** Returns the namespace regular expression. */
+        /**
+         * Returns the namespace regular expression.
+         *
+         * @return regular expression matching the namespace identifiers
+         */
         String regex();
 
-        /** Returns whether the namespace is exclusive to this application service. */
+        /**
+         * Returns whether the namespace is exclusive to this application service.
+         *
+         * @return {@code true} if matching identifiers are reserved to this service
+         */
         boolean exclusive() default false;
     }
 }

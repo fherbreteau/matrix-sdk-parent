@@ -18,6 +18,10 @@ import io.github.fherbreteau.matrix_client.test.internal.MatrixServerRegistry;
 /** JUnit extension that starts and shares configuration-keyed Synapse containers. */
 public final class MatrixServerExtension implements BeforeAllCallback, ExecutionCondition, ParameterResolver {
 
+    /** Creates a JUnit extension for managing test homeserver containers. */
+    public MatrixServerExtension() {
+    }
+
     @Override
     public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
         boolean enabled = Boolean.getBoolean("matrix.synapse.integration") && context.getTestClass().map(testClass -> {
