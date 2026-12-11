@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.HashSet;
 import java.util.function.BiFunction;
 
@@ -33,6 +35,59 @@ import io.github.fherbreteau.matrix_client.model.push.PushValue;
 /** Shared, dependency-free conversion between Matrix model values and neutral JSON-compatible Java values. */
 public final class ModelJsonMapper {
     private static final String BASE_URL = "baseUrl";
+
+    /**
+     * Adapter for reading provider-owned JSON tree nodes without adding a JSON dependency to the core module.
+     *
+     * @param <N>           provider JSON node type
+     * @param nullNode      determines whether a node is JSON {@code null}
+     * @param objectNode    determines whether a node is a JSON object
+     * @param arrayNode     determines whether a node is a JSON array
+     * @param textNode      determines whether a node is a JSON string
+     * @param booleanNode   determines whether a node is a JSON boolean
+     * @param integerNode   determines whether a node is an integral JSON number
+     * @param decimalNode   determines whether a node is a decimal JSON number
+     * @param textValue     extracts string values
+     * @param booleanValue  extracts boolean values
+     * @param numberValue   extracts integral numeric values
+     * @param decimalValue  extracts decimal numeric values
+     * @param objectEntries returns object properties in insertion order
+     * @param arrayElements returns array elements in order
+     */
+    public record JsonTreeAdapter<N>(Predicate<N> nullNode, Predicate<N> objectNode, Predicate<N> arrayNode,
+            Predicate<N> textNode, Predicate<N> booleanNode, Predicate<N> integerNode, Predicate<N> decimalNode,
+            Function<N, String> textValue, Function<N, Boolean> booleanValue, Function<N, Number> numberValue,
+            Function<N, BigDecimal> decimalValue, Function<N, Iterable<Map.Entry<String, N>>> objectEntries,
+            Function<N, Iterable<N>> arrayElements) {
+    }
+
+    /**
+     * Creates an adapter for a provider-specific JSON tree.
+     *
+     * @param <N>           provider node type
+     * @param nullNode      null-node predicate
+     * @param objectNode    object-node predicate
+     * @param arrayNode     array-node predicate
+     * @param textNode      text-node predicate
+     * @param booleanNode   boolean-node predicate
+     * @param integerNode   integer-node predicate
+     * @param decimalNode   decimal-node predicate
+     * @param textValue     string extractor
+     * @param booleanValue  boolean extractor
+     * @param numberValue   integer number extractor
+     * @param decimalValue  decimal number extractor
+     * @param objectEntries object property extractor
+     * @param arrayElements array element extractor
+     * @return a configured tree adapter
+     */
+    public static <N> JsonTreeAdapter<N> jsonTreeAdapter(Predicate<N> nullNode, Predicate<N> objectNode,
+            Predicate<N> arrayNode, Predicate<N> textNode, Predicate<N> booleanNode, Predicate<N> integerNode,
+            Predicate<N> decimalNode, Function<N, String> textValue, Function<N, Boolean> booleanValue,
+            Function<N, Number> numberValue, Function<N, BigDecimal> decimalValue,
+            Function<N, Iterable<Map.Entry<String, N>>> objectEntries, Function<N, Iterable<N>> arrayElements) {
+        return new JsonTreeAdapter<>(nullNode, objectNode, arrayNode, textNode, booleanNode, integerNode, decimalNode,
+                textValue, booleanValue, numberValue, decimalValue, objectEntries, arrayElements);
+    }
 
     /** Marker passed to provider fallback converters for an explicit JSON {@code null} record field. */
     public enum ExplicitNull {
@@ -328,7 +383,15 @@ public final class ModelJsonMapper {
         }
     }
 
-    /** Converts a neutral JSON scalar to the requested Java type when the conversion is provider-independent. */
+    /**
+     * Converts a neutral JSON scalar to the requested Java type when the conversion is provider-independent.
+     * 
+     * @param value    the neutral JSON scalar
+     * @param type     the requested Java type
+     * @param fallback converter for provider-specific scalar values
+     * @return the converted value
+     * @throws IllegalArgumentException if the value cannot be converted to the requested type
+     */
     public static Object convertScalar(Object value, Type type, BiFunction<Object, Type, Object> fallback) {
         if (!(type instanceof Class<?> targetClass))
             return fallback.apply(value, type);
@@ -348,6 +411,12 @@ public final class ModelJsonMapper {
         return fallback.apply(value, type);
     }
 
+    /**
+     * Returns whether a class is an integer type (primitive or boxed).
+     * 
+     * @param targetClass the class to check
+     * @return true if the class is an integer type, false otherwise
+     */
     public static boolean isIntegerType(Class<?> targetClass) {
         return targetClass == int.class || targetClass == Integer.class || targetClass == long.class
                 || targetClass == Long.class || targetClass == byte.class || targetClass == Byte.class
@@ -364,6 +433,14 @@ public final class ModelJsonMapper {
         return exactInteger(value, Short.MIN_VALUE, Short.MAX_VALUE).shortValueExact();
     }
 
+    /**
+     * Converts a neutral JSON number to a BigDecimal representing an exact integer, optionally checking bounds.
+     * 
+     * @param value   the neutral JSON number
+     * @param minimum the minimum allowed value
+     * @param maximum the maximum allowed value
+     * @return the converted BigDecimal
+     */
     public static BigDecimal exactInteger(Object value, Number minimum, Number maximum) {
         Number number = (Number) Objects.requireNonNull(value);
         BigDecimal decimal = number instanceof BigDecimal bigDecimal ? bigDecimal : new BigDecimal(number.toString());
@@ -372,6 +449,68 @@ public final class ModelJsonMapper {
                 || maximum != null && integer.compareTo(BigInteger.valueOf(maximum.longValue())) > 0)
             throw new IllegalArgumentException("Integer is out of range");
         return new BigDecimal(integer);
+    }
+
+    /** Materializes a provider JSON tree in insertion order using only neutral JDK JSON value types. */
+    /**
+     * Converts a provider JSON tree to ordered neutral Java values.
+     *
+     * @param <N>     provider JSON node type
+     * @param node    provider JSON tree node
+     * @param adapter provider tree accessor
+     * @return null, scalar, ordered map, or list representing the JSON value
+     */
+    public static <N> Object toNeutralJsonValue(N node, JsonTreeAdapter<N> adapter) {
+        if (adapter.nullNode().test(node))
+            return null;
+        if (adapter.objectNode().test(node)) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            for (Map.Entry<String, N> entry : adapter.objectEntries().apply(node))
+                result.put(entry.getKey(), toNeutralJsonValue(entry.getValue(), adapter));
+            return result;
+        }
+        if (adapter.arrayNode().test(node)) {
+            List<Object> result = new ArrayList<>();
+            for (N item : adapter.arrayElements().apply(node))
+                result.add(toNeutralJsonValue(item, adapter));
+            return result;
+        }
+        if (adapter.textNode().test(node))
+            return adapter.textValue().apply(node);
+        if (adapter.booleanNode().test(node))
+            return adapter.booleanValue().apply(node);
+        if (adapter.integerNode().test(node))
+            return adapter.numberValue().apply(node);
+        if (adapter.decimalNode().test(node))
+            return adapter.decimalValue().apply(node);
+        return null;
+    }
+
+    /**
+     * Converts a raw JSON value to a record field value.
+     *
+     * @param raw      the raw JSON value
+     * @param type     the type of the record field
+     * @param fallback the fallback function to use if conversion fails
+     * @return the converted record field value
+     */
+    public static Object fromJsonRecordField(Object raw, Type type, BiFunction<Object, Type, Object> fallback) {
+        if (isExplicitNull(raw)) {
+            if (type == IdentityServer.BaseUrl.class)
+                return new IdentityServer.BaseUrl.NoIdentityServer();
+            if (type == PushValue.class)
+                return new PushValue.NullValue();
+            return null;
+        }
+        if (raw == null && type == IdentityServer.BaseUrl.class)
+            return null;
+        if (raw == null && type instanceof ParameterizedType parameterized) {
+            if (parameterized.getRawType() == List.class && parameterized.getActualTypeArguments()[0] == String.class)
+                return List.of();
+            if (parameterized.getRawType() == Map.class)
+                return Map.of();
+        }
+        return fromJsonValue(raw, type, fallback);
     }
 
     private static Object normalizeField(String name, Object value) {
@@ -444,7 +583,12 @@ public final class ModelJsonMapper {
         return order.length() <= 50 && order.chars().allMatch(character -> character >= 0x20 && character <= 0x7e);
     }
 
-    /** Converts a Java component name to its Matrix JSON wire name. */
+    /**
+     * Converts a Java component name to its Matrix JSON wire name.
+     *
+     * @param name the Java component name
+     * @return the corresponding Matrix JSON wire name
+     */
     public static String toWireName(String name) {
         if (name.startsWith("m_") || name.equals("userid") || name.equals("mTz") || name.equals("mTopic")
                 || name.startsWith("sdp")) {
@@ -462,7 +606,12 @@ public final class ModelJsonMapper {
         return wireName.toString();
     }
 
-    /** Returns a special Matrix wire name, or {@code null} when ordinary name conversion applies. */
+    /**
+     * Returns a special Matrix wire name, or {@code null} when ordinary name conversion applies.
+     *
+     * @param componentName the Java component name
+     * @return the corresponding Matrix JSON wire name or {@code null}
+     */
     public static String explicitWireName(String componentName) {
         return switch (componentName) {
         case "homeServer" -> "m.homeserver";

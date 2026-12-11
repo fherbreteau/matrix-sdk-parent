@@ -122,7 +122,14 @@ public final class Jackson3JsonCodec implements JsonCodec {
 
     @Override
     public <T> byte[] serializeToBytes(T value, JsonSerializationMode mode) {
-        return serialize(value, mode).getBytes(StandardCharsets.UTF_8);
+        Objects.requireNonNull(mode, "mode");
+        try {
+            return CanonicalJsonWriter.write(toJsonValue(value), mode).getBytes(StandardCharsets.UTF_8);
+        } catch (CodecMatrixException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw CodecMatrixException.serializationException("Could not serialize JSON value", exception);
+        }
     }
 
     @Override
@@ -308,27 +315,13 @@ public final class Jackson3JsonCodec implements JsonCodec {
     }
 
     private Object convertRecordComponent(Object raw, Type type) {
-        if (ModelJsonMapper.isExplicitNull(raw)) {
-            if (type == IdentityServer.BaseUrl.class)
-                return new IdentityServer.BaseUrl.NoIdentityServer();
-            if (type == PushValue.class)
-                return new PushValue.NullValue();
-            return null;
-        }
-        if (raw == null && type == IdentityServer.BaseUrl.class)
-            return null;
-        if (raw == null && type instanceof ParameterizedType parameterized && parameterized.getRawType() == List.class
-                && parameterized.getActualTypeArguments()[0] == String.class)
-            return List.of();
-        if (raw == null && type instanceof ParameterizedType parameterized && parameterized.getRawType() == Map.class)
-            return Map.of();
-        return ModelJsonMapper.fromJsonValue(raw, type, this::convertRecordValue);
+        return ModelJsonMapper.fromJsonRecordField(raw, type, this::convertRecordValue);
     }
 
     private Object convertRecordValue(Object item, Type targetType) {
-        if (ModelJsonMapper.isExplicitNull(item))
-            return convertRecordComponent(item, targetType);
         try {
+            if (ModelJsonMapper.isExplicitNull(item))
+                return null;
             if (targetType instanceof Class<?> targetClass && targetClass.isRecord() && item instanceof String)
                 return convertScalarRecord(mapper.valueToTree(item), targetClass);
             JsonNode targetNode = mapper.valueToTree(item);
@@ -345,32 +338,20 @@ public final class Jackson3JsonCodec implements JsonCodec {
     }
 
     private Object toJavaValue(JsonNode node) {
-        if (node == null || node.isNull()) {
-            return null;
-        }
-        if (node.isObject()) {
-            Map<String, Object> result = new LinkedHashMap<>();
-            node.properties().forEach(entry -> result.put(entry.getKey(), toJavaValue(entry.getValue())));
-            return result;
-        }
-        if (node.isArray()) {
-            List<Object> result = new ArrayList<>(node.size());
-            node.forEach(item -> result.add(toJavaValue(item)));
-            return result;
-        }
-        if (node.isTextual()) {
-            return node.stringValue();
-        }
-        if (node.isBoolean()) {
-            return node.booleanValue();
-        }
-        if (node.isIntegralNumber()) {
-            return node.numberValue();
-        }
-        if (node.isFloatingPointNumber()) {
-            return node.decimalValue();
-        }
-        return null;
+        return ModelJsonMapper.toNeutralJsonValue(node, JACKSON_TREE_ADAPTER);
+    }
+
+    private static final ModelJsonMapper.JsonTreeAdapter<JsonNode> JACKSON_TREE_ADAPTER = ModelJsonMapper
+            .jsonTreeAdapter(node -> node == null || node.isNull(), JsonNode::isObject, JsonNode::isArray,
+                    JsonNode::isTextual, JsonNode::isBoolean, JsonNode::isIntegralNumber,
+                    JsonNode::isFloatingPointNumber, JsonNode::stringValue, JsonNode::booleanValue,
+                    JsonNode::numberValue, JsonNode::decimalValue, JsonNode::properties,
+                    Jackson3JsonCodec::arrayElements);
+
+    private static Iterable<JsonNode> arrayElements(JsonNode node) {
+        List<JsonNode> values = new ArrayList<>(node.size());
+        node.forEach(values::add);
+        return values;
     }
 
     private Duration parseDuration(String value) {

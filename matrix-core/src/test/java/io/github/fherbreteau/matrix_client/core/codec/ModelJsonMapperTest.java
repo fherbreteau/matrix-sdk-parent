@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ArrayList;
 import java.util.function.BiFunction;
 
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,19 @@ import io.github.fherbreteau.matrix_client.model.push.PushValue;
 
 class ModelJsonMapperTest {
     private record Fixture(String displayName, Map<String, Object> otherProperties) {
+    }
+
+    private record TreeObject(Map<String, Object> values) {
+    }
+
+    private static ModelJsonMapper.JsonTreeAdapter<Object> testTreeAdapter() {
+        return ModelJsonMapper.jsonTreeAdapter(value -> value == null, value -> value instanceof TreeObject,
+                value -> value instanceof List<?>, value -> value instanceof String, value -> value instanceof Boolean,
+                value -> value instanceof Integer, value -> value instanceof BigDecimal, value -> (String) value,
+                value -> (Boolean) value, value -> (Integer) value, value -> (BigDecimal) value,
+                value -> ((TreeObject) value).values().entrySet().stream()
+                        .map(entry -> Map.entry(entry.getKey(), (Object) entry.getValue())).toList(),
+                value -> ((List<?>) value).stream().map(item -> (Object) item).toList());
     }
 
     private record SinglePropertyFixture(String name) {
@@ -104,6 +118,16 @@ class ModelJsonMapperTest {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> ModelJsonMapper.toJsonValue(new InvalidExtrasFixture(Map.of(1, "value"))));
         assertThat(ModelJsonMapper.toJsonValue(new ValidExtrasFixture(null))).isEqualTo(Map.of());
+        assertThat(ModelJsonMapper.toNeutralJsonValue(null, testTreeAdapter())).isNull();
+        assertThat(ModelJsonMapper.toNeutralJsonValue("value", testTreeAdapter())).isEqualTo("value");
+        assertThat(ModelJsonMapper.toNeutralJsonValue(Boolean.TRUE, testTreeAdapter())).isEqualTo(true);
+        assertThat(ModelJsonMapper.toNeutralJsonValue(3, testTreeAdapter())).isEqualTo(3);
+        assertThat(ModelJsonMapper.toNeutralJsonValue(new BigDecimal("1.5"), testTreeAdapter()))
+                .isEqualTo(new BigDecimal("1.5"));
+        assertThat(ModelJsonMapper.toNeutralJsonValue(new TreeObject(Map.of("key", "value")), testTreeAdapter()))
+                .isEqualTo(Map.of("key", "value"));
+        assertThat(ModelJsonMapper.toNeutralJsonValue(List.of("one", "two"), testTreeAdapter()))
+                .isEqualTo(List.of("one", "two"));
     }
 
     @Test

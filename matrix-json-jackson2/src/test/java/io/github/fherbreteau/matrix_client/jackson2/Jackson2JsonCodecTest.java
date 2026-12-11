@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Arrays;
 import java.util.ServiceLoader;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
@@ -125,6 +126,15 @@ class Jackson2JsonCodecTest {
     }
 
     @Test
+    void serializesByteArrayUsingCanonicalWriterAndPreservingErrors() {
+        RecordFixture fixture = new RecordFixture("bytes", Map.of());
+        assertThat(codec.serializeToBytes(fixture))
+                .containsExactly(codec.serialize(fixture).getBytes(StandardCharsets.UTF_8));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.serializeToBytes(new StringBuilder("unsupported")));
+    }
+
+    @Test
     void preservesOrderedNestedMapsForEventContent() {
         String json = "{\"content\":{\"z\":1,\"a\":{\"second\":true,\"first\":null}},"
                 + "\"event_id\":\"$event:example.org\",\"origin_server_ts\":\"2024-01-01T00:00:00Z\","
@@ -148,6 +158,44 @@ class Jackson2JsonCodecTest {
     }
 
     @Test
+    void rejectsDuplicateKeysAndWrapsCodecSerializationAndDeserializationErrors() {
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("{\"a\":1,\"a\":2}", Map.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.serialize(new StringBuilder("unsupported")));
+    }
+
+    @Test
+    void wrapsSerializationFailures() {
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.serialize(UUID.randomUUID()));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.serializeToBytes(UUID.randomUUID()));
+    }
+
+    @Test
+    void materializesEveryNeutralJsonTreeShape() {
+        Map<String, Object> tree = codec.deserialize(
+                "{\"object\":{\"string\":\"value\",\"boolean\":true,\"integer\":1,\"decimal\":1.5,\"null\":null},"
+                        + "\"array\":[\"item\",false,2,2.5,null]}",
+                Map.class);
+
+        Map<?, ?> object = (Map<?, ?>) tree.get("object");
+        assertThat(object.get("string")).isEqualTo("value");
+        assertThat(object.get("boolean")).isEqualTo(true);
+        assertThat(object.get("integer")).isEqualTo(1);
+        assertThat(object.get("decimal")).isEqualTo(new BigDecimal("1.5"));
+        assertThat(object.containsKey("null")).isTrue();
+        assertThat(object.get("null")).isNull();
+        List<?> array = (List<?>) tree.get("array");
+        assertThat(array).hasSize(5);
+        assertThat(array.get(0)).isEqualTo("item");
+        assertThat(array.get(1)).isEqualTo(false);
+        assertThat(array.get(2)).isEqualTo(2);
+        assertThat(array.get(3)).isEqualTo(new BigDecimal("2.5"));
+        assertThat(array.get(4)).isNull();
+    }
+
+    @Test
     void serializesIdentifiersAndCanonicalObjects() {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("b", new RoomId("!room:example.org"));
@@ -165,6 +213,8 @@ class Jackson2JsonCodecTest {
                 .isEqualTo(new RecordFixture("München", Map.of()));
         assertThat(codec.serializeToBytes(new RecordFixture("München", Map.of())))
                 .containsExactly("{\"display_name\":\"München\"}".getBytes(StandardCharsets.UTF_8));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.serializeToBytes(UUID.randomUUID()));
         assertThat(codec.serializeToBytes(Map.of("fraction", 1), JsonSerializationMode.CANONICAL_JSON))
                 .containsExactly("{\"fraction\":1}".getBytes(StandardCharsets.UTF_8));
         Map<String, Object> data = Map.of("fraction", 1.5);
