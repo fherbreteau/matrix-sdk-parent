@@ -18,19 +18,29 @@ public final class CanonicalJsonWriter {
     private CanonicalJsonWriter() {
     }
 
-    /** Writes a JSON tree using request rules, which allow finite fractional values. */
+    /**
+     * Writes a JSON tree using request rules, which allow finite fractional values.
+     * 
+     * @param value the JSON tree to write
+     * @return the JSON string representation of the tree
+     */
     public static String write(Object value) {
         return write(value, JsonSerializationMode.REQUEST);
     }
 
-    /** Writes a JSON tree using the requested value-validation rules. */
+    /**
+     * Writes a JSON tree using the requested value-validation rules.
+     * 
+     * @param value the JSON tree to write
+     * @param mode  the serialization mode
+     * @return the JSON string representation of the tree
+     */
     public static String write(Object value, JsonSerializationMode mode) {
         StringBuilder output = new StringBuilder();
         append(value, output, mode);
         return output.toString();
     }
 
-    @SuppressWarnings("java:S3776")
     private static void append(Object value, StringBuilder output, JsonSerializationMode mode) {
         if (value == null) {
             output.append("null");
@@ -73,7 +83,6 @@ public final class CanonicalJsonWriter {
         }
     }
 
-    @SuppressWarnings("java:S3776")
     private static void appendNumber(Number number, StringBuilder output, JsonSerializationMode mode) {
         BigDecimal decimal;
         try {

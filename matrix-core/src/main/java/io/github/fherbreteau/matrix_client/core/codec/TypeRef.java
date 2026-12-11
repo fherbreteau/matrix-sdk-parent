@@ -90,7 +90,6 @@ public abstract class TypeRef<T> {
         }
     }
 
-    @SuppressWarnings("java:S3776")
     private static boolean containsTypeVariable(Type type) {
         if (type instanceof TypeVariable<?>) {
             return true;

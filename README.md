@@ -18,7 +18,7 @@ User documentation: <https://fherbreteau.github.io/matrix-sdk-parent/> (sources 
 - **Minimal dependencies** — the core relies only on `java.base` and `java.net.http`.
 - **No coupling** with Spring, Reactor, RxJava or Netty.
 - **Synchronous and asynchronous** — blocking API by default (a natural fit for virtual threads), a `CompletableFuture` variant, and background `/sync` processing.
-- **Pluggable JSON** — Jackson 2 is implemented; Jackson 3, Gson and JSON-B providers are planned.
+- **Pluggable JSON** — Jackson 2 and Jackson 3 are implemented; Gson and JSON-B providers are planned.
 - **Pluggable HTTP** — JDK `HttpClient` transport is implemented; OkHttp and Apache HttpClient 5 transports are planned.
 - **Extensible through SPI** — implementations are discovered automatically with `ServiceLoader`, like JDBC drivers or SLF4J providers.
 - **Stable public API** and strict compliance with the Matrix specification.
@@ -33,7 +33,7 @@ matrix-sdk-parent
 ├── matrix-http-okhttp   OkHttp transport (planned)
 ├── matrix-http-apache5  Apache HttpClient 5 transport (planned)
 ├── matrix-json-jackson2 Jackson 2 JSON codec (implemented; strict serialization context pending)
-├── matrix-json-jackson3 Jackson 3 JSON codec (planned)
+├── matrix-json-jackson3 Jackson 3 JSON codec
 ├── matrix-json-gson     Gson JSON codec (planned)
 ├── matrix-json-jsonb    JSON-B JSON codec (planned)
 ├── matrix-test          Shared test tooling
@@ -41,7 +41,7 @@ matrix-sdk-parent
 └── matrix-docs          User documentation (project site on GitHub Pages)
 ```
 
-**Next implementation focus:** `matrix-core` should provide the shared Canonical JSON writer and explicit strict-versus-general serialization context before another codec provider is started. See [the core JSON canonicalization plan](docs/architecture/core-json-canonicalization.md). The existing Jackson 2 codec currently serializes ordinary requests but cannot enforce endpoint-specific strict Canonical JSON numeric rules without that core context.
+**Current codec work:** Jackson 2 and Jackson 3 now use the shared, dependency-free model mapper in `matrix-core`; the Jackson 2 provider note describes its contract and the duplication-reduction follow-up for PR #29 is tracked in [shared JSON model mapping](docs/architecture/shared-json-model-mapping.md). Gson and JSON-B can consider adopting the helper in separate follow-up changes. The remaining event-specific strict Canonical JSON context is tracked in [the core JSON canonicalization plan](docs/architecture/core-json-canonicalization.md).
 
 Dependency graph:
 

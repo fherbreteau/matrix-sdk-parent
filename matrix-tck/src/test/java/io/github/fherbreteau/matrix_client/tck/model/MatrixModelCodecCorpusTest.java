@@ -33,6 +33,8 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.jackson2.Jackson2JsonCodec;
 import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.model.events.ClientEvent;
+import io.github.fherbreteau.matrix_client.model.events.ClientEventWithoutRoomId;
 import io.github.fherbreteau.matrix_client.model.push.PushAction;
 
 /** Exercises public model JSON shapes with the currently implemented codec. */
@@ -92,7 +94,12 @@ class MatrixModelCodecCorpusTest {
             throw new AssertionError("Could not build a JSON fixture for " + type.getName(), exception);
         }
         String json = codec.serialize(value);
-        Object decoded = codec.deserialize(json, TypeRef.of(type));
+        Object decoded;
+        try {
+            decoded = codec.deserialize(json, TypeRef.of(type));
+        } catch (RuntimeException exception) {
+            throw new AssertionError("Could not decode " + type.getName() + " from " + json, exception);
+        }
         assertThat(decoded).as("decode of %s via %s", type.getName(), json).isNotNull();
     }
 
@@ -232,6 +239,8 @@ class MatrixModelCodecCorpusTest {
             }
         }
         if (rawType == Object.class) {
+            if (owner == ClientEvent.class || owner == ClientEventWithoutRoomId.class)
+                return new LinkedHashMap<String, Object>();
             return new LinkedHashMap<>();
         }
         if (rawType.isInterface() || Modifier.isAbstract(rawType.getModifiers())) {
