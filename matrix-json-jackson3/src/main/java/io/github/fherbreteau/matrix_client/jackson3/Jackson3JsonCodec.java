@@ -236,7 +236,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
     private Duration convertDuration(JsonNode node) {
         return node.isNumber() ? Duration.ofMillis(
                 ModelJsonMapper.exactInteger(toJavaValue(node), Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
-                : parseDuration(node.asText());
+                : ModelJsonMapper.parseDuration(node.asText());
     }
 
     private Object convertEnum(JsonNode node, Class<?> targetClass) {
@@ -352,14 +352,6 @@ public final class Jackson3JsonCodec implements JsonCodec {
         List<JsonNode> values = new ArrayList<>(node.size());
         node.forEach(values::add);
         return values;
-    }
-
-    private Duration parseDuration(String value) {
-        try {
-            return Duration.ofMillis(Long.parseLong(value));
-        } catch (NumberFormatException ignored) {
-            return Duration.parse(value);
-        }
     }
 
     private ObjectMapper createMapper() {

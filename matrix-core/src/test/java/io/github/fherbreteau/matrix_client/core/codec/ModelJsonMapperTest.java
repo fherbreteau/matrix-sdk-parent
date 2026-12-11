@@ -426,6 +426,8 @@ class ModelJsonMapperTest {
 
     @Test
     void convertsScalarCollectionsAndTemporalValues() {
+        assertThat(ModelJsonMapper.parseDuration("123")).isEqualTo(Duration.ofMillis(123));
+        assertThat(ModelJsonMapper.parseDuration("PT2S")).isEqualTo(Duration.ofSeconds(2));
         assertThat(ModelJsonMapper.toJsonValue(new ScalarIdentifier("identifier"))).isEqualTo("identifier");
         assertThat(ModelJsonMapper.toJsonValue(new SinglePropertyFixture("name"))).isEqualTo("name");
         assertThat(ModelJsonMapper.toJsonValue(new NonPublicIdentifier("hidden"))).isEqualTo("hidden");

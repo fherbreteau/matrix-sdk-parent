@@ -91,10 +91,16 @@ public final class ModelJsonMapper {
 
     /** Marker passed to provider fallback converters for an explicit JSON {@code null} record field. */
     public enum ExplicitNull {
+        /** The singleton marker instance. */
         INSTANCE
     }
 
-    /** Returns whether a value is the marker used for an explicitly present JSON {@code null}. */
+    /**
+     * Returns whether a value is the marker used for an explicitly present JSON {@code null}.
+     *
+     * @param value the value to inspect
+     * @return whether the value is the explicit-null marker
+     */
     public static boolean isExplicitNull(Object value) {
         return value == ExplicitNull.INSTANCE;
     }
@@ -434,8 +440,22 @@ public final class ModelJsonMapper {
     }
 
     /**
+     * Parses a duration represented as a millisecond count or as an ISO-8601 duration.
+     *
+     * @param value the millisecond count or ISO-8601 duration
+     * @return the parsed duration
+     */
+    public static Duration parseDuration(String value) {
+        try {
+            return Duration.ofMillis(Long.parseLong(value));
+        } catch (NumberFormatException ignored) {
+            return Duration.parse(value);
+        }
+    }
+
+    /**
      * Converts a neutral JSON number to a BigDecimal representing an exact integer, optionally checking bounds.
-     * 
+     *
      * @param value   the neutral JSON number
      * @param minimum the minimum allowed value
      * @param maximum the maximum allowed value

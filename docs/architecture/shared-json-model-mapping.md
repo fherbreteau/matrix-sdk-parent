@@ -27,6 +27,7 @@ The shared mapper is responsible for:
 - flattening `otherProperties` and `other` record components into the containing JSON object;
 - converting neutral maps into SDK records through a provider-supplied fallback for scalar and provider-specific values;
 - recursively converting neutral JSON values into parameterized collections, maps, arrays, and nested records, leaving provider-specific scalar conversion to the fallback;
+- parsing duration strings as either millisecond counts or ISO-8601 durations consistently across providers;
 - applying shared exact-integer validation for bounded integer targets;
 - assigning unknown keys to `otherProperties`/`other` where the record exposes such a component.
 
