@@ -53,7 +53,6 @@ public final class RawEventContentConverter {
         }
     }
 
-    @SuppressWarnings("java:S3776")
     private Object convertValue(Object value, Type target) throws ReflectiveOperationException {
         if (target instanceof ParameterizedType parameterized) {
             if (value == null)
@@ -218,7 +217,6 @@ public final class RawEventContentConverter {
         throw new IllegalArgumentException("Value does not fit " + type.getSimpleName());
     }
 
-    @SuppressWarnings("java:S3776")
     private Object convertRecord(Map<?, ?> values, Class<?> type) throws ReflectiveOperationException {
         RecordComponent[] components = type.getRecordComponents();
         Class<?>[] parameterTypes = new Class<?>[components.length];
