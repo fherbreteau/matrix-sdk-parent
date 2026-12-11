@@ -329,7 +329,6 @@ public final class ModelJsonMapper {
     }
 
     /** Converts a neutral JSON scalar to the requested Java type when the conversion is provider-independent. */
-    /** Converts a neutral JSON scalar to the requested Java type when the conversion is provider-independent. */
     public static Object convertScalar(Object value, Type type, BiFunction<Object, Type, Object> fallback) {
         if (!(type instanceof Class<?> targetClass))
             return fallback.apply(value, type);

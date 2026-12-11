@@ -165,11 +165,7 @@ public final class Jackson2JsonCodec implements JsonCodec {
                 }
                 return node.textValue();
             }
-            if (ModelJsonMapper.isIntegerType(targetClass))
-                return ModelJsonMapper.convertScalar(toJavaValue(node), targetClass, this::convertProviderScalar);
-            if (targetClass == int.class || targetClass == Integer.class || targetClass == long.class
-                    || targetClass == Long.class || targetClass == byte.class || targetClass == Byte.class
-                    || targetClass == short.class || targetClass == Short.class || targetClass == BigInteger.class
+            if (ModelJsonMapper.isIntegerType(targetClass) || targetClass == BigInteger.class
                     || targetClass == BigDecimal.class || targetClass == boolean.class || targetClass == Boolean.class)
                 return ModelJsonMapper.convertScalar(toJavaValue(node), targetClass, this::convertProviderScalar);
             if (targetClass == double.class || targetClass == Double.class)

@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Duration;
 import java.net.URI;
 import java.time.Instant;
@@ -318,6 +319,22 @@ class ModelJsonMapperTest {
                 .isEqualTo(new RoomId("!room:example.org"));
         assertThat(ModelJsonMapper.fromJsonValue("value", SimpleRecord.class, fallback))
                 .isEqualTo(new SimpleRecord("value"));
+        assertThat(ModelJsonMapper.convertScalar("value", String.class, fallback)).isEqualTo("value");
+        assertThat(ModelJsonMapper.convertScalar("!room:example.org", RoomId.class, fallback))
+                .isEqualTo(new RoomId("!room:example.org"));
+        assertThat(ModelJsonMapper.convertScalar("value", List.class, fallback)).isEqualTo("value");
+        assertThat(ModelJsonMapper.convertScalar(Boolean.TRUE, Boolean.class, fallback)).isEqualTo(true);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelJsonMapper.convertScalar("true", Boolean.class, fallback));
+        assertThat(ModelJsonMapper.convertScalar(new BigDecimal("2"), Integer.class, fallback)).isEqualTo(2);
+        assertThat(ModelJsonMapper.convertScalar(3, Long.class, fallback)).isEqualTo(3L);
+        assertThat(ModelJsonMapper.convertScalar(4, Byte.class, fallback)).isEqualTo((byte) 4);
+        assertThat(ModelJsonMapper.convertScalar(5, Short.class, fallback)).isEqualTo((short) 5);
+        assertThat(ModelJsonMapper.convertScalar(7, BigInteger.class, fallback)).isEqualTo(BigInteger.valueOf(7));
+        assertThat(ModelJsonMapper.convertScalar(2, BigDecimal.class, fallback)).isEqualTo(new BigDecimal("2"));
+        assertThat(ModelJsonMapper.convertScalar(null, Type.class, fallback)).isNull();
+        assertThatExceptionOfType(ClassCastException.class)
+                .isThrownBy(() -> ModelJsonMapper.convertScalar("not-a-number", Integer.class, fallback));
         assertThat(ModelJsonMapper.fromJsonValue("value", PushValue.class, fallback))
                 .isEqualTo(new PushValue.StringValue("value"));
         assertThat(ModelJsonMapper.fromJsonValue(Boolean.TRUE, PushValue.class, fallback))
