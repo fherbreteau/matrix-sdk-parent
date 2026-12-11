@@ -310,10 +310,20 @@ class ModelJsonMapperTest {
         assertThat(convertedEvent).isEqualTo(new EventContentFixture(eventContent));
         assertThat(ModelJsonMapper.fromJsonValue(List.of("!one:example.org"), RoomId[].class, fallback))
                 .isEqualTo(new RoomId[] { new RoomId("!one:example.org") });
+        assertThat(ModelJsonMapper.fromJsonValue(List.of("!one:example.org"), new TypeRef<RoomId[]>() {
+        }.type(), fallback)).isEqualTo(new RoomId[] { new RoomId("!one:example.org") });
+        assertThat(ModelJsonMapper.fromJsonValue(List.of("one", "two"), new TypeRef<String[]>() {
+        }.type(), fallback)).isEqualTo(new String[] { "one", "two" });
         assertThat(ModelJsonMapper.fromJsonValue("!room:example.org", RoomId.class, fallback))
                 .isEqualTo(new RoomId("!room:example.org"));
         assertThat(ModelJsonMapper.fromJsonValue("value", SimpleRecord.class, fallback))
                 .isEqualTo(new SimpleRecord("value"));
+        assertThat(ModelJsonMapper.fromJsonValue("value", PushValue.class, fallback))
+                .isEqualTo(new PushValue.StringValue("value"));
+        assertThat(ModelJsonMapper.fromJsonValue(Boolean.TRUE, PushValue.class, fallback))
+                .isEqualTo(new PushValue.BooleanValue(true));
+        assertThat(ModelJsonMapper.fromJsonValue(1, PushValue.class, fallback))
+                .isEqualTo(new PushValue.IntegerValue(1));
         assertThat(ModelJsonMapper.fromJsonValue("value", Object.class, fallback)).isEqualTo("value");
         Map<String, Object> explicitNullUnions = new LinkedHashMap<>();
         explicitNullUnions.put("base_url", null);
@@ -331,6 +341,17 @@ class ModelJsonMapperTest {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> ModelJsonMapper.fromJsonValue(List.of("x"), new TypeRef<Map<String, String>>() {
                 }.type(), fallback));
+        assertThat(ModelJsonMapper.fromJsonValue(List.of("x", "y"), new TypeRef<java.util.Collection<String>>() {
+        }.type(), fallback)).isEqualTo(List.of("x", "y"));
+        assertThat(ModelJsonMapper.fromJsonValue(Map.of("one", 1), new TypeRef<Map<String, Integer>>() {
+        }.type(), fallback)).isEqualTo(Map.of("one", 1));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelJsonMapper.fromJsonValue(Map.of("x", 1), new TypeRef<List<String>>() {
+                }.type(), fallback));
+        assertThat((Object[]) ModelJsonMapper.fromJsonValue(List.of(List.of("one"), List.of("two")),
+                new TypeRef<List<String>[]>() {
+                }.type(), fallback)).containsExactly(List.of("one"), List.of("two"));
+        assertThat(ModelJsonMapper.fromJsonValue("not a record", Fixture.class, fallback)).isEqualTo("not a record");
         assertThat(ModelJsonMapper.exactInteger(new BigDecimal("5.0"), 0, 10)).isEqualByComparingTo("5");
         assertThatExceptionOfType(ArithmeticException.class)
                 .isThrownBy(() -> ModelJsonMapper.exactInteger(1.5, null, null));

@@ -164,6 +164,15 @@ public final class Jackson3JsonCodec implements JsonCodec {
         return type == PushValue.class ? new PushValue.NullValue() : null;
     }
 
+    private Object convertProviderScalar(Object value, Type type) {
+        JsonNode node = mapper.valueToTree(value);
+        try {
+            return convert(node, type);
+        } catch (ReflectiveOperationException | IOException exception) {
+            throw new RuntimeException(exception);
+        }
+    }
+
     private Object convertClass(JsonNode node, Class<?> targetClass) throws ReflectiveOperationException, IOException {
         if (targetClass == Object.class)
             return toJavaValue(node);
@@ -171,25 +180,13 @@ public final class Jackson3JsonCodec implements JsonCodec {
             return node.stringValue();
         if (targetClass.isRecord() && node.isTextual())
             return convertScalarRecord(node, targetClass);
-        if (targetClass == int.class || targetClass == Integer.class)
-            return ModelJsonMapper.exactInteger(toJavaValue(node), Integer.MIN_VALUE, Integer.MAX_VALUE)
-                    .intValueExact();
-        if (targetClass == long.class || targetClass == Long.class)
-            return ModelJsonMapper.exactInteger(toJavaValue(node), Long.MIN_VALUE, Long.MAX_VALUE).longValueExact();
         if (targetClass == double.class || targetClass == Double.class)
             return node.doubleValue();
-        if (targetClass == boolean.class || targetClass == Boolean.class)
-            return node.booleanValue();
-        if (targetClass == byte.class || targetClass == Byte.class)
-            return ModelJsonMapper.exactInteger(toJavaValue(node), Byte.MIN_VALUE, Byte.MAX_VALUE).byteValueExact();
-        if (targetClass == short.class || targetClass == Short.class)
-            return ModelJsonMapper.exactInteger(toJavaValue(node), Short.MIN_VALUE, Short.MAX_VALUE).shortValueExact();
         if (targetClass == float.class || targetClass == Float.class)
             return node.floatValue();
-        if (targetClass == BigInteger.class)
-            return ModelJsonMapper.exactInteger(toJavaValue(node), null, null).toBigIntegerExact();
-        if (targetClass == BigDecimal.class)
-            return node.decimalValue();
+        if (ModelJsonMapper.isIntegerType(targetClass) || targetClass == BigInteger.class
+                || targetClass == BigDecimal.class || targetClass == boolean.class || targetClass == Boolean.class)
+            return ModelJsonMapper.convertScalar(toJavaValue(node), targetClass, this::convertProviderScalar);
         if (targetClass == URI.class)
             return convertUri(node);
         if (targetClass == Instant.class)

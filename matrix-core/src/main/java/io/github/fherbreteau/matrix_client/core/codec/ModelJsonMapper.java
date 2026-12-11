@@ -225,56 +225,95 @@ public final class ModelJsonMapper {
             return fallback.apply(value, type);
         if (value == null)
             return null;
-        if (type instanceof Class<?> targetClass) {
-            if (targetClass == Object.class)
-                return value;
-            if (targetClass.isRecord() && targetClass.getRecordComponents().length == 1
-                    && targetClass.getRecordComponents()[0].getType() == String.class && value instanceof String text)
-                return constructScalarRecord(targetClass, text);
-            if (targetClass.isInstance(value))
-                return value;
-            if (targetClass == PushValue.class && value instanceof String text)
-                return new PushValue.StringValue(text);
-            if (targetClass == PushValue.class && value instanceof Boolean bool)
-                return new PushValue.BooleanValue(bool);
-            if (targetClass == PushValue.class && value instanceof Number number)
-                return new PushValue.IntegerValue(number.longValue());
-            if (targetClass.isRecord() && value instanceof Map<?, ?> map)
-                return fromJsonRecord(map, targetClass, fallback);
-            if (targetClass.isArray() && value instanceof List<?> list) {
-                Class<?> componentType = targetClass.getComponentType();
-                Object array = Array.newInstance(componentType, list.size());
-                for (int index = 0; index < list.size(); index++)
-                    Array.set(array, index, fromJsonValue(list.get(index), componentType, fallback));
-                return array;
-            }
-            return fallback.apply(value, type);
-        }
-        if (type instanceof ParameterizedType parameterized) {
-            Type raw = parameterized.getRawType();
-            Type[] arguments = parameterized.getActualTypeArguments();
-            if (raw == List.class || raw == java.util.Collection.class) {
-                if (!(value instanceof List<?> values))
-                    throw new IllegalArgumentException("Expected a JSON array");
-                return List.copyOf(values.stream().map(item -> fromJsonValue(item, arguments[0], fallback)).toList());
-            }
-            if (raw == Map.class) {
-                if (!(value instanceof Map<?, ?> values))
-                    throw new IllegalArgumentException("Expected a JSON object");
-                Map<Object, Object> converted = new LinkedHashMap<>();
-                values.forEach((key, item) -> converted.put(fromJsonValue(key, arguments[0], fallback),
-                        fromJsonValue(item, arguments[1], fallback)));
-                return converted;
-            }
-        }
-        if (type instanceof GenericArrayType arrayType && value instanceof List<?> values) {
-            Type componentType = arrayType.getGenericComponentType();
-            Object[] converted = new Object[values.size()];
-            for (int index = 0; index < values.size(); index++)
-                converted[index] = fromJsonValue(values.get(index), componentType, fallback);
-            return converted;
-        }
+        if (type instanceof Class<?> targetClass)
+            return fromJsonClass(value, targetClass, fallback);
+        if (type instanceof ParameterizedType parameterized)
+            return fromJsonParameterized(value, parameterized, fallback);
+        if (type instanceof GenericArrayType arrayType && value instanceof List<?> values)
+            return fromJsonGenericArray(values, arrayType, fallback);
         return fallback.apply(value, type);
+    }
+
+    private static Object fromJsonClass(Object value, Class<?> targetClass, BiFunction<Object, Type, Object> fallback) {
+        if (targetClass == Object.class)
+            return value;
+        if (targetClass.isRecord() && isStringRecord(targetClass) && value instanceof String text)
+            return constructScalarRecord(targetClass, text);
+        if (targetClass == PushValue.class && isPushValueScalar(value))
+            return pushValue(value);
+        if (targetClass.isInstance(value))
+            return value;
+        if (targetClass.isRecord() && value instanceof Map<?, ?> map)
+            return fromJsonRecord(map, targetClass, fallback);
+        if (targetClass.isArray() && value instanceof List<?> list)
+            return fromJsonArray(list, targetClass.getComponentType(), fallback);
+        return fallback.apply(value, targetClass);
+    }
+
+    private static boolean isStringRecord(Class<?> targetClass) {
+        RecordComponent[] components = targetClass.getRecordComponents();
+        return components.length == 1 && components[0].getType() == String.class;
+    }
+
+    private static boolean isPushValueScalar(Object value) {
+        return value instanceof String || value instanceof Boolean || value instanceof Number;
+    }
+
+    private static Object pushValue(Object value) {
+        if (value instanceof String text)
+            return new PushValue.StringValue(text);
+        if (value instanceof Boolean bool)
+            return new PushValue.BooleanValue(bool);
+        return new PushValue.IntegerValue(((Number) value).longValue());
+    }
+
+    private static Object fromJsonArray(List<?> values, Class<?> componentType,
+            BiFunction<Object, Type, Object> fallback) {
+        Object array = Array.newInstance(componentType, values.size());
+        for (int index = 0; index < values.size(); index++)
+            Array.set(array, index, fromJsonValue(values.get(index), componentType, fallback));
+        return array;
+    }
+
+    private static Object fromJsonGenericArray(List<?> values, GenericArrayType arrayType,
+            BiFunction<Object, Type, Object> fallback) {
+        Type componentType = arrayType.getGenericComponentType();
+        return fromJsonArray(values, componentType, fallback);
+    }
+
+    private static Object fromJsonArray(List<?> values, Type componentType, BiFunction<Object, Type, Object> fallback) {
+        Object[] converted = new Object[values.size()];
+        for (int index = 0; index < values.size(); index++)
+            converted[index] = fromJsonValue(values.get(index), componentType, fallback);
+        return converted;
+    }
+
+    private static Object fromJsonParameterized(Object value, ParameterizedType parameterized,
+            BiFunction<Object, Type, Object> fallback) {
+        Type raw = parameterized.getRawType();
+        Type[] arguments = parameterized.getActualTypeArguments();
+        if (raw == List.class || raw == java.util.Collection.class)
+            return fromJsonList(value, arguments[0], fallback);
+        if (raw == Map.class)
+            return fromJsonMap(value, arguments, fallback);
+        return fallback.apply(value, parameterized);
+    }
+
+    private static List<Object> fromJsonList(Object value, Type elementType,
+            BiFunction<Object, Type, Object> fallback) {
+        if (!(value instanceof List<?> values))
+            throw new IllegalArgumentException("Expected a JSON array");
+        return List.copyOf(values.stream().map(item -> fromJsonValue(item, elementType, fallback)).toList());
+    }
+
+    private static Map<Object, Object> fromJsonMap(Object value, Type[] arguments,
+            BiFunction<Object, Type, Object> fallback) {
+        if (!(value instanceof Map<?, ?> values))
+            throw new IllegalArgumentException("Expected a JSON object");
+        Map<Object, Object> converted = new LinkedHashMap<>();
+        values.forEach((key, item) -> converted.put(fromJsonValue(key, arguments[0], fallback),
+                fromJsonValue(item, arguments[1], fallback)));
+        return converted;
     }
 
     @SuppressWarnings("java:S3011")
@@ -289,7 +328,43 @@ public final class ModelJsonMapper {
         }
     }
 
-    /** Converts a neutral JSON number to an exact bounded integer. */
+    /** Converts a neutral JSON scalar to the requested Java type when the conversion is provider-independent. */
+    /** Converts a neutral JSON scalar to the requested Java type when the conversion is provider-independent. */
+    public static Object convertScalar(Object value, Type type, BiFunction<Object, Type, Object> fallback) {
+        if (!(type instanceof Class<?> targetClass))
+            return fallback.apply(value, type);
+        if (targetClass == String.class && value instanceof String)
+            return value;
+        if (targetClass == boolean.class || targetClass == Boolean.class) {
+            if (value instanceof Boolean)
+                return value;
+            throw new IllegalArgumentException("Expected a boolean");
+        }
+        if (isIntegerType(targetClass))
+            return convertInteger(value, targetClass);
+        if (targetClass == BigDecimal.class && value instanceof Number number)
+            return number instanceof BigDecimal ? number : new BigDecimal(number.toString());
+        if (targetClass == BigInteger.class)
+            return exactInteger(value, null, null).toBigIntegerExact();
+        return fallback.apply(value, type);
+    }
+
+    public static boolean isIntegerType(Class<?> targetClass) {
+        return targetClass == int.class || targetClass == Integer.class || targetClass == long.class
+                || targetClass == Long.class || targetClass == byte.class || targetClass == Byte.class
+                || targetClass == short.class || targetClass == Short.class;
+    }
+
+    private static Object convertInteger(Object value, Class<?> targetClass) {
+        if (targetClass == int.class || targetClass == Integer.class)
+            return exactInteger(value, Integer.MIN_VALUE, Integer.MAX_VALUE).intValueExact();
+        if (targetClass == long.class || targetClass == Long.class)
+            return exactInteger(value, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact();
+        if (targetClass == byte.class || targetClass == Byte.class)
+            return exactInteger(value, Byte.MIN_VALUE, Byte.MAX_VALUE).byteValueExact();
+        return exactInteger(value, Short.MIN_VALUE, Short.MAX_VALUE).shortValueExact();
+    }
+
     public static BigDecimal exactInteger(Object value, Number minimum, Number maximum) {
         Number number = (Number) Objects.requireNonNull(value);
         BigDecimal decimal = number instanceof BigDecimal bigDecimal ? bigDecimal : new BigDecimal(number.toString());

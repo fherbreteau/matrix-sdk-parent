@@ -377,6 +377,10 @@ class Jackson3Jackson3JsonCodecTest {
         assertThat(codec.deserialize("[1,2]", Object.class)).isEqualTo(List.of(1, 2));
         assertThat(codec.deserialize("1.5", Object.class)).isInstanceOf(Number.class);
         assertThat(codec.deserialize("\"value\"", Object.class)).isEqualTo("value");
+        assertThat(codec.deserialize("{}", new TypeRef<Map<String, Object>>() {
+        })).isEmpty();
+        assertThat(codec.deserialize("{\"one\":\"value\"}", new TypeRef<Map<String, String>>() {
+        })).containsEntry("one", "value");
         assertThat(codec.deserialize("true", Object.class)).isEqualTo(true);
         assertThat(codec.deserialize("[1,2]", Integer[].class)).containsExactly(1, 2);
         assertThat(codec.deserialize("[\"first\",\"second\"]", String[].class)).containsExactly("first", "second");
@@ -387,6 +391,9 @@ class Jackson3Jackson3JsonCodecTest {
         assertThat(codec.deserialize("{\"one\":1}", new TypeRef<Map<String, Integer>>() {
         })).containsEntry("one", 1);
         assertThat(codec.deserialize("\"v1\"", CallVersion.class)).isEqualTo(new CallVersion.StringVersion("v1"));
+        assertThat(codec.deserialize("2", CallVersion.class)).isEqualTo(new CallVersion.IntegerVersion(2));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("true", CallVersion.class));
         assertThat(codec.deserialize("\"text\"", PushValue.class)).isEqualTo(new PushValue.StringValue("text"));
         assertThat(codec.deserialize("true", PushValue.class)).isEqualTo(new PushValue.BooleanValue(true));
         assertThat(codec.deserialize("1", PushValue.class)).isEqualTo(new PushValue.IntegerValue(1));

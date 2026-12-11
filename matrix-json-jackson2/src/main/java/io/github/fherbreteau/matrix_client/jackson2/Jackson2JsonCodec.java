@@ -132,6 +132,15 @@ public final class Jackson2JsonCodec implements JsonCodec {
         }
     }
 
+    private Object convertProviderScalar(Object value, Type type) {
+        JsonNode node = mapper.valueToTree(value);
+        try {
+            return convert(node, type);
+        } catch (ReflectiveOperationException | IOException exception) {
+            throw new RuntimeException(exception);
+        }
+    }
+
     @SuppressWarnings("java:S3011")
     private Object convert(JsonNode node, Type type) throws ReflectiveOperationException, IOException {
         if (ModelJsonMapper.isExplicitNull(node)) {
@@ -156,41 +165,17 @@ public final class Jackson2JsonCodec implements JsonCodec {
                 }
                 return node.textValue();
             }
-            if (targetClass == int.class || targetClass == Integer.class) {
-                return ModelJsonMapper.exactInteger(toJavaValue(node), Integer.MIN_VALUE, Integer.MAX_VALUE)
-                        .intValueExact();
-            }
-            if (targetClass == long.class || targetClass == Long.class) {
-                return ModelJsonMapper.exactInteger(toJavaValue(node), Long.MIN_VALUE, Long.MAX_VALUE).longValueExact();
-            }
-            if (targetClass == double.class || targetClass == Double.class) {
-                if (!node.isNumber()) {
-                    throw new IllegalArgumentException("Expected a number");
-                }
+            if (ModelJsonMapper.isIntegerType(targetClass))
+                return ModelJsonMapper.convertScalar(toJavaValue(node), targetClass, this::convertProviderScalar);
+            if (targetClass == int.class || targetClass == Integer.class || targetClass == long.class
+                    || targetClass == Long.class || targetClass == byte.class || targetClass == Byte.class
+                    || targetClass == short.class || targetClass == Short.class || targetClass == BigInteger.class
+                    || targetClass == BigDecimal.class || targetClass == boolean.class || targetClass == Boolean.class)
+                return ModelJsonMapper.convertScalar(toJavaValue(node), targetClass, this::convertProviderScalar);
+            if (targetClass == double.class || targetClass == Double.class)
                 return node.doubleValue();
-            }
-            if (targetClass == boolean.class || targetClass == Boolean.class) {
-                if (!node.isBoolean()) {
-                    throw new IllegalArgumentException("Expected a boolean");
-                }
-                return node.booleanValue();
-            }
-            if (targetClass == byte.class || targetClass == Byte.class) {
-                return ModelJsonMapper.exactInteger(toJavaValue(node), Byte.MIN_VALUE, Byte.MAX_VALUE).byteValueExact();
-            }
-            if (targetClass == short.class || targetClass == Short.class) {
-                return ModelJsonMapper.exactInteger(toJavaValue(node), Short.MIN_VALUE, Short.MAX_VALUE)
-                        .shortValueExact();
-            }
-            if (targetClass == float.class || targetClass == Float.class) {
+            if (targetClass == float.class || targetClass == Float.class)
                 return node.floatValue();
-            }
-            if (targetClass == BigInteger.class) {
-                return ModelJsonMapper.exactInteger(toJavaValue(node), null, null).toBigIntegerExact();
-            }
-            if (targetClass == BigDecimal.class) {
-                return node.decimalValue();
-            }
             if (targetClass == URI.class) {
                 if (!node.isTextual()) {
                     throw new IllegalArgumentException("Expected a URI string");
