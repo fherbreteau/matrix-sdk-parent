@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.time.Duration;
+import java.net.URI;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,10 +16,67 @@ import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.model.RoomId;
+import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
+import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.space.SpaceChild;
 
 class ModelJsonMapperTest {
     private record Fixture(String displayName, Map<String, Object> otherProperties) {
+    }
+
+    private record SinglePropertyFixture(String name) {
+    }
+
+    private record NumberPropertyFixture(Integer number) {
+    }
+
+    private record AlternateFixture(String displayName) {
+    }
+
+    private record NonPublicIdentifier(String value) {
+    }
+
+    private record InvalidExtrasFixture(Map<?, ?> otherProperties) {
+    }
+
+    private record ValidExtrasFixture(Map<String, Object> otherProperties) {
+    }
+
+    private record RejectingFixture(String value) {
+        private RejectingFixture {
+            if (value.equals("reject"))
+                throw new IllegalArgumentException("rejected fixture value");
+        }
+    }
+
+    private record ConvertibleFixture(IdentityServer.BaseUrl baseUrl) {
+    }
+
+    private record IdentityServerNameFixture(String identityServer) {
+    }
+
+    private record IdentityServerUrlFixture(IdentityServer.BaseUrl baseUrl) {
+    }
+
+    private record DiscoveryIdentityFixture(ServerDiscoveryInformation.IdentityServerInfo identityServer) {
+    }
+
+    private record AnotherDiscoveryIdentityFixture(ServerDiscoveryInformation.IdentityServerInfo identityServer,
+            Map<String, Object> otherProperties) {
+    }
+
+    private record NormalizedFixture(List<String> via) {
+    }
+
+    private record ScalarIdentifier(String value) {
+    }
+
+    private static Object convertValue(Object value, Type type) {
+        if (ModelJsonMapper.isExplicitNull(value))
+            return type == String.class ? "" : null;
+        if (value instanceof String text && type == String.class)
+            return text;
+        return value;
     }
 
     @Test
@@ -36,6 +94,9 @@ class ModelJsonMapperTest {
     @Test
     void rejectsNonStringMapKeys() {
         assertThatIllegalArgumentException().isThrownBy(() -> ModelJsonMapper.toJsonValue(Map.of(1, "value")));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelJsonMapper.toJsonValue(new InvalidExtrasFixture(Map.of(1, "value"))));
+        assertThat(ModelJsonMapper.toJsonValue(new ValidExtrasFixture(null))).isEqualTo(Map.of());
     }
 
     @Test
@@ -43,11 +104,89 @@ class ModelJsonMapperTest {
         Map<String, Object> source = new LinkedHashMap<>();
         source.put("display_name", "Alice");
         source.put("unknown", "extra");
-        BiFunction<Object, Type, Object> fallback = (value, type) -> value;
+        BiFunction<Object, Type, Object> fallback = ModelJsonMapperTest::convertValue;
 
         Object mapped = ModelJsonMapper.fromJsonRecord(source, Fixture.class, fallback);
 
         assertThat(mapped).isEqualTo(new Fixture("Alice", Map.of("unknown", "extra")));
+        assertThat(ModelJsonMapper.fromJsonRecord(Map.of("displayName", "Bob"), Fixture.class, fallback))
+                .isEqualTo(new Fixture("Bob", Map.of()));
+        assertThatIllegalArgumentException().isThrownBy(() -> ModelJsonMapper.fromJsonRecord(Map.of("value", "reject"),
+                RejectingFixture.class, (value, type) -> value));
+        assertThat(ModelJsonMapper.fromJsonRecord(Map.of("number", 3), NumberPropertyFixture.class,
+                (value, type) -> value)).isEqualTo(new NumberPropertyFixture(3));
+        assertThat(ModelJsonMapper.fromJsonRecord(Map.of("display_name", "Carol"), AlternateFixture.class, fallback))
+                .isEqualTo(new AlternateFixture("Carol"));
+        Map<String, Object> nonStringIdentityBaseUrl = new LinkedHashMap<>();
+        nonStringIdentityBaseUrl.put("base_url", 123);
+        assertThat(
+                ModelJsonMapper.fromJsonRecord(nonStringIdentityBaseUrl, IdentityServer.class, (value, type) -> null))
+                .isEqualTo(new IdentityServer(null, Map.of("base_url", 123)));
+        Map<String, Object> explicitNullIdentityBaseUrl = new LinkedHashMap<>();
+        explicitNullIdentityBaseUrl.put("base_url", null);
+        assertThat(ModelJsonMapper.fromJsonRecord(explicitNullIdentityBaseUrl, IdentityServer.class,
+                (value, type) -> new IdentityServer.BaseUrl.NoIdentityServer()))
+                .isEqualTo(new IdentityServer(new IdentityServer.BaseUrl.NoIdentityServer(), Map.of()));
+        assertThat(ModelJsonMapper.fromJsonRecord(Map.of("base_url", "not-a-url"), ConvertibleFixture.class,
+                (value, type) -> new IdentityServer.BaseUrl.Url(URI.create((String) value))))
+                .isEqualTo(new ConvertibleFixture(new IdentityServer.BaseUrl.Url(URI.create("not-a-url"))));
+        Map<String, Object> absentIdentityServer = new LinkedHashMap<>();
+        absentIdentityServer.put("base_url", null);
+        assertThat(ModelJsonMapper.fromJsonRecord(absentIdentityServer, IdentityServerUrlFixture.class,
+                (value, type) -> null)).isEqualTo(new IdentityServerUrlFixture(null));
+        var identityPreference = ModelJsonMapper.fromJsonRecord(absentIdentityServer, IdentityServer.class,
+                (value, type) -> new IdentityServer.BaseUrl.NoIdentityServer());
+        assertThat(((IdentityServer) identityPreference).baseUrl())
+                .isEqualTo(new IdentityServer.BaseUrl.NoIdentityServer());
+        assertThat(ModelJsonMapper.fromJsonRecord(Map.of(), DiscoveryIdentityFixture.class, (value, type) -> value))
+                .isEqualTo(new DiscoveryIdentityFixture(null));
+        assertThat(ModelJsonMapper.fromJsonRecord(Map.of("identityServer", "url"), IdentityServerNameFixture.class,
+                (value, type) -> value)).isEqualTo(new IdentityServerNameFixture("url"));
+        assertThat(ModelJsonMapper.fromJsonRecord(Map.of(), IdentityServerNameFixture.class, (value, type) -> value))
+                .isEqualTo(new IdentityServerNameFixture(null));
+        Map<String, Object> homeserverInfo = new LinkedHashMap<>();
+        homeserverInfo.put("m.homeserver", "hs");
+        var discoveryIdentity = ModelJsonMapper.fromJsonRecord(homeserverInfo, DiscoveryIdentityFixture.class,
+                (value, type) -> null);
+        assertThat(discoveryIdentity).isEqualTo(new DiscoveryIdentityFixture(null));
+        assertThat(ModelJsonMapper.fromJsonRecord(Map.of("m.identity_server", "url"), DiscoveryIdentityFixture.class,
+                (value, type) -> new ServerDiscoveryInformation.IdentityServerInfo(URI.create((String) value))))
+                .isEqualTo(new DiscoveryIdentityFixture(
+                        new ServerDiscoveryInformation.IdentityServerInfo(URI.create("url"))));
+        Map<String, Object> serverDiscoveryPayload = Map.of("m.homeserver", Map.of("base_url", "https://hs.example"));
+        var serverDiscovery = ModelJsonMapper.fromJsonRecord(serverDiscoveryPayload, ServerDiscoveryInformation.class,
+                (value, type) -> {
+                    if (type == ServerDiscoveryInformation.HomeServerInfo.class) {
+                        Map<?, ?> homeServer = (Map<?, ?>) value;
+                        return new ServerDiscoveryInformation.HomeServerInfo(
+                                URI.create((String) homeServer.get("base_url")));
+                    }
+                    return value;
+                });
+        assertThat(((ServerDiscoveryInformation) serverDiscovery).homeServer().baseUrl())
+                .isEqualTo(URI.create("https://hs.example"));
+        assertThat(((ServerDiscoveryInformation) serverDiscovery).identityServer()).isNull();
+        Map<String, Object> discoverySource = new LinkedHashMap<>();
+        discoverySource.put("m.homeserver", "hs");
+        discoverySource.put("m.identity_server", "is");
+        BiFunction<Object, Type, Object> discoveryFallback = (value, type) -> {
+            if (type == ServerDiscoveryInformation.IdentityServerInfo.class)
+                return new ServerDiscoveryInformation.IdentityServerInfo(URI.create((String) value));
+            if (type == ServerDiscoveryInformation.HomeServerInfo.class)
+                return new ServerDiscoveryInformation.HomeServerInfo(URI.create((String) value));
+            return value;
+        };
+        var populatedDiscovery = ModelJsonMapper.fromJsonRecord(discoverySource, ServerDiscoveryInformation.class,
+                discoveryFallback);
+        assertThat(((ServerDiscoveryInformation) populatedDiscovery).identityServer().baseUrl())
+                .isEqualTo(URI.create("is"));
+        var mappedIdentity = ModelJsonMapper.fromJsonRecord(Map.of("m.identity_server", "is"),
+                AnotherDiscoveryIdentityFixture.class,
+                (value, type) -> new ServerDiscoveryInformation.IdentityServerInfo(URI.create((String) value)));
+        assertThat(((AnotherDiscoveryIdentityFixture) mappedIdentity).identityServer().baseUrl())
+                .isEqualTo(URI.create("is"));
+        assertThat(((AnotherDiscoveryIdentityFixture) mappedIdentity).otherProperties())
+                .containsEntry("m.identity_server", "is");
     }
 
     @Test
@@ -56,13 +195,26 @@ class ModelJsonMapperTest {
         assertThat(ModelJsonMapper.isExplicitNull(null)).isFalse();
 
         Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("order", 10);
         payload.put("via", null);
         payload.put("order", "not-valid-☃");
         payload.put("allow_ip_literals", "unexpected");
-        var child = ModelJsonMapper.fromJsonRecord(payload, SpaceChild.class,
-                (value, type) -> ModelJsonMapper.isExplicitNull(value) ? null : value);
+        var child = ModelJsonMapper.fromJsonRecord(payload, SpaceChild.class, ModelJsonMapperTest::convertValue);
 
         assertThat(child).isInstanceOf(SpaceChild.class);
+        Map<String, Object> nullViaRecord = new LinkedHashMap<>();
+        nullViaRecord.put("via", null);
+        assertThat(ModelJsonMapper.fromJsonRecord(nullViaRecord, NormalizedFixture.class,
+                (value, type) -> type instanceof ParameterizedType ? List.of() : value))
+                .isEqualTo(new NormalizedFixture(List.of()));
+
+        Map<String, Object> nullOrder = new LinkedHashMap<>();
+        nullOrder.put("order", null);
+        assertThat(ModelJsonMapper.fromJsonRecord(nullOrder, OrderFixture.class,
+                (value, type) -> ModelJsonMapper.isExplicitNull(value) ? null : value))
+                .isEqualTo(new OrderFixture(null));
+        assertThat(ModelJsonMapper.fromJsonRecord(Map.of("order", "x".repeat(51)), OrderFixture.class,
+                (value, type) -> value)).isEqualTo(new OrderFixture(null));
         BiFunction<Object, Type, Object> normalizingFallback = (value, type) -> {
             if (ModelJsonMapper.isExplicitNull(value)) {
                 if (type instanceof ParameterizedType parameterizedType && parameterizedType.getRawType() == List.class)
@@ -83,13 +235,23 @@ class ModelJsonMapperTest {
                 .isEqualTo(new CandidateFixture(""));
         assertThat(ModelJsonMapper.fromJsonRecord(Map.of("order", "valid-123"), OrderFixture.class,
                 (value, type) -> value)).isEqualTo(new OrderFixture("valid-123"));
+        assertThat(ModelJsonMapper.fromJsonRecord(Map.of("order", 42), OrderFixture.class, (value, type) -> value))
+                .isEqualTo(new OrderFixture(null));
         assertThat(ModelJsonMapper.fromJsonRecord(Map.of("alias", ""), AliasFixture.class, normalizingFallback))
+                .isEqualTo(new AliasFixture(null));
+        Map<String, Object> nullAlias = new LinkedHashMap<>();
+        nullAlias.put("alias", null);
+        assertThat(ModelJsonMapper.fromJsonRecord(nullAlias, AliasFixture.class,
+                (value, type) -> ModelJsonMapper.isExplicitNull(value) ? null : value))
                 .isEqualTo(new AliasFixture(null));
         assertThat(ModelJsonMapper.fromJsonRecord(Map.of("allow_ip_literals", "unexpected"), AllowIpFixture.class,
                 (value, type) -> value)).isEqualTo(new AllowIpFixture(true));
     }
 
     private record TypedFixture(Map<String, RoomId> otherProperties) {
+    }
+
+    private record NullTypedFixture(Map<String, RoomId> otherProperties) {
     }
 
     private record AliasFixture(String alias) {
@@ -123,10 +285,23 @@ class ModelJsonMapperTest {
                 (value, type) -> new RoomId((String) value));
         assertThat(nestedMapped).isEqualTo(new NestedTypedFixture(
                 Map.of("rooms", List.of(new RoomId("!first:example.org"), new RoomId("!second:example.org")))));
+        Map<String, Object> nullTypedSource = new LinkedHashMap<>();
+        nullTypedSource.put("room", null);
+        Map<String, RoomId> nullTypedExtras = new LinkedHashMap<>();
+        nullTypedExtras.put("room", null);
+        assertThat(ModelJsonMapper.fromJsonRecord(nullTypedSource, NullTypedFixture.class, (value, type) -> null))
+                .isEqualTo(new NullTypedFixture(nullTypedExtras));
     }
 
     @Test
     void convertsScalarCollectionsAndTemporalValues() {
+        assertThat(ModelJsonMapper.toJsonValue(new ScalarIdentifier("identifier"))).isEqualTo("identifier");
+        assertThat(ModelJsonMapper.toJsonValue(new SinglePropertyFixture("name"))).isEqualTo("name");
+        assertThat(ModelJsonMapper.toJsonValue(new NonPublicIdentifier("hidden"))).isEqualTo("hidden");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelJsonMapper.toJsonValue(new InvalidRecordFixture("x")));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelJsonMapper.toJsonValue(new ThrowingExtrasFixture(Map.of())));
         assertThat(ModelJsonMapper.toJsonValue(Duration.ofMillis(123))).isEqualTo(123L);
         assertThat(ModelJsonMapper.toJsonValue(TestState.JOINED)).isEqualTo("JOINED");
         assertThat(ModelJsonMapper.toJsonValue(new int[] { 1, 2 })).isEqualTo(List.of(1, 2));
@@ -152,6 +327,23 @@ class ModelJsonMapperTest {
     }
 
     private record InvalidOtherFixture(Map<String, Object> other, String otherProperties) {
+    }
+
+    private record InvalidIdentifier(String value) {
+    }
+
+    private record InvalidRecordFixture(String name) {
+        @Override
+        public String name() {
+            throw new IllegalStateException("record accessor failed");
+        }
+    }
+
+    private record ThrowingExtrasFixture(Map<String, Object> otherProperties) {
+        @Override
+        public Map<String, Object> otherProperties() {
+            throw new IllegalStateException("record extras accessor failed");
+        }
     }
 
     @Test
