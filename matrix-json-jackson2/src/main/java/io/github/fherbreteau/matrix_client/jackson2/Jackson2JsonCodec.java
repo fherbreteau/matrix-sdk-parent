@@ -70,34 +70,32 @@ public final class Jackson2JsonCodec implements JsonCodec {
     public <T> T deserialize(byte[] json, TypeRef<T> type) {
         Objects.requireNonNull(json, "json");
         Objects.requireNonNull(type, "type");
-        try {
-            JsonNode root = mapper.readTree(json);
-            @SuppressWarnings("unchecked")
-            T value = (T) convert(root, type.type());
-            return value;
-        } catch (IOException | ReflectiveOperationException | RuntimeException e) {
-            Throwable cause = e instanceof InvocationTargetException invocation && invocation.getCause() != null
-                    ? invocation.getCause()
-                    : e;
-            throw CodecMatrixException.deserializationException("Could not deserialize JSON value", cause);
-        }
+        return deserializeValue(json, type);
     }
 
     @Override
     public <T> T deserialize(String json, TypeRef<T> type) {
         Objects.requireNonNull(json, "json");
         Objects.requireNonNull(type, "type");
+        return deserializeValue(json, type);
+    }
+
+    private <T> T deserializeValue(Object input, TypeRef<T> type) {
         try {
-            JsonNode root = mapper.readTree(json);
+            JsonNode root = input instanceof byte[] bytes ? mapper.readTree(bytes) : mapper.readTree((String) input);
             @SuppressWarnings("unchecked")
             T value = (T) convert(root, type.type());
             return value;
-        } catch (IOException | ReflectiveOperationException | RuntimeException e) {
-            Throwable cause = e instanceof InvocationTargetException invocation && invocation.getCause() != null
-                    ? invocation.getCause()
-                    : e;
-            throw CodecMatrixException.deserializationException("Could not deserialize JSON value", cause);
+        } catch (IOException | ReflectiveOperationException | RuntimeException exception) {
+            throw deserializationException(exception);
         }
+    }
+
+    private CodecMatrixException deserializationException(Exception exception) {
+        Throwable cause = exception instanceof InvocationTargetException invocation && invocation.getCause() != null
+                ? invocation.getCause()
+                : exception;
+        return CodecMatrixException.deserializationException("Could not deserialize JSON value", cause);
     }
 
     @Override
@@ -317,47 +315,44 @@ public final class Jackson2JsonCodec implements JsonCodec {
 
     private Object convertRecord(JsonNode node, Class<?> recordType) throws ReflectiveOperationException, IOException {
         Object value = toJavaValue(node);
-        return ModelJsonMapper.fromJsonRecord((Map<?, ?>) value, recordType, (raw, type) -> {
-            if (ModelJsonMapper.isExplicitNull(raw)) {
-                if (type == IdentityServer.BaseUrl.class)
-                    return new IdentityServer.BaseUrl.NoIdentityServer();
-                if (type == PushValue.class)
-                    return new PushValue.NullValue();
-                return null;
-            }
-            if (raw == null && type == IdentityServer.BaseUrl.class)
-                return null;
-            if (raw == null && type instanceof ParameterizedType parameterized
-                    && parameterized.getRawType() == List.class
-                    && parameterized.getActualTypeArguments()[0] == String.class)
-                return List.of();
-            if (raw == null && type instanceof ParameterizedType parameterized
-                    && parameterized.getRawType() == Map.class)
-                return Map.of();
-            return ModelJsonMapper.fromJsonValue(raw, type, (item, targetType) -> {
-                if (ModelJsonMapper.isExplicitNull(item)) {
-                    if (targetType == IdentityServer.BaseUrl.class)
-                        return new IdentityServer.BaseUrl.NoIdentityServer();
-                    if (targetType == PushValue.class)
-                        return new PushValue.NullValue();
-                    return null;
-                }
-                try {
-                    if (targetType instanceof Class<?> targetClass && targetClass.isRecord() && item instanceof String)
-                        return convert(mapper.valueToTree(item), targetType);
-                    JsonNode targetNode = mapper.valueToTree(item);
-                    if (targetType == CallVersion.class)
-                        return convert(targetNode, targetType);
-                    if (targetType instanceof Class<?> target && target.isSealed())
-                        return mapper.treeToValue(targetNode, target);
-                    return targetType instanceof Class<?> || targetType instanceof ParameterizedType
-                            ? convert(targetNode, targetType)
-                            : mapper.treeToValue(targetNode, mapper.getTypeFactory().constructType(targetType));
-                } catch (ReflectiveOperationException | IOException exception) {
-                    throw new RuntimeException(exception);
-                }
-            });
-        });
+        return ModelJsonMapper.fromJsonRecord((Map<?, ?>) value, recordType, this::convertRecordComponent);
+    }
+
+    private Object convertRecordComponent(Object raw, Type type) {
+        if (ModelJsonMapper.isExplicitNull(raw)) {
+            if (type == IdentityServer.BaseUrl.class)
+                return new IdentityServer.BaseUrl.NoIdentityServer();
+            if (type == PushValue.class)
+                return new PushValue.NullValue();
+            return null;
+        }
+        if (raw == null && type == IdentityServer.BaseUrl.class)
+            return null;
+        if (raw == null && type instanceof ParameterizedType parameterized && parameterized.getRawType() == List.class
+                && parameterized.getActualTypeArguments()[0] == String.class)
+            return List.of();
+        if (raw == null && type instanceof ParameterizedType parameterized && parameterized.getRawType() == Map.class)
+            return Map.of();
+        return ModelJsonMapper.fromJsonValue(raw, type, this::convertRecordValue);
+    }
+
+    private Object convertRecordValue(Object item, Type targetType) {
+        if (ModelJsonMapper.isExplicitNull(item))
+            return convertRecordComponent(item, targetType);
+        try {
+            if (targetType instanceof Class<?> targetClass && targetClass.isRecord() && item instanceof String)
+                return convert(mapper.valueToTree(item), targetType);
+            JsonNode targetNode = mapper.valueToTree(item);
+            if (targetType == CallVersion.class)
+                return convert(targetNode, targetType);
+            if (targetType instanceof Class<?> target && target.isSealed())
+                return mapper.treeToValue(targetNode, target);
+            return targetType instanceof Class<?> || targetType instanceof ParameterizedType
+                    ? convert(targetNode, targetType)
+                    : mapper.treeToValue(targetNode, mapper.getTypeFactory().constructType(targetType));
+        } catch (ReflectiveOperationException | IOException exception) {
+            throw new RuntimeException(exception);
+        }
     }
 
     private Object toJavaValue(JsonNode node) {

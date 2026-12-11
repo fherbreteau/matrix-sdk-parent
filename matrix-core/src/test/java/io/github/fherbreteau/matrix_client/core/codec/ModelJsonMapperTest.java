@@ -334,7 +334,10 @@ class ModelJsonMapperTest {
         assertThat(ModelJsonMapper.exactInteger(new BigDecimal("5.0"), 0, 10)).isEqualByComparingTo("5");
         assertThatExceptionOfType(ArithmeticException.class)
                 .isThrownBy(() -> ModelJsonMapper.exactInteger(1.5, null, null));
-        assertThatIllegalArgumentException().isThrownBy(() -> ModelJsonMapper.exactInteger("1", null, null));
+        assertThatExceptionOfType(NullPointerException.class)
+                .isThrownBy(() -> ModelJsonMapper.exactInteger(null, null, null));
+        assertThatExceptionOfType(ClassCastException.class)
+                .isThrownBy(() -> ModelJsonMapper.exactInteger("1", null, null));
         assertThatIllegalArgumentException().isThrownBy(() -> ModelJsonMapper.exactInteger(11, 0, 10));
     }
 
@@ -393,9 +396,6 @@ class ModelJsonMapperTest {
     }
 
     private record InvalidOtherFixture(Map<String, Object> other, String otherProperties) {
-    }
-
-    private record InvalidIdentifier(String value) {
     }
 
     private record InvalidRecordFixture(String name) {

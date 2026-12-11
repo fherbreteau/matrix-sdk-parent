@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.function.BiFunction;
@@ -228,16 +229,8 @@ public final class ModelJsonMapper {
             if (targetClass == Object.class)
                 return value;
             if (targetClass.isRecord() && targetClass.getRecordComponents().length == 1
-                    && targetClass.getRecordComponents()[0].getType() == String.class && value instanceof String text) {
-                try {
-                    Constructor<?> constructor = targetClass.getDeclaredConstructor(String.class);
-                    if (!constructor.canAccess(null))
-                        constructor.setAccessible(true);
-                    return constructor.newInstance(text);
-                } catch (ReflectiveOperationException exception) {
-                    throw new IllegalArgumentException("Could not construct scalar model value", exception);
-                }
-            }
+                    && targetClass.getRecordComponents()[0].getType() == String.class && value instanceof String text)
+                return constructScalarRecord(targetClass, text);
             if (targetClass.isInstance(value))
                 return value;
             if (targetClass == PushValue.class && value instanceof String text)
@@ -284,10 +277,21 @@ public final class ModelJsonMapper {
         return fallback.apply(value, type);
     }
 
+    @SuppressWarnings("java:S3011")
+    private static Object constructScalarRecord(Class<?> targetClass, String text) {
+        try {
+            Constructor<?> constructor = targetClass.getDeclaredConstructor(String.class);
+            if (!constructor.canAccess(null))
+                constructor.setAccessible(true);
+            return constructor.newInstance(text);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalArgumentException("Could not construct scalar model value", exception);
+        }
+    }
+
     /** Converts a neutral JSON number to an exact bounded integer. */
     public static BigDecimal exactInteger(Object value, Number minimum, Number maximum) {
-        if (!(value instanceof Number number))
-            throw new IllegalArgumentException("Expected a number");
+        Number number = (Number) Objects.requireNonNull(value);
         BigDecimal decimal = number instanceof BigDecimal bigDecimal ? bigDecimal : new BigDecimal(number.toString());
         BigInteger integer = decimal.toBigIntegerExact();
         if (minimum != null && integer.compareTo(BigInteger.valueOf(minimum.longValue())) < 0
