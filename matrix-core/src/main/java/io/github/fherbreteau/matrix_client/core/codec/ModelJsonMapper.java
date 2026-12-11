@@ -5,6 +5,9 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
+import java.lang.reflect.GenericArrayType;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
@@ -24,6 +27,7 @@ import io.github.fherbreteau.matrix_client.model.RoomIdOrAlias;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
+import io.github.fherbreteau.matrix_client.model.push.PushValue;
 
 /** Shared, dependency-free conversion between Matrix model values and neutral JSON-compatible Java values. */
 public final class ModelJsonMapper {
@@ -205,6 +209,91 @@ public final class ModelJsonMapper {
         }
         assignExtras(source, components, arguments, extrasIndexes, consumed, fallback);
         return invokeConstructor(recordType, constructorTypes, arguments);
+    }
+
+    /**
+     * Converts a neutral JSON value to the requested Java type, delegating provider-specific leaves to the fallback.
+     *
+     * @param value    the neutral JSON value
+     * @param type     the requested Java type
+     * @param fallback converter for non-container, non-record types
+     * @return the converted value
+     */
+    public static Object fromJsonValue(Object value, Type type, BiFunction<Object, Type, Object> fallback) {
+        if (isExplicitNull(value))
+            return fallback.apply(value, type);
+        if (value == null)
+            return null;
+        if (type instanceof Class<?> targetClass) {
+            if (targetClass == Object.class)
+                return value;
+            if (targetClass.isRecord() && targetClass.getRecordComponents().length == 1
+                    && targetClass.getRecordComponents()[0].getType() == String.class && value instanceof String text) {
+                try {
+                    Constructor<?> constructor = targetClass.getDeclaredConstructor(String.class);
+                    if (!constructor.canAccess(null))
+                        constructor.setAccessible(true);
+                    return constructor.newInstance(text);
+                } catch (ReflectiveOperationException exception) {
+                    throw new IllegalArgumentException("Could not construct scalar model value", exception);
+                }
+            }
+            if (targetClass.isInstance(value))
+                return value;
+            if (targetClass == PushValue.class && value instanceof String text)
+                return new PushValue.StringValue(text);
+            if (targetClass == PushValue.class && value instanceof Boolean bool)
+                return new PushValue.BooleanValue(bool);
+            if (targetClass == PushValue.class && value instanceof Number number)
+                return new PushValue.IntegerValue(number.longValue());
+            if (targetClass.isRecord() && value instanceof Map<?, ?> map)
+                return fromJsonRecord(map, targetClass, fallback);
+            if (targetClass.isArray() && value instanceof List<?> list) {
+                Class<?> componentType = targetClass.getComponentType();
+                Object array = Array.newInstance(componentType, list.size());
+                for (int index = 0; index < list.size(); index++)
+                    Array.set(array, index, fromJsonValue(list.get(index), componentType, fallback));
+                return array;
+            }
+            return fallback.apply(value, type);
+        }
+        if (type instanceof ParameterizedType parameterized) {
+            Type raw = parameterized.getRawType();
+            Type[] arguments = parameterized.getActualTypeArguments();
+            if (raw == List.class || raw == java.util.Collection.class) {
+                if (!(value instanceof List<?> values))
+                    throw new IllegalArgumentException("Expected a JSON array");
+                return List.copyOf(values.stream().map(item -> fromJsonValue(item, arguments[0], fallback)).toList());
+            }
+            if (raw == Map.class) {
+                if (!(value instanceof Map<?, ?> values))
+                    throw new IllegalArgumentException("Expected a JSON object");
+                Map<Object, Object> converted = new LinkedHashMap<>();
+                values.forEach((key, item) -> converted.put(fromJsonValue(key, arguments[0], fallback),
+                        fromJsonValue(item, arguments[1], fallback)));
+                return converted;
+            }
+        }
+        if (type instanceof GenericArrayType arrayType && value instanceof List<?> values) {
+            Type componentType = arrayType.getGenericComponentType();
+            Object[] converted = new Object[values.size()];
+            for (int index = 0; index < values.size(); index++)
+                converted[index] = fromJsonValue(values.get(index), componentType, fallback);
+            return converted;
+        }
+        return fallback.apply(value, type);
+    }
+
+    /** Converts a neutral JSON number to an exact bounded integer. */
+    public static BigDecimal exactInteger(Object value, Number minimum, Number maximum) {
+        if (!(value instanceof Number number))
+            throw new IllegalArgumentException("Expected a number");
+        BigDecimal decimal = number instanceof BigDecimal bigDecimal ? bigDecimal : new BigDecimal(number.toString());
+        BigInteger integer = decimal.toBigIntegerExact();
+        if (minimum != null && integer.compareTo(BigInteger.valueOf(minimum.longValue())) < 0
+                || maximum != null && integer.compareTo(BigInteger.valueOf(maximum.longValue())) > 0)
+            throw new IllegalArgumentException("Integer is out of range");
+        return new BigDecimal(integer);
     }
 
     private static Object normalizeField(String name, Object value) {

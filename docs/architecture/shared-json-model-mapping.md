@@ -26,6 +26,8 @@ The shared mapper is responsible for:
 - applying the common camelCase-to-wire-name convention and the explicit Matrix wire-name exceptions;
 - flattening `otherProperties` and `other` record components into the containing JSON object;
 - converting neutral maps into SDK records through a provider-supplied fallback for scalar and provider-specific values;
+- recursively converting neutral JSON values into parameterized collections, maps, arrays, and nested records, leaving provider-specific scalar conversion to the fallback;
+- applying shared exact-integer validation for bounded integer targets;
 - assigning unknown keys to `otherProperties`/`other` where the record exposes such a component.
 
 This is a common SDK mapping utility, not a codec SPI and not an extension point for arbitrary Jackson-specific configuration. Keep it in `matrix-core` only while it can remain dependency-free and consistent with the core/model dependency rules.
@@ -48,7 +50,8 @@ This is a common SDK mapping utility, not a codec SPI and not an extension point
 1. Add `ModelJsonMapper` to `matrix-core` with focused tests for wire names, identifier/scalar handling, records, arrays/collections/maps, unknown properties and flattened extras. **Implemented in PR #29.**
 2. Refactor Jackson 2 and Jackson 3 to use the shared model-to-neutral-tree conversion and wire-name mapping; leave native parsing, tree traversal, scalar conversion, and provider error wrapping local. **Implemented in PR #29.**
 3. Run Jackson 2 and Jackson 3 module verification, the shared codec TCK, and the core tests. Compare representative inputs/outputs against the pre-refactor provider behavior. **Local verification passed:** `./mvnw -pl matrix-json-jackson3 -am verify`, `./mvnw -pl matrix-tck -am test`, and `./mvnw -pl matrix-json-jackson2 -am verify`.
-4. Re-run the PR Sonar analysis. The target is to remove Jackson2/Jackson3 clone blocks without excluding files or suppressing duplication rules; other quality-gate conditions must continue to pass. **Still open:** the latest available PR analysis measured new-code coverage at 82.3% (threshold 80%) and duplicate-line density at 30.7% (threshold below 3%). Continued refactoring is required before PR #29 passes its quality gate.
+4. Keep the shared recursive conversion limited to neutral values and JDK types. Providers must still own native tree traversal, parsing, numeric node interpretation, and serialization. Add tests for type validation and nested generic conversion in `matrix-core`, and provider integration tests for native-node-to-neutral-tree adapters.
+5. Re-run the PR Sonar analysis. The target is to remove Jackson2/Jackson3 clone blocks without excluding files or suppressing duplication rules; other quality-gate conditions must continue to pass. **Still open:** PR #29 previously measured new-code coverage at 83.4%, while duplicate-line density remained 10.2% (threshold below 3%). The shared conversion refactor has not yet been validated against the updated quality gate.
 5. After #29 lands, consider separate follow-up PRs for Gson and JSON-B to adopt the utility. Their providers should not change merely because the helper exists; adoption must be covered by each provider's own tests and TCK and must preserve each library's current behavior.
 
 ## Why Gson and JSON-B adoption is follow-up work

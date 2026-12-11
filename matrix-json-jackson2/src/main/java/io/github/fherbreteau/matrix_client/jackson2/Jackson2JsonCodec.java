@@ -35,7 +35,6 @@ import java.lang.reflect.Array;
 import java.lang.reflect.InvocationTargetException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.util.Collection;
 
 /**
  * Jackson 2 implementation of the SDK's JSON codec SPI.
@@ -160,10 +159,11 @@ public final class Jackson2JsonCodec implements JsonCodec {
                 return node.textValue();
             }
             if (targetClass == int.class || targetClass == Integer.class) {
-                return exactInteger(node, Integer.MIN_VALUE, Integer.MAX_VALUE).intValueExact();
+                return ModelJsonMapper.exactInteger(toJavaValue(node), Integer.MIN_VALUE, Integer.MAX_VALUE)
+                        .intValueExact();
             }
             if (targetClass == long.class || targetClass == Long.class) {
-                return exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact();
+                return ModelJsonMapper.exactInteger(toJavaValue(node), Long.MIN_VALUE, Long.MAX_VALUE).longValueExact();
             }
             if (targetClass == double.class || targetClass == Double.class) {
                 if (!node.isNumber()) {
@@ -178,16 +178,17 @@ public final class Jackson2JsonCodec implements JsonCodec {
                 return node.booleanValue();
             }
             if (targetClass == byte.class || targetClass == Byte.class) {
-                return exactInteger(node, Byte.MIN_VALUE, Byte.MAX_VALUE).byteValueExact();
+                return ModelJsonMapper.exactInteger(toJavaValue(node), Byte.MIN_VALUE, Byte.MAX_VALUE).byteValueExact();
             }
             if (targetClass == short.class || targetClass == Short.class) {
-                return exactInteger(node, Short.MIN_VALUE, Short.MAX_VALUE).shortValueExact();
+                return ModelJsonMapper.exactInteger(toJavaValue(node), Short.MIN_VALUE, Short.MAX_VALUE)
+                        .shortValueExact();
             }
             if (targetClass == float.class || targetClass == Float.class) {
                 return node.floatValue();
             }
             if (targetClass == BigInteger.class) {
-                return exactInteger(node, null, null).toBigIntegerExact();
+                return ModelJsonMapper.exactInteger(toJavaValue(node), null, null).toBigIntegerExact();
             }
             if (targetClass == BigDecimal.class) {
                 return node.decimalValue();
@@ -200,12 +201,14 @@ public final class Jackson2JsonCodec implements JsonCodec {
             }
             if (targetClass == Instant.class) {
                 return node.isNumber()
-                        ? Instant.ofEpochMilli(exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
+                        ? Instant.ofEpochMilli(ModelJsonMapper
+                                .exactInteger(toJavaValue(node), Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
                         : Instant.parse(node.asText());
             }
             if (targetClass == Duration.class) {
                 return node.isNumber()
-                        ? Duration.ofMillis(exactInteger(node, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
+                        ? Duration.ofMillis(ModelJsonMapper
+                                .exactInteger(toJavaValue(node), Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
                         : parseDuration(node.asText());
             }
             if (targetClass.isEnum()) {
@@ -223,7 +226,8 @@ public final class Jackson2JsonCodec implements JsonCodec {
             }
             if (targetClass == CallVersion.class) {
                 if (node.isIntegralNumber()) {
-                    return new CallVersion.IntegerVersion(exactInteger(node, null, null).longValueExact());
+                    return new CallVersion.IntegerVersion(
+                            ModelJsonMapper.exactInteger(toJavaValue(node), null, null).longValueExact());
                 }
                 if (node.isTextual()) {
                     return new CallVersion.StringVersion(node.textValue());
@@ -296,76 +300,63 @@ public final class Jackson2JsonCodec implements JsonCodec {
             }
             return mapper.treeToValue(node, targetClass);
         }
-        if (type instanceof ParameterizedType parameterizedType) {
-            Type rawType = parameterizedType.getRawType();
-            Type[] arguments = parameterizedType.getActualTypeArguments();
-            if (rawType == List.class || rawType == Collection.class) {
-                List<Object> values = new ArrayList<>(node.size());
-                if (!node.isArray()) {
-                    throw new IllegalArgumentException("Expected a JSON array");
+        return ModelJsonMapper.fromJsonValue(toJavaValue(node), type, (value, targetType) -> {
+            try {
+                JsonNode targetNode = mapper.valueToTree(value);
+                if (targetType instanceof Class<?> targetClass && targetClass.isRecord() && targetNode.isTextual()) {
+                    return convert(targetNode, targetType);
                 }
-                for (JsonNode item : node) {
-                    values.add(convert(item, arguments[0]));
-                }
-                return List.copyOf(values);
+                if (targetType instanceof Class<?> || targetType instanceof ParameterizedType)
+                    return convert(targetNode, targetType);
+                return mapper.treeToValue(targetNode, mapper.getTypeFactory().constructType(targetType));
+            } catch (ReflectiveOperationException | IOException exception) {
+                throw new RuntimeException(exception);
             }
-            if (rawType == Map.class) {
-                if (!node.isObject()) {
-                    throw new IllegalArgumentException("Expected a JSON object");
-                }
-                Map<Object, Object> values = new LinkedHashMap<>();
-                node.properties().forEach(field -> {
-                    try {
-                        Object key = convert(mapper.valueToTree(field.getKey()), arguments[0]);
-                        values.put(key, convert(field.getValue(), arguments[1]));
-                    } catch (ReflectiveOperationException | IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                });
-                return values;
-            }
-            return mapper.treeToValue(node, mapper.getTypeFactory().constructType(type));
-        }
-        throw new IllegalArgumentException("Unsupported reflective target type");
-    }
-
-    private BigDecimal exactInteger(JsonNode node, Number minimum, Number maximum) {
-        if (!node.isNumber()) {
-            throw new IllegalArgumentException("Expected a number");
-        }
-        BigDecimal value = node.decimalValue();
-        BigInteger integer = value.toBigIntegerExact();
-        if (minimum != null && integer.compareTo(BigInteger.valueOf(minimum.longValue())) < 0
-                || maximum != null && integer.compareTo(BigInteger.valueOf(maximum.longValue())) > 0) {
-            throw new IllegalArgumentException("Integer is out of range");
-        }
-        return new BigDecimal(integer);
+        });
     }
 
     private Object convertRecord(JsonNode node, Class<?> recordType) throws ReflectiveOperationException, IOException {
         Object value = toJavaValue(node);
         return ModelJsonMapper.fromJsonRecord((Map<?, ?>) value, recordType, (raw, type) -> {
-            try {
-                if (ModelJsonMapper.isExplicitNull(raw)) {
-                    if (type == IdentityServer.BaseUrl.class)
+            if (ModelJsonMapper.isExplicitNull(raw)) {
+                if (type == IdentityServer.BaseUrl.class)
+                    return new IdentityServer.BaseUrl.NoIdentityServer();
+                if (type == PushValue.class)
+                    return new PushValue.NullValue();
+                return null;
+            }
+            if (raw == null && type == IdentityServer.BaseUrl.class)
+                return null;
+            if (raw == null && type instanceof ParameterizedType parameterized
+                    && parameterized.getRawType() == List.class
+                    && parameterized.getActualTypeArguments()[0] == String.class)
+                return List.of();
+            if (raw == null && type instanceof ParameterizedType parameterized
+                    && parameterized.getRawType() == Map.class)
+                return Map.of();
+            return ModelJsonMapper.fromJsonValue(raw, type, (item, targetType) -> {
+                if (ModelJsonMapper.isExplicitNull(item)) {
+                    if (targetType == IdentityServer.BaseUrl.class)
                         return new IdentityServer.BaseUrl.NoIdentityServer();
-                    if (type == PushValue.class)
+                    if (targetType == PushValue.class)
                         return new PushValue.NullValue();
                     return null;
                 }
-                if (raw == null && type instanceof ParameterizedType parameterized
-                        && parameterized.getRawType() == List.class
-                        && parameterized.getActualTypeArguments()[0] == String.class)
-                    return List.of();
-                if (raw == null && type == IdentityServer.BaseUrl.class)
-                    return null;
-                if (raw == null && type instanceof ParameterizedType parameterized
-                        && parameterized.getRawType() == Map.class)
-                    return Map.of();
-                return convert(mapper.valueToTree(raw), type);
-            } catch (ReflectiveOperationException | IOException exception) {
-                throw new RuntimeException(exception);
-            }
+                try {
+                    if (targetType instanceof Class<?> targetClass && targetClass.isRecord() && item instanceof String)
+                        return convert(mapper.valueToTree(item), targetType);
+                    JsonNode targetNode = mapper.valueToTree(item);
+                    if (targetType == CallVersion.class)
+                        return convert(targetNode, targetType);
+                    if (targetType instanceof Class<?> target && target.isSealed())
+                        return mapper.treeToValue(targetNode, target);
+                    return targetType instanceof Class<?> || targetType instanceof ParameterizedType
+                            ? convert(targetNode, targetType)
+                            : mapper.treeToValue(targetNode, mapper.getTypeFactory().constructType(targetType));
+                } catch (ReflectiveOperationException | IOException exception) {
+                    throw new RuntimeException(exception);
+                }
+            });
         });
     }
 

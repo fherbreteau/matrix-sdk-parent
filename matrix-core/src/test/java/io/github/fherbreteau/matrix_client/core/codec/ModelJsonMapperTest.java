@@ -2,9 +2,11 @@ package io.github.fherbreteau.matrix_client.core.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.net.URI;
 import java.time.Instant;
@@ -19,6 +21,7 @@ import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.space.SpaceChild;
+import io.github.fherbreteau.matrix_client.model.push.PushValue;
 
 class ModelJsonMapperTest {
     private record Fixture(String displayName, Map<String, Object> otherProperties) {
@@ -69,6 +72,9 @@ class ModelJsonMapperTest {
     }
 
     private record ScalarIdentifier(String value) {
+    }
+
+    private record SimpleRecord(String value) {
     }
 
     private static Object convertValue(Object value, Type type) {
@@ -193,6 +199,9 @@ class ModelJsonMapperTest {
     void distinguishesExplicitNullFromAbsentAndNormalizesFields() {
         assertThat(ModelJsonMapper.isExplicitNull(ModelJsonMapper.ExplicitNull.INSTANCE)).isTrue();
         assertThat(ModelJsonMapper.isExplicitNull(null)).isFalse();
+        assertThat(ModelJsonMapper.fromJsonValue(ModelJsonMapper.ExplicitNull.INSTANCE, String.class,
+                (value, type) -> ModelJsonMapper.isExplicitNull(value) ? "explicit-null" : value))
+                .isEqualTo("explicit-null");
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("order", 10);
@@ -254,6 +263,12 @@ class ModelJsonMapperTest {
     private record NullTypedFixture(Map<String, RoomId> otherProperties) {
     }
 
+    private record UnionFixture(IdentityServer.BaseUrl baseUrl, PushValue pushValue) {
+    }
+
+    private record EventContentFixture(Map<String, Object> content) {
+    }
+
     private record AliasFixture(String alias) {
     }
 
@@ -270,6 +285,57 @@ class ModelJsonMapperTest {
     }
 
     private record NestedTypedFixture(Map<String, List<RoomId>> otherProperties) {
+    }
+
+    @Test
+    void recursivelyConvertsNeutralJsonContainers() {
+        BiFunction<Object, Type, Object> fallback = (value, type) -> {
+            if (type == RoomId.class)
+                return new RoomId((String) value);
+            return value;
+        };
+        Map<String, Object> source = new LinkedHashMap<>();
+        source.put("rooms", List.of("!one:example.org", "!two:example.org"));
+        Object converted = ModelJsonMapper.fromJsonValue(source, new TypeRef<Map<String, List<RoomId>>>() {
+        }.type(), fallback);
+
+        assertThat(converted)
+                .isEqualTo(Map.of("rooms", List.of(new RoomId("!one:example.org"), new RoomId("!two:example.org"))));
+        Map<String, Object> eventContent = new LinkedHashMap<>();
+        Map<String, Object> nestedEventContent = new LinkedHashMap<>();
+        nestedEventContent.put("nested", java.util.Arrays.asList(1, true, null));
+        eventContent.put("later", nestedEventContent);
+        Object convertedEvent = ModelJsonMapper.fromJsonValue(Map.of("content", eventContent),
+                EventContentFixture.class, fallback);
+        assertThat(convertedEvent).isEqualTo(new EventContentFixture(eventContent));
+        assertThat(ModelJsonMapper.fromJsonValue(List.of("!one:example.org"), RoomId[].class, fallback))
+                .isEqualTo(new RoomId[] { new RoomId("!one:example.org") });
+        assertThat(ModelJsonMapper.fromJsonValue("!room:example.org", RoomId.class, fallback))
+                .isEqualTo(new RoomId("!room:example.org"));
+        assertThat(ModelJsonMapper.fromJsonValue("value", SimpleRecord.class, fallback))
+                .isEqualTo(new SimpleRecord("value"));
+        assertThat(ModelJsonMapper.fromJsonValue("value", Object.class, fallback)).isEqualTo("value");
+        Map<String, Object> explicitNullUnions = new LinkedHashMap<>();
+        explicitNullUnions.put("base_url", null);
+        explicitNullUnions.put("push_value", null);
+        assertThat(ModelJsonMapper.fromJsonValue(explicitNullUnions, UnionFixture.class, (value, type) -> {
+            if (ModelJsonMapper.isExplicitNull(value) && type == IdentityServer.BaseUrl.class)
+                return new IdentityServer.BaseUrl.NoIdentityServer();
+            if (ModelJsonMapper.isExplicitNull(value) && type == PushValue.class)
+                return new PushValue.NullValue();
+            return value;
+        })).isEqualTo(new UnionFixture(new IdentityServer.BaseUrl.NoIdentityServer(), new PushValue.NullValue()));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelJsonMapper.fromJsonValue("not-a-list", new TypeRef<List<String>>() {
+                }.type(), fallback));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelJsonMapper.fromJsonValue(List.of("x"), new TypeRef<Map<String, String>>() {
+                }.type(), fallback));
+        assertThat(ModelJsonMapper.exactInteger(new BigDecimal("5.0"), 0, 10)).isEqualByComparingTo("5");
+        assertThatExceptionOfType(ArithmeticException.class)
+                .isThrownBy(() -> ModelJsonMapper.exactInteger(1.5, null, null));
+        assertThatIllegalArgumentException().isThrownBy(() -> ModelJsonMapper.exactInteger("1", null, null));
+        assertThatIllegalArgumentException().isThrownBy(() -> ModelJsonMapper.exactInteger(11, 0, 10));
     }
 
     @Test
