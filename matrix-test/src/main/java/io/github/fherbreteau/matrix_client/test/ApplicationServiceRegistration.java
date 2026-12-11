@@ -3,7 +3,18 @@ package io.github.fherbreteau.matrix_client.test;
 import java.util.List;
 import java.util.Objects;
 
-/** Immutable application-service registration used to configure a test homeserver. */
+/**
+ * Immutable application-service registration used to configure a test homeserver.
+ *
+ * @param id              stable unique registration identifier
+ * @param asToken         application-service authentication token
+ * @param hsToken         homeserver authentication token
+ * @param senderLocalpart localpart of the application-service sender user
+ * @param users           user ID namespaces claimed by the application service
+ * @param rooms           room ID namespaces claimed by the application service
+ * @param aliases         room alias namespaces claimed by the application service
+ * @param rateLimited     whether the homeserver rate-limits this application service
+ */
 public record ApplicationServiceRegistration(String id, String asToken, String hsToken, String senderLocalpart,
         List<Namespace> users, List<Namespace> rooms, List<Namespace> aliases, boolean rateLimited) {
 
@@ -29,7 +40,12 @@ public record ApplicationServiceRegistration(String id, String asToken, String h
         return value;
     }
 
-    /** A namespace regex and whether it is exclusive to this application service. */
+    /**
+     * A namespace regex and whether it is exclusive to this application service.
+     *
+     * @param regex     regular expression matching namespace identifiers
+     * @param exclusive whether identifiers matching the expression are reserved to this application service
+     */
     public record Namespace(String regex, boolean exclusive) {
         /** Creates a namespace entry. */
         public Namespace {

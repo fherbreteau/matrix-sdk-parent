@@ -42,6 +42,10 @@ import io.github.fherbreteau.matrix_client.model.push.PushValue;
 
 /** Gson implementation of the SDK's JSON codec SPI. */
 public final class GsonJsonCodec implements JsonCodec {
+    /** Creates a Gson-backed JSON codec. */
+    public GsonJsonCodec() {
+    }
+
     private static final String OTHER = "other";
     private static final String OTHER_PROPERTIES = "otherProperties";
     private final Gson gson = new GsonBuilder().serializeNulls().create();

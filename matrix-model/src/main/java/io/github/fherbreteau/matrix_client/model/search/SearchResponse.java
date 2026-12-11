@@ -63,8 +63,8 @@ public record SearchResponse(ResultCategories searchCategories) {
      * @param context the context of the result, when requested; {@code null} otherwise
      * @param rank    how closely the result matches the search, higher being closer; {@code null} if absent
      * @param result  the event that matched; {@code null} if absent
-     * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3search_response-200_result search
-     *       Result
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3search_response-200_result POST
+     *       /_matrix/client/v3/search result
      */
     public record Result(EventContext context, Double rank, ClientEvent result) {
     }
@@ -89,8 +89,8 @@ public record SearchResponse(ResultCategories searchCategories) {
      *
      * @param avatarUrl   the {@code mxc://} URI of the avatar of the user; {@code null} if none
      * @param displayname the display name of the user; {@code null} if none
-     * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3search_response-200_user-profile search
-     *       User Profile
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3search_response-200_user-profile POST
+     *       /_matrix/client/v3/search user profile
      */
     public record UserProfile(URI avatarUrl, String displayname) {
     }
@@ -101,8 +101,8 @@ public record SearchResponse(ResultCategories searchCategories) {
      * @param nextBatch the token to fetch the next results of this group; {@code null} when there are no more
      * @param order     the key to order the groups; {@code null} if absent
      * @param results   the IDs of the results of this group; {@code null} if absent
-     * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3search_response-200_group-value search
-     *       Group Value
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3search_response-200_group-value POST
+     *       /_matrix/client/v3/search group value
      */
     public record GroupValue(String nextBatch, Integer order, List<EventId> results) {
     }

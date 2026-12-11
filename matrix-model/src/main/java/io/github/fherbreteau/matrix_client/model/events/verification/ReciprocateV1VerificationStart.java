@@ -21,7 +21,7 @@ import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
  *                            required when sent as a to-device message, {@code null} if absent
  * @param otherProperties the other keys of the content; never {@code null} once decoded, possibly empty
  * @spec https://spec.matrix.org/v1.19/client-server-api/#mkeyverificationstartmreciprocatev1 m.key.verification.start
- *       with method: m.reciprocate.v1
+ *       m.reciprocate.v1
  * @spec https://spec.matrix.org/v1.19/client-server-api/#qr-codes QR codes
  */
 public record ReciprocateV1VerificationStart(DeviceId fromDevice, RelatesTo mRelatesTo, String method, String secret,

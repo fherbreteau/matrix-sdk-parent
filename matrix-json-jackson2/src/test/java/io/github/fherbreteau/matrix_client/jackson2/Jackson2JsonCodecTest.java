@@ -173,26 +173,24 @@ class Jackson2JsonCodecTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void materializesEveryNeutralJsonTreeShape() {
         Map<String, Object> tree = codec.deserialize(
                 "{\"object\":{\"string\":\"value\",\"boolean\":true,\"integer\":1,\"decimal\":1.5,\"null\":null},"
                         + "\"array\":[\"item\",false,2,2.5,null]}",
                 Map.class);
 
-        Map<?, ?> object = (Map<?, ?>) tree.get("object");
-        assertThat(object.get("string")).isEqualTo("value");
-        assertThat(object.get("boolean")).isEqualTo(true);
-        assertThat(object.get("integer")).isEqualTo(1);
-        assertThat(object.get("decimal")).isEqualTo(new BigDecimal("1.5"));
-        assertThat(object.containsKey("null")).isTrue();
+        Map<String, Object> object = (Map<String, Object>) tree.get("object");
+        assertThat(object).containsEntry("string", "value").containsEntry("boolean", true).containsEntry("integer", 1)
+                .containsEntry("decimal", new BigDecimal("1.5")).containsKey("null");
         assertThat(object.get("null")).isNull();
-        List<?> array = (List<?>) tree.get("array");
+        List<Object> array = (List<Object>) tree.get("array");
         assertThat(array).hasSize(5);
-        assertThat(array.get(0)).isEqualTo("item");
-        assertThat(array.get(1)).isEqualTo(false);
-        assertThat(array.get(2)).isEqualTo(2);
-        assertThat(array.get(3)).isEqualTo(new BigDecimal("2.5"));
-        assertThat(array.get(4)).isNull();
+        assertThat(array).element(0).isEqualTo("item");
+        assertThat(array).element(1).isEqualTo(false);
+        assertThat(array).element(2).isEqualTo(2);
+        assertThat(array).element(3).isEqualTo(new BigDecimal("2.5"));
+        assertThat(array).element(4).isNull();
     }
 
     @Test
