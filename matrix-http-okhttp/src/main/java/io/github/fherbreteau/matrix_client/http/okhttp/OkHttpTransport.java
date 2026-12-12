@@ -135,7 +135,7 @@ public final class OkHttpTransport implements Transport {
         ResponseBody responseBody = response.body();
         byte[] bytes;
         try {
-            bytes = responseBody == null ? new byte[0] : responseBody.bytes();
+            bytes = responseBody.bytes();
         } catch (IOException e) {
             throw new TransportMatrixException(HTTP_COMMUNICATION_FAILED, e);
         }

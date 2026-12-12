@@ -3,7 +3,6 @@ package io.github.fherbreteau.matrix_client.http.okhttp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
-import java.io.IOException;
 import java.net.URI;
 import java.util.Map;
 import java.util.ServiceLoader;
@@ -68,8 +67,9 @@ class OkHttpTransportTest {
                     .isEqualTo("ok");
         }
 
-        assertThatExceptionOfType(TransportMatrixException.class).isThrownBy(() -> new OkHttpTransport()
-                .execute(new Request(Method.GET, URI.create("http://127.0.0.1:1/unreachable"), Map.of(), null)));
+        OkHttpTransport transport = new OkHttpTransport();
+        Request request = new Request(Method.GET, URI.create("http://127.0.0.1:1/unreachable"), Map.of(), null);
+        assertThatExceptionOfType(TransportMatrixException.class).isThrownBy(() -> transport.execute(request));
     }
 
     @Test
@@ -98,7 +98,8 @@ class OkHttpTransportTest {
         try (MockWebServer server = new MockWebServer()) {
             server.enqueue(new MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AT_START));
             OkHttpTransport transport = new OkHttpTransport();
-            var failed = transport.executeAsync(new Request(Method.GET, server.url("/failure").uri(), Map.of(), null));
+            Request failedRequest = new Request(Method.GET, server.url("/failure").uri(), Map.of(), null);
+            var failed = transport.executeAsync(failedRequest);
             assertThatExceptionOfType(java.util.concurrent.ExecutionException.class).isThrownBy(failed::get)
                     .withCauseInstanceOf(TransportMatrixException.class);
 
@@ -129,8 +130,9 @@ class OkHttpTransportTest {
 
     @Test
     void rejectsRelativeUrlsAndNullClient() {
-        assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(
-                () -> new OkHttpTransport().execute(new Request(Method.GET, URI.create("/relative"), Map.of(), null)));
+        OkHttpTransport transport = new OkHttpTransport();
+        Request relativeRequest = new Request(Method.GET, URI.create("/relative"), Map.of(), null);
+        assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(() -> transport.execute(relativeRequest));
         assertThatExceptionOfType(NullPointerException.class).isThrownBy(() -> new OkHttpTransport(null));
     }
 }
