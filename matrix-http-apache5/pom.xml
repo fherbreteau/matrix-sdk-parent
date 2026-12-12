@@ -18,6 +18,10 @@
       <groupId>io.github.fherbreteau</groupId>
       <artifactId>matrix-model</artifactId>
     </dependency>
+    <dependency>
+      <groupId>io.github.fherbreteau</groupId>
+      <artifactId>matrix-core</artifactId>
+    </dependency>
 
     <!-- Apache Http Client dependencies -->
     <dependency>
@@ -34,6 +38,12 @@
     <dependency>
       <groupId>org.assertj</groupId>
       <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.squareup.okhttp3</groupId>
+      <artifactId>mockwebserver</artifactId>
+      <version>5.5.1</version>
       <scope>test</scope>
     </dependency>
   </dependencies>
