@@ -23,7 +23,16 @@
       <artifactId>matrix-core</artifactId>
     </dependency>
 
-    <!-- Okhttp client-->
+    <!-- OkHttp client -->
+    <dependency>
+      <groupId>com.squareup.okhttp3</groupId>
+      <artifactId>okhttp-jvm</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.squareup.okhttp3</groupId>
+      <artifactId>mockwebserver</artifactId>
+      <scope>test</scope>
+    </dependency>
 
     <!-- Test dependencies -->
     <dependency>
