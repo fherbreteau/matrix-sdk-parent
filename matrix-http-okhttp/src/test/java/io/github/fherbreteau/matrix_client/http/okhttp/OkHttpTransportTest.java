@@ -73,6 +73,61 @@ class OkHttpTransportTest {
     }
 
     @Test
+    void mapsTextAndInvalidUtf8Responses() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().addHeader("Content-Type", "text/plain; charset=utf-8").setBody("plain"));
+            server.enqueue(new MockResponse().addHeader("Content-Type", "application/octet-stream")
+                    .setBody(new okio.Buffer().write(new byte[] { (byte) 0xff })));
+            server.enqueue(new MockResponse().setBody("utf8 without content type"));
+            OkHttpTransport transport = new OkHttpTransport();
+
+            var text = transport.execute(new Request(Method.GET, server.url("/text").uri(), Map.of(), null));
+            var binary = transport.execute(new Request(Method.GET, server.url("/binary").uri(), Map.of(), null));
+            var inferredText = transport
+                    .execute(new Request(Method.GET, server.url("/inferred").uri(), Map.of(), null));
+
+            assertThat(text.body()).isEqualTo("plain");
+            assertThat(binary.body()).isNull();
+            assertThat(binary.binaryBody()).containsExactly((byte) 0xff);
+            assertThat(inferredText.body()).isEqualTo("utf8 without content type");
+        }
+    }
+
+    @Test
+    void handlesAsynchronousFailureAndCancellation() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AT_START));
+            OkHttpTransport transport = new OkHttpTransport();
+            var failed = transport.executeAsync(new Request(Method.GET, server.url("/failure").uri(), Map.of(), null));
+            assertThatExceptionOfType(java.util.concurrent.ExecutionException.class).isThrownBy(failed::get)
+                    .withCauseInstanceOf(TransportMatrixException.class);
+
+            server.enqueue(new MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.NO_RESPONSE));
+            var cancelled = transport
+                    .executeAsync(new Request(Method.GET, server.url("/cancel").uri(), Map.of(), null));
+            assertThat(cancelled.cancel(true)).isTrue();
+            assertThat(cancelled.isCancelled()).isTrue();
+        }
+    }
+
+    @Test
+    void mapsPatchAndDeleteMethods() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().setBody("patched"));
+            server.enqueue(new MockResponse().setBody("deleted"));
+            OkHttpTransport transport = new OkHttpTransport();
+
+            assertThat(transport.execute(new Request(Method.PATCH, server.url("/patch").uri(), Map.of(), "{}")).body())
+                    .isEqualTo("patched");
+            assertThat(
+                    transport.execute(new Request(Method.DELETE, server.url("/delete").uri(), Map.of(), null)).body())
+                    .isEqualTo("deleted");
+            assertThat(server.takeRequest().getMethod()).isEqualTo("PATCH");
+            assertThat(server.takeRequest().getMethod()).isEqualTo("DELETE");
+        }
+    }
+
+    @Test
     void rejectsRelativeUrlsAndNullClient() {
         assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(
                 () -> new OkHttpTransport().execute(new Request(Method.GET, URI.create("/relative"), Map.of(), null)));
