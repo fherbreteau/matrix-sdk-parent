@@ -13,7 +13,17 @@ import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
  * This SDK SPI has no direct Matrix specification counterpart; individual requests correspond to endpoint definitions
  * in the Client-Server API.
  */
-public interface Transport {
+public interface Transport extends AutoCloseable {
+
+    /**
+     * Releases resources owned by this transport.
+     *
+     * <p>
+     * Implementations without owned resources may keep the default no-op implementation.
+     */
+    @Override
+    default void close() {
+    }
 
     /**
      * Sends a GET request.

@@ -54,6 +54,11 @@ public final class RefreshOnUnauthorizedTransport implements Transport {
      * @throws RuntimeException if sending the request or refreshing credentials fails
      */
     @Override
+    public void close() {
+        delegate.close();
+    }
+
+    @Override
     public Response execute(Request request) {
         Response response = delegate.execute(request);
         if (!isUnknownToken(response)) {

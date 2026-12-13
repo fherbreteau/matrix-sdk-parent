@@ -29,7 +29,16 @@ import io.github.fherbreteau.matrix_client.model.discovery.ServerSupportInformat
  * appropriate response exception for {@code M_LIMIT_EXCEEDED}, {@code M_FORBIDDEN}, {@code M_NOT_FOUND},
  * {@code M_UNKNOWN_TOKEN}, {@code M_MISSING_TOKEN}, and corresponding HTTP status codes.
  */
-public interface MatrixClient {
+public interface MatrixClient extends AutoCloseable {
+
+    /**
+     * Closes resources owned by this client, including a transport discovered by the SDK.
+     *
+     * <p>
+     * A transport supplied explicitly to the factory remains owned by the caller and is not closed by this client.
+     */
+    @Override
+    void close();
 
     /**
      * Retrieves the homeserver's Matrix client discovery information, or {@code null} when the well-known resource is

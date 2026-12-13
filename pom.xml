@@ -61,6 +61,7 @@
     <gson.version>2.15.0</gson.version>
     <http-client5.version>5.6.6</http-client5.version>
     <okhttp.version>5.5.1</okhttp.version>
+    <mockwebserver.version>${okhttp.version}</mockwebserver.version>
 
     <!-- Test dependencies -->
     <junit-jupiter.version>6.1.3</junit-jupiter.version>
@@ -190,7 +191,7 @@
       <dependency>
         <groupId>com.squareup.okhttp3</groupId>
         <artifactId>mockwebserver</artifactId>
-        <version>${okhttp.version}</version>
+        <version>${mockwebserver.version}</version>
         <scope>test</scope>
       </dependency>
         
@@ -477,20 +478,6 @@
               <publishingServerId>ossrh</publishingServerId>
               <autoPublish>true</autoPublish>
               <waitUntil>published</waitUntil>
-              <!-- Modules without code yet, or not meant to be published (matched on the artifactId): remove a module
-                   from this list once it is ready to be released. -->
-              <excludeArtifacts>
-                <excludeArtifact>matrix-http-jdk</excludeArtifact>
-                <excludeArtifact>matrix-http-okhttp</excludeArtifact>
-                <excludeArtifact>matrix-http-apache5</excludeArtifact>
-                <excludeArtifact>matrix-json-jackson2</excludeArtifact>
-                <excludeArtifact>matrix-json-jackson3</excludeArtifact>
-                <excludeArtifact>matrix-json-gson</excludeArtifact>
-                <excludeArtifact>matrix-json-jsonb</excludeArtifact>
-                <excludeArtifact>matrix-test</excludeArtifact>
-                <excludeArtifact>matrix-tck</excludeArtifact>
-                <excludeArtifact>matrix-docs</excludeArtifact>
-              </excludeArtifacts>
             </configuration>
           </plugin>
         </plugins>

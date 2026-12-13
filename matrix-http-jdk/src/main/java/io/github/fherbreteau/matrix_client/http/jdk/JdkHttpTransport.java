@@ -59,6 +59,11 @@ public final class JdkHttpTransport implements Transport {
     }
 
     @Override
+    public void close() {
+        client.close();
+    }
+
+    @Override
     public Response execute(Request request) {
         HttpRequest jdkRequest = toJdkRequest(request);
         try {

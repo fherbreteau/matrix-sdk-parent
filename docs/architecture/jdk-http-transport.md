@@ -259,6 +259,14 @@ For a focused test class:
 
 If an integration test needs a real Matrix endpoint shape, keep it local and avoid fixed external hosts.
 
-Implementation status: the JDK transport and its service registration have been added, and the module verification passed. Remaining considerations from the original plan include production-scale streaming, a redirect policy that handles media redirects safely, and broader `MatrixClientFactory` discovery validation with only one provider on the classpath.
+Implementation status: the JDK transport and its service registration have been added. Remaining considerations from the original plan include production-scale streaming, a redirect policy that handles media redirects safely, and broader `MatrixClientFactory` discovery validation with only one provider on the classpath.
 
 The initial implementation is therefore present, but those follow-ups should be resolved before claiming full production readiness for large media transfers and redirected downloads.
+
+## Transport resource lifecycle
+
+The HTTP transport SPI extends `AutoCloseable` and provides a no-op default `close()` for implementations that own no closeable resources. An implementation that owns resources, such as the default JDK `HttpClient`, closes them in its override. When constructed with an injected client, the transport owns that client and closes it when closed; callers who need a client to outlive the transport should supply a separate instance.
+
+`MatrixClient` also extends `AutoCloseable`. A client built with a transport selected automatically through `ServiceLoader` owns that transport and closes it from `MatrixClient.close()`. A transport supplied explicitly through `MatrixClientFactory.transport(...)` remains caller-owned, so closing the `MatrixClient` does not close it. Use try-with-resources around the `MatrixClient` to deterministically release automatically discovered transport resources. The authentication-refresh transport decorator forwards `close()` to its delegate.
+
+This lifecycle rule applies to all transport providers. Each provider should close resources it owns, while `MatrixClient` applies ownership according to whether the factory discovered the provider or received it explicitly. Closing a client does not imply that concurrent operations have completed; applications should stop issuing requests and await outstanding asynchronous operations before closing.
