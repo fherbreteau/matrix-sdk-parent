@@ -26,6 +26,8 @@ class TransportLifecycleTest {
         }
 
         assertThat(closeCount).hasValue(0);
+        transport.close();
+        assertThat(closeCount).hasValue(1);
     }
 
     private static final class TrackingTransport implements Transport {

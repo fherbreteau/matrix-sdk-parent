@@ -47,17 +47,20 @@ public final class RefreshOnUnauthorizedTransport implements Transport {
     }
 
     /**
-     * Sends a request and retries it once with refreshed credentials after an {@code M_UNKNOWN_TOKEN} response.
-     *
-     * @param request request to execute
-     * @return the original response or the response from the retry
-     * @throws RuntimeException if sending the request or refreshing credentials fails
+     * Closes the underlying transport.
      */
     @Override
     public void close() {
         delegate.close();
     }
 
+    /**
+     * Sends a request and retries it once with refreshed credentials after an {@code M_UNKNOWN_TOKEN} response.
+     *
+     * @param request request to execute
+     * @return the original response or the response from the retry
+     * @throws RuntimeException if sending the request or refreshing credentials fails
+     */
     @Override
     public Response execute(Request request) {
         Response response = delegate.execute(request);

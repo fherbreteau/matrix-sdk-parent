@@ -139,9 +139,29 @@ public class MatrixClientFactory {
             ownsTransport = true;
         }
         if (authenticator == null) {
-            throw new IllegalStateException("MatrixAuthenticatorProvider is required");
+            IllegalStateException failure = new IllegalStateException("MatrixAuthenticatorProvider is required");
+            closeOwnedTransportOnFailure(failure);
+            throw failure;
         }
-        return new MatrixClientImpl(baseUrl, discover, jsonCodec, transport, authenticator, ownsTransport);
+        try {
+            return new MatrixClientImpl(baseUrl, discover, jsonCodec, transport, authenticator, ownsTransport);
+        } catch (RuntimeException | Error failure) {
+            closeOwnedTransportOnFailure(failure);
+            throw failure;
+        }
+    }
+
+    private void closeOwnedTransportOnFailure(Throwable failure) {
+        if (!ownsTransport) {
+            return;
+        }
+        try {
+            transport.close();
+        } catch (Exception closeFailure) {
+            failure.addSuppressed(closeFailure);
+        }
+        transport = null;
+        ownsTransport = false;
     }
 
     private JsonCodec loadCodecFromServices() {

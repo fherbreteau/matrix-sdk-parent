@@ -36,9 +36,11 @@ public interface MatrixClient extends AutoCloseable {
      *
      * <p>
      * A transport supplied explicitly to the factory remains owned by the caller and is not closed by this client.
+     *
      */
     @Override
-    void close();
+    default void close() {
+    }
 
     /**
      * Retrieves the homeserver's Matrix client discovery information, or {@code null} when the well-known resource is

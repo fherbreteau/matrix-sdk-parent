@@ -11,8 +11,8 @@ Providers may also be injected directly through `MatrixClientFactory.transport(.
 ## Decision
 
 1. `Transport` extends `AutoCloseable` and has a no-op default `close()` method. This preserves compatibility for existing implementations and test doubles that do not own closeable resources.
-2. Each provider closes the resources it owns when its `close()` method is called. In particular, `JdkHttpTransport.close()` closes its `HttpClient`, whether created internally or injected. Therefore, an injected client must be considered transferred to the transport's lifecycle and should not be shared beyond it.
-3. `MatrixClient` extends `AutoCloseable` and provides `close()` without checked exceptions.
+2. Each provider closes the resources it owns when its `close()` method is called. In particular, `JdkHttpTransport.close()` closes its `HttpClient`, whether created internally or injected. Therefore, an injected client must be considered transferred to the transport's lifecycle and should not be shared beyond it. Since `HttpClient.close()` was introduced in Java 21, this module's minimum supported JDK is Java 21.
+3. `MatrixClient` extends `AutoCloseable` and provides a default no-op `close()` without checked exceptions, preserving compatibility for external implementations. The SDK implementation overrides it to close owned resources.
 4. `MatrixClientFactory` marks a transport loaded by `ServiceLoader` as SDK-owned. The resulting `MatrixClient.close()` closes the owned transport.
 5. A transport supplied through `MatrixClientFactory.transport(...)` is caller-owned. Closing the resulting client does not close that transport.
 6. Decorators that wrap a transport forward `close()` to their delegate. This keeps the actual provider's resources reachable through SDK wrappers.
@@ -46,7 +46,7 @@ try (Transport transport = new JdkHttpTransport(configuredHttpClient)) {
 ## Compatibility
 
 - Existing `Transport` implementations inherit a no-op close method, so they remain source-compatible and binary-compatible with the added default method.
-- `MatrixClient` requires an abstract `close()` method, which is a source and binary compatibility risk for third-party implementations. This change requires a major-version boundary or a compatibility-preserving default lifecycle design before release.
+- Existing `MatrixClient` implementations inherit the new default no-op close operation and remain source- and binary-compatible. They must override it only if they own resources.
 - The `MatrixClientFactory.transport(...)` ownership behavior is explicit: the caller retains ownership. No existing injected transport is closed implicitly.
 - No serialization behavior changes.
 - The lifecycle contract belongs to the core SPI and client abstractions; it is not transport-provider-specific and should not be implemented through provider inheritance.
