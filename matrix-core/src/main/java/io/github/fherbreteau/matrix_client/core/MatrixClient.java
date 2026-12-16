@@ -32,17 +32,6 @@ import io.github.fherbreteau.matrix_client.model.discovery.ServerSupportInformat
 public interface MatrixClient extends AutoCloseable {
 
     /**
-     * Closes resources owned by this client, including a transport discovered by the SDK.
-     *
-     * <p>
-     * A transport supplied explicitly to the factory remains owned by the caller and is not closed by this client.
-     *
-     */
-    @Override
-    default void close() {
-    }
-
-    /**
      * Retrieves the homeserver's Matrix client discovery information, or {@code null} when the well-known resource is
      * not found.
      *

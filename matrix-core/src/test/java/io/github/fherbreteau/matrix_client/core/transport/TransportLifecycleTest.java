@@ -23,7 +23,7 @@ class TransportLifecycleTest {
     }
 
     @Test
-    void clientDoesNotCloseExplicitlyInjectedTransport() {
+    void clientDoesNotCloseExplicitlyInjectedTransport() throws Exception {
         AtomicInteger closeCount = new AtomicInteger();
         TrackingTransport transport = new TrackingTransport(closeCount);
 
