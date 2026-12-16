@@ -1,5 +1,7 @@
 # Code review: `matrix-json-jackson2`
 
+> **Review update (2026-12-16):** The existing findings below predate the shared `ModelJsonMapper`, Canonical JSON writer, and serialization-mode contract. The implementation has since changed substantially; do not treat those findings as current without revalidation. The current bounded review is recorded in [`matrix-json-codec-providers-code-review.md`](matrix-json-codec-providers-code-review.md), which covers all four providers. The original review is retained as historical context.
+
 Reviewed component: Jackson 2 `JsonCodec` implementation and its interaction with the core codec SPI and Matrix model contracts.
 
 Findings are ordered from highest to lowest severity. Locations refer to the reviewed working tree.

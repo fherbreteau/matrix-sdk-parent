@@ -1,6 +1,6 @@
 # Code review: `matrix-http-jdk`
 
-Scope: JDK `HttpClient` provider and its behavior against the core `Transport` SPI.
+Scope: JDK `HttpClient` provider and its behavior against the `matrix-core` `Transport` SPI and accepted [transport lifecycle contract](../architecture/transport-resource-lifecycle.md).
 
 ## Findings
 
