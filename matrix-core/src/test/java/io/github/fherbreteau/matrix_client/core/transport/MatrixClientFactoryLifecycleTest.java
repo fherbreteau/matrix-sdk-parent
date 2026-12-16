@@ -9,7 +9,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.JsonCodecTester;
-import io.github.fherbreteau.matrix_client.core.MatrixClient;
 import io.github.fherbreteau.matrix_client.core.MatrixClientFactory;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 

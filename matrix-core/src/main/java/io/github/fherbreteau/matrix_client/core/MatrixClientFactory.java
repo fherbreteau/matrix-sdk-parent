@@ -145,23 +145,20 @@ public class MatrixClientFactory {
         }
         try {
             return new MatrixClientImpl(baseUrl, discover, jsonCodec, transport, authenticator, ownsTransport);
-        } catch (RuntimeException | Error failure) {
+        } catch (Exception failure) {
             closeOwnedTransportOnFailure(failure);
             throw failure;
         }
     }
 
     private void closeOwnedTransportOnFailure(Throwable failure) {
-        if (!ownsTransport) {
-            return;
+        if (ownsTransport) {
+            try {
+                transport.close();
+            } catch (Exception closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
         }
-        try {
-            transport.close();
-        } catch (Exception closeFailure) {
-            failure.addSuppressed(closeFailure);
-        }
-        transport = null;
-        ownsTransport = false;
     }
 
     private JsonCodec loadCodecFromServices() {

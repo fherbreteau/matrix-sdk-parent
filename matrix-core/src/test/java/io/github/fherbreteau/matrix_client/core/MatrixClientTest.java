@@ -1,6 +1,7 @@
 package io.github.fherbreteau.matrix_client.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.InstanceOfAssertFactories.list;
 import static org.assertj.core.api.InstanceOfAssertFactories.map;
 import static org.assertj.core.api.InstanceOfAssertFactories.type;
@@ -42,6 +43,14 @@ class MatrixClientTest {
     void acceptsValidRoomIdsAndAliases() {
         assertThat(RoomIdOrAlias.of("!room:example.org").value()).isEqualTo("!room:example.org");
         assertThat(RoomIdOrAlias.of("#room:example.org").value()).isEqualTo("#room:example.org");
+    }
+
+    @Test
+    void closesDefaultMatrixClientImplementation() {
+        MatrixClient client = MatrixClientFactory.factory("https://matrix.org").jsonCodex(codec).transport(transport)
+                .withUsernamePassword("alice", "password").build();
+
+        assertThatCode(client::close).doesNotThrowAnyException();
     }
 
     @Test

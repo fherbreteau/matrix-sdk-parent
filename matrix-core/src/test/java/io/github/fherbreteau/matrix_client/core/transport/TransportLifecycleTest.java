@@ -1,6 +1,7 @@
 package io.github.fherbreteau.matrix_client.core.transport;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -10,9 +11,16 @@ import org.junit.jupiter.api.Test;
 import io.github.fherbreteau.matrix_client.core.MatrixClient;
 import io.github.fherbreteau.matrix_client.core.MatrixClientFactory;
 import io.github.fherbreteau.matrix_client.core.JsonCodecTester;
+import io.github.fherbreteau.matrix_client.core.TransportTester;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 
 class TransportLifecycleTest {
+
+    @Test
+    void defaultTransportCloseIsNoOp() {
+        TransportTester transport = new TransportTester();
+        assertThatCode(transport::close).doesNotThrowAnyException();
+    }
 
     @Test
     void clientDoesNotCloseExplicitlyInjectedTransport() {
