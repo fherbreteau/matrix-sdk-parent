@@ -92,7 +92,7 @@ class JdkHttpTransportTest {
     }
 
     @Test
-    void convertsConnectionFailures() throws Exception {
+    void convertsConnectionFailures() {
         try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
                 JdkHttpTransport transport = new JdkHttpTransport(client)) {
 
@@ -102,7 +102,7 @@ class JdkHttpTransportTest {
     }
 
     @Test
-    void convertsAsyncConnectionFailuresAndRejectsInvalidUrls() throws Exception {
+    void convertsAsyncConnectionFailuresAndRejectsInvalidUrls() {
         try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
                 JdkHttpTransport transport = new JdkHttpTransport(client)) {
             CompletableFuture<Response> failed = transport
@@ -111,14 +111,14 @@ class JdkHttpTransportTest {
                     .withCauseInstanceOf(TransportMatrixException.class);
         }
         try (JdkHttpTransport transport = new JdkHttpTransport()) {
-            assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(
-                    () -> transport.execute(new Request(Method.GET, URI.create("/relative"), Map.of(), null)));
+            Request invalid = new Request(Method.GET, URI.create("/relative"), Map.of(), null);
+            assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(() -> transport.execute(invalid));
         }
         assertThatExceptionOfType(NullPointerException.class).isThrownBy(() -> new JdkHttpTransport(null));
     }
 
     @Test
-    void closesInjectedHttpClient() throws Exception {
+    void closesInjectedHttpClient() {
         HttpClient client = HttpClient.newHttpClient();
         JdkHttpTransport transport = new JdkHttpTransport(client);
 
@@ -142,5 +142,4 @@ class JdkHttpTransportTest {
             assertThat(binary.binaryBody()).containsExactly((byte) 255);
         }
     }
-
 }

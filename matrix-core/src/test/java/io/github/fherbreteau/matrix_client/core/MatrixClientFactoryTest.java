@@ -6,23 +6,18 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import java.net.URI;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.MatrixClientImpl;
-import io.github.fherbreteau.matrix_client.core.transport.Request;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.core.util.CountingTransport;
 import io.github.fherbreteau.matrix_client.core.util.CustomizedClassLoader;
 import io.github.fherbreteau.matrix_client.core.util.DiscoveryJsonCodec;
+import io.github.fherbreteau.matrix_client.core.util.DiscoveryTransport;
 import io.github.fherbreteau.matrix_client.core.util.DummyJsonCodec;
 import io.github.fherbreteau.matrix_client.core.util.DummyTransport;
-import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 
 class MatrixClientFactoryTest {
 
@@ -109,34 +104,8 @@ class MatrixClientFactoryTest {
 
     @Test
     void configuresViaAliasesAndCreatesClientsWithBothAuthenticationModes() {
-        JsonCodec codec = new JsonCodec() {
-            @Override
-            public <T> T deserialize(String json, Class<T> type) {
-                return null;
-            }
-
-            @Override
-            public <T> T deserialize(String json, TypeRef<T> type) {
-                return null;
-            }
-
-            @Override
-            public <T> String serialize(T value) {
-                return "{}";
-            }
-        };
-        Transport transport = new Transport() {
-            @Override
-            public Response execute(Request request) throws MatrixException {
-                String body = request.url().getPath().endsWith(".well-known/matrix/client") ? "discovery" : "{}";
-                return new Response(200, Map.of(), body);
-            }
-
-            @Override
-            public CompletableFuture<Response> executeAsync(Request request) {
-                return CompletableFuture.completedFuture(execute(request));
-            }
-        };
+        JsonCodec codec = new DummyJsonCodec();
+        Transport transport = new DiscoveryTransport();
         JsonCodec discoveryCodec = new DiscoveryJsonCodec();
 
         MatrixClientImpl fixedTokenClient = (MatrixClientImpl) MatrixClientFactory.factory("https://matrix.example")
