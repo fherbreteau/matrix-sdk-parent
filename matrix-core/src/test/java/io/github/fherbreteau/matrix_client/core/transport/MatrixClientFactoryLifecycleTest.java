@@ -3,16 +3,37 @@ package io.github.fherbreteau.matrix_client.core.transport;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import java.lang.reflect.Field;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.JsonCodecTester;
+import io.github.fherbreteau.matrix_client.core.MatrixClient;
 import io.github.fherbreteau.matrix_client.core.MatrixClientFactory;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 
 class MatrixClientFactoryLifecycleTest {
+
+    @Test
+    void closesTransportMarkedAsOwnedByFactory() throws Exception {
+        AtomicInteger closeCount = new AtomicInteger();
+        TrackingTransport transport = new TrackingTransport(closeCount);
+        MatrixClientFactory factory = MatrixClientFactory.factory("https://matrix.example")
+                .jsonCodec(new JsonCodecTester()).withAccessToken("@alice:matrix.example", "token");
+        Field transportField = MatrixClientFactory.class.getDeclaredField("transport");
+        transportField.setAccessible(true);
+        transportField.set(factory, transport);
+        Field ownershipField = MatrixClientFactory.class.getDeclaredField("ownsTransport");
+        ownershipField.setAccessible(true);
+        ownershipField.setBoolean(factory, true);
+
+        MatrixClient client = factory.build();
+        client.close();
+
+        assertThat(closeCount).hasValue(1);
+    }
 
     @Test
     void doesNotCloseExplicitTransportWhenClientConstructionFails() {

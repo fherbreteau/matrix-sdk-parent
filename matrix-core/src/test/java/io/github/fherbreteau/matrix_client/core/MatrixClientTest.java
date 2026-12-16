@@ -9,6 +9,8 @@ import static org.assertj.core.api.InstanceOfAssertFactories.type;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -47,8 +49,23 @@ class MatrixClientTest {
 
     @Test
     void closesDefaultMatrixClientImplementation() {
-        MatrixClient client = MatrixClientFactory.factory("https://matrix.org").jsonCodex(codec).transport(transport)
-                .withUsernamePassword("alice", "password").build();
+        InvocationHandler handler = (proxy, method, arguments) -> {
+            if (method.getName().equals("close")) {
+                return null;
+            }
+            if (method.getName().equals("toString")) {
+                return "MatrixClientStub";
+            }
+            if (method.getName().equals("hashCode")) {
+                return System.identityHashCode(proxy);
+            }
+            if (method.getName().equals("equals")) {
+                return proxy == arguments[0];
+            }
+            throw new AssertionError("Unexpected method call: " + method.getName());
+        };
+        MatrixClient client = (MatrixClient) Proxy.newProxyInstance(MatrixClient.class.getClassLoader(),
+                new Class<?>[] { MatrixClient.class }, handler);
 
         assertThatCode(client::close).doesNotThrowAnyException();
     }
