@@ -8,5 +8,6 @@
     "sonarlint.connectedMode.project": {
         "connectionId": "fherbreteau",
         "projectKey": "fherbreteau_matrix-sdk-parent"
-    }
+    },
+    "java.compile.nullAnalysis.mode": "disabled"
 }
