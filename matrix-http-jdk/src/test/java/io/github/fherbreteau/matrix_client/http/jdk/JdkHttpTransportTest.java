@@ -118,6 +118,16 @@ class JdkHttpTransportTest {
     }
 
     @Test
+    void closesInjectedHttpClient() throws Exception {
+        HttpClient client = HttpClient.newHttpClient();
+        JdkHttpTransport transport = new JdkHttpTransport(client);
+
+        transport.close();
+
+        assertThat(client.isTerminated()).isTrue();
+    }
+
+    @Test
     void handlesUtf8AndInvalidBinaryResponsesWithoutContentType() throws Exception {
         try (MockWebServer server = new MockWebServer();
                 JdkHttpTransport transport = new JdkHttpTransport();
