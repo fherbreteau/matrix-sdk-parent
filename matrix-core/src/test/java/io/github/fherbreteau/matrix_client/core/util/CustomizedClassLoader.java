@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.core.util;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.net.URLConnection;
@@ -32,7 +33,7 @@ public class CustomizedClassLoader extends URLClassLoader {
             if (implementingClasses == null) {
                 return Collections.emptyEnumeration();
             }
-            URL url = new URL("foo", "bar", 99, "/foobar", new URLStreamHandler() {
+            URL url = URL.of(URI.create("foo://bar:99/foobar"), new URLStreamHandler() {
                 @Override
                 protected URLConnection openConnection(URL u) {
                     return new URLConnection(u) {
