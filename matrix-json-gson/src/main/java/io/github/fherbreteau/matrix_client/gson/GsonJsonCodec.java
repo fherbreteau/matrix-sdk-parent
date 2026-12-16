@@ -42,9 +42,6 @@ import io.github.fherbreteau.matrix_client.model.push.PushValue;
 
 /** Gson implementation of the SDK's JSON codec SPI. */
 public final class GsonJsonCodec implements JsonCodec {
-    /** Creates a Gson-backed JSON codec. */
-    public GsonJsonCodec() {
-    }
 
     private static final String OTHER = "other";
     private static final String OTHER_PROPERTIES = "otherProperties";
@@ -258,6 +255,7 @@ public final class GsonJsonCodec implements JsonCodec {
         throw new IllegalArgumentException("Unsupported push value");
     }
 
+    @SuppressWarnings("java:S3011")
     private Object convertScalarRecord(JsonElement node, Class<?> type) throws ReflectiveOperationException {
         var components = type.getRecordComponents();
         if (components.length != 1 || components[0].getType() != String.class)
@@ -280,6 +278,7 @@ public final class GsonJsonCodec implements JsonCodec {
         return new BigDecimal(node.getAsBigDecimal().toBigIntegerExact());
     }
 
+    @SuppressWarnings("java:S3011")
     private Object convertRecord(JsonObject object, Class<?> type) throws ReflectiveOperationException {
         var components = type.getRecordComponents();
         Class<?>[] parameterTypes = new Class<?>[components.length];
@@ -403,7 +402,7 @@ public final class GsonJsonCodec implements JsonCodec {
         return result;
     }
 
-    @SuppressWarnings("java:S3011")
+    @SuppressWarnings({ "java:S3011", "unchecked" })
     private Object toJsonRecord(Object value) {
         var components = value.getClass().getRecordComponents();
         try {

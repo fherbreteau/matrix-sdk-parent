@@ -74,7 +74,8 @@ public record MatrixServerConfiguration(String image, boolean refreshTokens, boo
         if (applicationServices.size() > 10) {
             throw new IllegalArgumentException("at most 10 application services may be registered");
         }
-        long distinctIds = applicationServices.stream().map(ApplicationServiceRegistration::id).distinct().count();
+        long distinctIds = applicationServices.stream().filter(Objects::nonNull).map(ApplicationServiceRegistration::id)
+                .distinct().count();
         if (distinctIds != applicationServices.size()) {
             throw new IllegalArgumentException("application-service IDs must be unique");
         }

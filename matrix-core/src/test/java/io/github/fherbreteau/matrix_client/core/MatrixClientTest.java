@@ -1,6 +1,7 @@
 package io.github.fherbreteau.matrix_client.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.InstanceOfAssertFactories.list;
 import static org.assertj.core.api.InstanceOfAssertFactories.map;
 import static org.assertj.core.api.InstanceOfAssertFactories.type;
@@ -8,6 +9,8 @@ import static org.assertj.core.api.InstanceOfAssertFactories.type;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +45,29 @@ class MatrixClientTest {
     void acceptsValidRoomIdsAndAliases() {
         assertThat(RoomIdOrAlias.of("!room:example.org").value()).isEqualTo("!room:example.org");
         assertThat(RoomIdOrAlias.of("#room:example.org").value()).isEqualTo("#room:example.org");
+    }
+
+    @Test
+    void closesDefaultMatrixClientImplementation() {
+        InvocationHandler handler = (proxy, method, arguments) -> {
+            if (method.getName().equals("close")) {
+                return null;
+            }
+            if (method.getName().equals("toString")) {
+                return "MatrixClientStub";
+            }
+            if (method.getName().equals("hashCode")) {
+                return System.identityHashCode(proxy);
+            }
+            if (method.getName().equals("equals")) {
+                return proxy == arguments[0];
+            }
+            throw new AssertionError("Unexpected method call: " + method.getName());
+        };
+        MatrixClient client = (MatrixClient) Proxy.newProxyInstance(MatrixClient.class.getClassLoader(),
+                new Class<?>[] { MatrixClient.class }, handler);
+
+        assertThatCode(client::close).doesNotThrowAnyException();
     }
 
     @Test

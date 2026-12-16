@@ -63,11 +63,18 @@ public class MatrixClientImpl implements MatrixClient {
     private final MatrixAuthentication authentication;
     private final ErrorHandler errorHandler;
     private final EventMapperImpl eventMapper;
+    private final boolean ownsTransport;
 
     public MatrixClientImpl(URI baseUri, boolean discover, JsonCodec codec, Transport transport,
             MatrixAuthenticationProvider authenticator) {
+        this(baseUri, discover, codec, transport, authenticator, false);
+    }
+
+    public MatrixClientImpl(URI baseUri, boolean discover, JsonCodec codec, Transport transport,
+            MatrixAuthenticationProvider authenticator, boolean ownsTransport) {
         this.codec = requireNonNull(codec, "Json codec is required");
         requireNonNull(transport, "Http transport is required");
+        this.ownsTransport = ownsTransport;
         requireNonNull(authenticator, "Authenticator is required");
         errorHandler = new ErrorHandler(codec);
         this.wellknownUri = baseUri;
@@ -100,6 +107,13 @@ public class MatrixClientImpl implements MatrixClient {
 
     public URI baseUri() {
         return baseUri;
+    }
+
+    @Override
+    public void close() {
+        if (ownsTransport) {
+            transport.close();
+        }
     }
 
     @Override

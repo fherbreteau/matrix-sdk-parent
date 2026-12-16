@@ -58,6 +58,14 @@ public final class JdkHttpTransport implements Transport {
         this.client = Objects.requireNonNull(client, "client");
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void close() {
+        client.close();
+    }
+
     @Override
     public Response execute(Request request) {
         HttpRequest jdkRequest = toJdkRequest(request);

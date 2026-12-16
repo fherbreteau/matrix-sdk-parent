@@ -6,19 +6,18 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import java.net.URI;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.MatrixClientImpl;
-import io.github.fherbreteau.matrix_client.core.transport.Request;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
-import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
-import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
+import io.github.fherbreteau.matrix_client.core.util.CountingTransport;
+import io.github.fherbreteau.matrix_client.core.util.CustomizedClassLoader;
+import io.github.fherbreteau.matrix_client.core.util.DiscoveryJsonCodec;
+import io.github.fherbreteau.matrix_client.core.util.DiscoveryTransport;
+import io.github.fherbreteau.matrix_client.core.util.DummyJsonCodec;
+import io.github.fherbreteau.matrix_client.core.util.DummyTransport;
 
 class MatrixClientFactoryTest {
 
@@ -68,88 +67,23 @@ class MatrixClientFactoryTest {
 
     @Test
     void shouldRequireATransportWhenCreatingTheMatrixClient() {
-        MatrixClientFactory factory = MatrixClientFactory.factory("https://matrix.org").jsonCodex(new JsonCodec() {
-            @Override
-            public <T> T deserialize(String json, Class<T> type) {
-                return null;
-            }
-
-            @Override
-            public <T> T deserialize(String json, TypeRef<T> type) {
-                return null;
-            }
-
-            @Override
-            public <T> String serialize(T value) {
-                return null;
-            }
-        });
+        MatrixClientFactory factory = MatrixClientFactory.factory("https://matrix.org").jsonCodex(new DummyJsonCodec());
         assertThatIllegalStateException().isThrownBy(factory::build)
                 .withMessage("No Http Transport found! At least one http transport must be available in classpath");
     }
 
     @Test
     void shouldRequireAMatrixAuthenticationProviderWhenCreatingTheMatrixClient() {
-        MatrixClientFactory factory = MatrixClientFactory.factory("https://matrix.org").jsonCodex(new JsonCodec() {
-            @Override
-            public <T> T deserialize(String json, Class<T> type) {
-                return null;
-            }
-
-            @Override
-            public <T> T deserialize(String json, TypeRef<T> type) {
-                return null;
-            }
-
-            @Override
-            public <T> String serialize(T value) {
-                return null;
-            }
-        }).transport(new Transport() {
-            @Override
-            public Response execute(Request request) throws MatrixException {
-                return new Response(200, Map.of(), "{}");
-            }
-
-            @Override
-            public CompletableFuture<Response> executeAsync(Request request) {
-                Response response = new Response(200, Map.of(), "{}");
-                return CompletableFuture.completedFuture(response);
-            }
-        });
+        MatrixClientFactory factory = MatrixClientFactory.factory("https://matrix.org").jsonCodex(new DummyJsonCodec())
+                .transport(new DummyTransport());
         assertThatIllegalStateException().isThrownBy(factory::build)
                 .withMessage("MatrixAuthenticatorProvider is required");
     }
 
     @Test
     void shouldCreateTheMatrixClient() {
-        MatrixClientFactory factory = MatrixClientFactory.factory("https://matrix.org").jsonCodex(new JsonCodec() {
-            @Override
-            public <T> T deserialize(String json, Class<T> type) {
-                return null;
-            }
-
-            @Override
-            public <T> T deserialize(String json, TypeRef<T> type) {
-                return null;
-            }
-
-            @Override
-            public <T> String serialize(T value) {
-                return null;
-            }
-        }).transport(new Transport() {
-            @Override
-            public Response execute(Request request) throws MatrixException {
-                return new Response(200, Map.of(), "{}");
-            }
-
-            @Override
-            public CompletableFuture<Response> executeAsync(Request request) {
-                Response response = new Response(200, Map.of(), "{}");
-                return CompletableFuture.completedFuture(response);
-            }
-        }).withAccessToken("@user:domain.com", "accessToken");
+        MatrixClientFactory factory = MatrixClientFactory.factory("https://matrix.org").jsonCodex(new DummyJsonCodec())
+                .transport(new DummyTransport()).withAccessToken("@user:domain.com", "accessToken");
 
         assertThatCode(factory::build).doesNotThrowAnyException();
 
@@ -170,59 +104,13 @@ class MatrixClientFactoryTest {
 
     @Test
     void configuresViaAliasesAndCreatesClientsWithBothAuthenticationModes() {
-        JsonCodec codec = new JsonCodec() {
-            @Override
-            public <T> T deserialize(String json, Class<T> type) {
-                return null;
-            }
-
-            @Override
-            public <T> T deserialize(String json, TypeRef<T> type) {
-                return null;
-            }
-
-            @Override
-            public <T> String serialize(T value) {
-                return "{}";
-            }
-        };
-        Transport transport = new Transport() {
-            @Override
-            public Response execute(Request request) throws MatrixException {
-                String body = request.url().getPath().endsWith(".well-known/matrix/client") ? "discovery" : "{}";
-                return new Response(200, Map.of(), body);
-            }
-
-            @Override
-            public CompletableFuture<Response> executeAsync(Request request) {
-                return CompletableFuture.completedFuture(execute(request));
-            }
-        };
-        JsonCodec discoveryCodec = new JsonCodec() {
-            @Override
-            public <T> T deserialize(String json, Class<T> type) {
-                if ("discovery".equals(json)) {
-                    return type.cast(new ServerDiscoveryInformation(
-                            new ServerDiscoveryInformation.HomeServerInfo(URI.create("http://matrix.example")), null,
-                            Map.of()));
-                }
-                return null;
-            }
-
-            @Override
-            public <T> T deserialize(String json, TypeRef<T> type) {
-                return null;
-            }
-
-            @Override
-            public <T> String serialize(T value) {
-                return "{}";
-            }
-        };
+        JsonCodec codec = new DummyJsonCodec();
+        Transport transport = new DiscoveryTransport();
+        JsonCodec discoveryCodec = new DiscoveryJsonCodec();
 
         MatrixClientImpl fixedTokenClient = (MatrixClientImpl) MatrixClientFactory.factory("https://matrix.example")
-                .jsonCodec(codec).jsonCodex(null).jsonCodec(codec).transport(transport).discover(false)
-                .withAccessToken("@alice:example.org", "token").build();
+                .jsonCodec(codec).transport(transport).discover(false).withAccessToken("@alice:example.org", "token")
+                .build();
         MatrixClientImpl passwordClient = (MatrixClientImpl) MatrixClientFactory
                 .factory(URI.create("http://matrix.example")).jsonCodex(discoveryCodec).transport(transport)
                 .discover(true).withUsernamePassword("alice", "password").build();
@@ -233,33 +121,8 @@ class MatrixClientFactoryTest {
 
     @Test
     void rejectsBuildWhenAuthenticatorIsResetAndAllowsProviderInjection() {
-        JsonCodec codec = new JsonCodec() {
-            @Override
-            public <T> T deserialize(String json, Class<T> type) {
-                return null;
-            }
-
-            @Override
-            public <T> T deserialize(String json, TypeRef<T> type) {
-                return null;
-            }
-
-            @Override
-            public <T> String serialize(T value) {
-                return "{}";
-            }
-        };
-        Transport transport = new Transport() {
-            @Override
-            public Response execute(Request request) {
-                return new Response(200, Map.of(), "{}");
-            }
-
-            @Override
-            public CompletableFuture<Response> executeAsync(Request request) {
-                return CompletableFuture.completedFuture(new Response(200, Map.of(), "{}"));
-            }
-        };
+        JsonCodec codec = new DummyJsonCodec();
+        Transport transport = new DummyTransport();
         MatrixClientFactory factory = MatrixClientFactory.factory("https://matrix.example").jsonCodec(codec)
                 .transport(transport).withAccessToken("@alice:example.org", "token").authenticator(null);
 
@@ -267,5 +130,63 @@ class MatrixClientFactoryTest {
                 .withMessage("MatrixAuthenticatorProvider is required");
 
         assertThat(factory.withUsernamePassword("alice", "password", true).build()).isInstanceOf(MatrixClient.class);
+    }
+
+    @Test
+    void shouldCloseTheCreatedTransportWhenNoAuthenticatorIsProvided() {
+        ClassLoader previousClassLoader = Thread.currentThread().getContextClassLoader();
+        try {
+            CustomizedClassLoader classLoader = new CustomizedClassLoader();
+            Thread.currentThread().setContextClassLoader(classLoader);
+            classLoader.registerServiceImplementations(Transport.class, CountingTransport.class);
+            classLoader.registerServiceImplementations(JsonCodec.class, DummyJsonCodec.class);
+
+            MatrixClientFactory factory = MatrixClientFactory.factory("https://matrix.example");
+
+            assertThatExceptionOfType(IllegalStateException.class).isThrownBy(factory::build)
+                    .withMessage("MatrixAuthenticatorProvider is required");
+
+            assertThat(CountingTransport.getCloseCount()).isEqualTo(1);
+        } finally {
+            Thread.currentThread().setContextClassLoader(previousClassLoader);
+        }
+    }
+
+    @Test
+    void shouldThrowIllegalStateExceptionWhenMultipleImplementationsOfTransportAreFound() {
+        ClassLoader previousClassLoader = Thread.currentThread().getContextClassLoader();
+        try {
+            CustomizedClassLoader classLoader = new CustomizedClassLoader();
+            Thread.currentThread().setContextClassLoader(classLoader);
+            classLoader.registerServiceImplementations(Transport.class, CountingTransport.class, DummyTransport.class);
+            classLoader.registerServiceImplementations(JsonCodec.class, DummyJsonCodec.class);
+
+            MatrixClientFactory factory = MatrixClientFactory.factory("https://matrix.example")
+                    .withAccessToken("@alice:example.org", "token");
+
+            assertThatExceptionOfType(IllegalStateException.class).isThrownBy(factory::build).withMessageContaining(
+                    "Too many Http Transport found! use transport(HttpTransport transport) to specify implementation to use");
+        } finally {
+            Thread.currentThread().setContextClassLoader(previousClassLoader);
+        }
+    }
+
+    @Test
+    void shouldThrowIllegalStateExceptionWhenMultipleImplementationsOfJsonCodecAreFound() {
+        ClassLoader previousClassLoader = Thread.currentThread().getContextClassLoader();
+        try {
+            CustomizedClassLoader classLoader = new CustomizedClassLoader();
+            Thread.currentThread().setContextClassLoader(classLoader);
+            classLoader.registerServiceImplementations(Transport.class, CountingTransport.class);
+            classLoader.registerServiceImplementations(JsonCodec.class, DummyJsonCodec.class, DiscoveryJsonCodec.class);
+
+            MatrixClientFactory factory = MatrixClientFactory.factory("https://matrix.example")
+                    .withAccessToken("@alice:example.org", "token");
+
+            assertThatExceptionOfType(IllegalStateException.class).isThrownBy(factory::build).withMessageContaining(
+                    "Too many Json Codec found! use jsonCodec(JsonCodec codec) to specify implementation to use");
+        } finally {
+            Thread.currentThread().setContextClassLoader(previousClassLoader);
+        }
     }
 }

@@ -16,15 +16,15 @@ import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
+import okio.Buffer;
 
 class OkHttpTransportTest {
 
     @Test
     void mapsRequestsAndResponsesAndRegistersWithServiceLoader() throws Exception {
-        try (MockWebServer server = new MockWebServer()) {
+        try (MockWebServer server = new MockWebServer(); OkHttpTransport transport = new OkHttpTransport()) {
             server.enqueue(new MockResponse().setResponseCode(200).addHeader("X-Repeated", "first")
                     .addHeader("X-Repeated", "second").setBody("{\"ok\":true}"));
-            OkHttpTransport transport = new OkHttpTransport();
 
             var response = transport.execute(new Request(Method.POST, server.url("/echo").uri(),
                     Map.of("traceparent", "trace"), "{\"message\":\"hello\"}"));
@@ -43,10 +43,11 @@ class OkHttpTransportTest {
 
     @Test
     void sendsBinaryRequestsAndReturnsBinaryResponses() throws Exception {
-        try (MockWebServer server = new MockWebServer()) {
+        try (MockWebServer server = new MockWebServer();
+                OkHttpTransport transport = new OkHttpTransport();
+                Buffer buffer = new Buffer()) {
             byte[] bytes = { 0, 1, 2, (byte) 255 };
-            server.enqueue(new MockResponse().setBody(new okio.Buffer().write(bytes)));
-            OkHttpTransport transport = new OkHttpTransport();
+            server.enqueue(new MockResponse().setBody(buffer.write(bytes)));
 
             var response = transport
                     .execute(new Request(Method.PUT, server.url("/media").uri(), Map.of(), null, bytes));
@@ -59,27 +60,28 @@ class OkHttpTransportTest {
 
     @Test
     void executesAsynchronouslyAndConvertsConnectionFailures() throws Exception {
-        try (MockWebServer server = new MockWebServer()) {
+        try (MockWebServer server = new MockWebServer(); OkHttpTransport transport = new OkHttpTransport()) {
             server.enqueue(new MockResponse().setBody("ok"));
-            OkHttpTransport transport = new OkHttpTransport();
             assertThat(
                     transport.executeAsync(new Request(Method.GET, server.url("/").uri(), Map.of(), null)).get().body())
                     .isEqualTo("ok");
         }
 
-        OkHttpTransport transport = new OkHttpTransport();
-        Request request = new Request(Method.GET, URI.create("http://127.0.0.1:1/unreachable"), Map.of(), null);
-        assertThatExceptionOfType(TransportMatrixException.class).isThrownBy(() -> transport.execute(request));
+        try (OkHttpTransport transport = new OkHttpTransport()) {
+            Request request = new Request(Method.GET, URI.create("http://127.0.0.1:1/unreachable"), Map.of(), null);
+            assertThatExceptionOfType(TransportMatrixException.class).isThrownBy(() -> transport.execute(request));
+        }
     }
 
     @Test
     void mapsTextAndInvalidUtf8Responses() throws Exception {
-        try (MockWebServer server = new MockWebServer()) {
+        try (MockWebServer server = new MockWebServer();
+                OkHttpTransport transport = new OkHttpTransport();
+                Buffer buffer = new Buffer()) {
             server.enqueue(new MockResponse().addHeader("Content-Type", "text/plain; charset=utf-8").setBody("plain"));
             server.enqueue(new MockResponse().addHeader("Content-Type", "application/octet-stream")
-                    .setBody(new okio.Buffer().write(new byte[] { (byte) 0xff })));
+                    .setBody(buffer.write(new byte[] { (byte) 0xff })));
             server.enqueue(new MockResponse().setBody("utf8 without content type"));
-            OkHttpTransport transport = new OkHttpTransport();
 
             var text = transport.execute(new Request(Method.GET, server.url("/text").uri(), Map.of(), null));
             var binary = transport.execute(new Request(Method.GET, server.url("/binary").uri(), Map.of(), null));
@@ -95,9 +97,8 @@ class OkHttpTransportTest {
 
     @Test
     void handlesAsynchronousFailureAndCancellation() throws Exception {
-        try (MockWebServer server = new MockWebServer()) {
+        try (MockWebServer server = new MockWebServer(); OkHttpTransport transport = new OkHttpTransport()) {
             server.enqueue(new MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AT_START));
-            OkHttpTransport transport = new OkHttpTransport();
             Request failedRequest = new Request(Method.GET, server.url("/failure").uri(), Map.of(), null);
             var failed = transport.executeAsync(failedRequest);
             assertThatExceptionOfType(java.util.concurrent.ExecutionException.class).isThrownBy(failed::get)
@@ -113,10 +114,9 @@ class OkHttpTransportTest {
 
     @Test
     void mapsPatchAndDeleteMethods() throws Exception {
-        try (MockWebServer server = new MockWebServer()) {
+        try (MockWebServer server = new MockWebServer(); OkHttpTransport transport = new OkHttpTransport()) {
             server.enqueue(new MockResponse().setBody("patched"));
             server.enqueue(new MockResponse().setBody("deleted"));
-            OkHttpTransport transport = new OkHttpTransport();
 
             assertThat(transport.execute(new Request(Method.PATCH, server.url("/patch").uri(), Map.of(), "{}")).body())
                     .isEqualTo("patched");
@@ -130,9 +130,11 @@ class OkHttpTransportTest {
 
     @Test
     void rejectsRelativeUrlsAndNullClient() {
-        OkHttpTransport transport = new OkHttpTransport();
-        Request relativeRequest = new Request(Method.GET, URI.create("/relative"), Map.of(), null);
-        assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(() -> transport.execute(relativeRequest));
+        try (OkHttpTransport transport = new OkHttpTransport()) {
+            Request relativeRequest = new Request(Method.GET, URI.create("/relative"), Map.of(), null);
+            assertThatExceptionOfType(IllegalArgumentException.class)
+                    .isThrownBy(() -> transport.execute(relativeRequest));
+        }
         assertThatExceptionOfType(NullPointerException.class).isThrownBy(() -> new OkHttpTransport(null));
     }
 }

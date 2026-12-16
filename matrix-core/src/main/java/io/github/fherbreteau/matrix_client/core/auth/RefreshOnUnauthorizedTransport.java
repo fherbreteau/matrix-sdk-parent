@@ -47,6 +47,14 @@ public final class RefreshOnUnauthorizedTransport implements Transport {
     }
 
     /**
+     * Closes the underlying transport.
+     */
+    @Override
+    public void close() {
+        delegate.close();
+    }
+
+    /**
      * Sends a request and retries it once with refreshed credentials after an {@code M_UNKNOWN_TOKEN} response.
      *
      * @param request request to execute

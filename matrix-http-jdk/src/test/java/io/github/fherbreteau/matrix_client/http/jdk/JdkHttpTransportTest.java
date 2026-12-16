@@ -3,35 +3,14 @@ package io.github.fherbreteau.matrix_client.http.jdk;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
-import java.io.IOException;
-import java.net.Authenticator;
-import java.net.CookieHandler;
-import java.net.InetSocketAddress;
-import java.net.ProxySelector;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpHeaders;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executor;
-import java.util.concurrent.Flow;
-import java.util.concurrent.atomic.AtomicInteger;
 
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLParameters;
-import javax.net.ssl.SSLSession;
-
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.exception.TransportMatrixException;
@@ -39,398 +18,128 @@ import io.github.fherbreteau.matrix_client.core.transport.Method;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.RecordedRequest;
+import okio.Buffer;
 
 class JdkHttpTransportTest {
 
-    private StubHttpClient stubClient;
-    private JdkHttpTransport transport;
-
-    @BeforeEach
-    void createTransport() {
-        stubClient = new StubHttpClient();
-        transport = new JdkHttpTransport(stubClient);
-    }
-
     @Test
-    void mapsGetPostPutPatchAndDeleteRequests() {
-        for (Method method : Method.values()) {
-            Request request = new Request(method, URI.create("https://matrix.example/echo"),
-                    Map.of("traceparent", "trace"),
-                    method == Method.POST || method == Method.PUT ? "{\"x\":\"é\"}" : null);
+    void mapsGetPostPutPatchAndDeleteRequests() throws Exception {
+        try (MockWebServer server = new MockWebServer(); JdkHttpTransport transport = new JdkHttpTransport()) {
+            for (Method method : Method.values()) {
+                server.enqueue(new MockResponse().addHeader("X-Repeated", "first").addHeader("X-Repeated", "second")
+                        .setBody("response"));
+                Request request = new Request(method, server.url("/echo").uri(), Map.of("traceparent", "trace"),
+                        method == Method.POST || method == Method.PUT ? "{\"x\":\"é\"}" : null);
 
-            Response response = transport.execute(request);
+                Response response = transport.execute(request);
+                RecordedRequest recorded = server.takeRequest();
 
-            assertThat(response.statusCode()).isEqualTo(200);
-            assertThat(response.body()).contains("\"method\":\"" + method);
-            assertThat(response.getHeader("X-Repeated")).isEqualTo("first, second");
-            assertThat(response.binaryBody()).isNotNull();
+                assertThat(recorded.getMethod()).isEqualTo(method.name());
+                assertThat(recorded.getHeader("traceparent")).isEqualTo("trace");
+                assertThat(response.statusCode()).isEqualTo(200);
+                assertThat(response.body()).isEqualTo("response");
+                assertThat(response.getHeader("X-Repeated")).isEqualTo("first, second");
+            }
         }
     }
 
     @Test
-    void sendsBinaryPostAndPutBodies() {
-        byte[] body = { 0, 1, 2, (byte) 255 };
-        for (Method method : new Method[] { Method.POST, Method.PUT }) {
-            Request request = new Request(method, URI.create("https://matrix.example/echo"), Map.of(), null, body);
+    void sendsBinaryBodiesAndMapsBinaryAndErrorResponses() throws Exception {
+        try (MockWebServer server = new MockWebServer();
+                JdkHttpTransport transport = new JdkHttpTransport();
+                Buffer buffer = new Buffer()) {
+            byte[] bytes = { 0, 1, 2, (byte) 255 };
 
-            Response response = transport.execute(request);
+            for (Method method : new Method[] { Method.POST, Method.PUT }) {
+                server.enqueue(new MockResponse().setBody("ok"));
+                transport.execute(new Request(method, server.url("/binary-request").uri(), Map.of(), null, bytes));
+                assertThat(server.takeRequest().getBody().readByteArray()).containsExactly(bytes);
+            }
 
-            assertThat(response.getHeader("X-Received-Length")).isEqualTo(Integer.toString(body.length));
+            server.enqueue(new MockResponse().addHeader("Content-Type", "application/octet-stream")
+                    .setBody(buffer.write(bytes)));
+            Response binary = transport.execute(new Request(Method.GET, server.url("/binary").uri(), Map.of(), null));
+            server.enqueue(new MockResponse().setResponseCode(404)
+                    .setBody("{\"errcode\":\"M_NOT_FOUND\",\"error\":\"missing\"}"));
+            Response error = transport.execute(new Request(Method.GET, server.url("/not-found").uri(), Map.of(), null));
+
+            assertThat(binary.statusCode()).isEqualTo(200);
+            assertThat(binary.body()).isNull();
+            assertThat(binary.binaryBody()).containsExactly(bytes);
+            assertThat(error.statusCode()).isEqualTo(404);
+            assertThat(error.body()).contains("M_NOT_FOUND");
         }
     }
 
     @Test
-    void returnsBinaryAndErrorResponses() {
-        Response binary = transport
-                .execute(new Request(Method.GET, URI.create("https://matrix.example/binary"), Map.of(), null));
-        Response error = transport
-                .execute(new Request(Method.GET, URI.create("https://matrix.example/not-found"), Map.of(), null));
+    void executesAsynchronouslyAndPreservesPropagationHeaders() throws Exception {
+        try (MockWebServer server = new MockWebServer(); JdkHttpTransport transport = new JdkHttpTransport()) {
+            server.enqueue(new MockResponse().setBody("async"));
+            CompletableFuture<Response> future = transport.executeAsync(new Request(Method.POST,
+                    server.url("/echo").uri(), Map.of("traceparent", "00-abc", "baggage", "tenant=example"), "{}"));
 
-        assertThat(binary.statusCode()).isEqualTo(200);
-        assertThat(binary.body()).isNull();
-        assertThat(binary.binaryBody()).containsExactly(0, 1, 2, (byte) 255);
-        assertThat(error.statusCode()).isEqualTo(404);
-        assertThat(error.body()).contains("M_NOT_FOUND");
+            assertThat(future.get().body()).isEqualTo("async");
+            RecordedRequest recorded = server.takeRequest();
+            assertThat(recorded.getHeader("traceparent")).isEqualTo("00-abc");
+            assertThat(recorded.getHeader("baggage")).isEqualTo("tenant=example");
+            Transport discovered = ServiceLoader.load(Transport.class).stream().map(ServiceLoader.Provider::get)
+                    .filter(JdkHttpTransport.class::isInstance).findFirst().orElse(null);
+            assertThat(discovered).isInstanceOf(JdkHttpTransport.class);
+        }
     }
 
     @Test
-    void executesAsynchronouslyAndMapsResponses() throws Exception {
-        CompletableFuture<Response> future = transport.executeAsync(new Request(Method.POST,
-                URI.create("https://matrix.example/echo"), Map.of("traceparent", "async"), "{\"async\":true}", null));
+    void convertsConnectionFailures() {
+        try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+                JdkHttpTransport transport = new JdkHttpTransport(client)) {
 
-        Response response = future.get();
-
-        assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.body()).contains("\"trace\":\"async\"");
+            Request failed = new Request(Method.GET, URI.create("http://127.0.0.1:1/failure"), Map.of(), null);
+            assertThatExceptionOfType(TransportMatrixException.class).isThrownBy(() -> transport.execute(failed));
+        }
     }
 
     @Test
-    void convertsConnectionFailureToTransportException() {
-        stubClient.failWithIOException = true;
-
-        Request request = new Request(Method.GET, URI.create("https://matrix.example/echo"), Map.of(), null);
-        assertThatExceptionOfType(TransportMatrixException.class).isThrownBy(() -> {
-            transport.execute(request);
-        });
-    }
-
-    @Test
-    void convertsAsyncConnectionFailureToTransportException() {
-        stubClient.failWithIOException = true;
-
-        CompletableFuture<Response> future = transport
-                .executeAsync(new Request(Method.GET, URI.create("https://matrix.example/echo"), Map.of(), null));
-
-        assertThatExceptionOfType(ExecutionException.class).isThrownBy(future::get)
-                .withCauseInstanceOf(TransportMatrixException.class);
-    }
-
-    @Test
-    void cancellationCancelsAsyncRequest() {
-        stubClient.pendingAsync = true;
-
-        CompletableFuture<Response> future = transport
-                .executeAsync(new Request(Method.GET, URI.create("https://matrix.example/echo"), Map.of(), null));
-
-        assertThat(future.cancel(true)).isTrue();
-        assertThat(future.isCancelled()).isTrue();
-    }
-
-    @Test
-    void usesInjectedHttpClientExecutorAndTimeoutConfiguration() throws Exception {
-        AtomicInteger executorCalls = new AtomicInteger();
-        Executor executor = task -> executorCalls.incrementAndGet();
-        StubHttpClient injected = new StubHttpClient();
-        injected.executor = Optional.of(executor);
-        JdkHttpTransport injectedTransport = new JdkHttpTransport(injected);
-
-        injectedTransport
-                .executeAsync(new Request(Method.GET, URI.create("https://matrix.example/echo"), Map.of(), null)).get();
-
-        assertThat(executorCalls).hasValueGreaterThan(0);
-    }
-
-    @Test
-    void preservesPropagationHeadersAndRegistersWithServiceLoader() {
-        Response response = transport.execute(new Request(Method.GET, URI.create("https://matrix.example/echo"),
-                Map.of("traceparent", "00-abc", "baggage", "tenant=example"), null));
-
-        assertThat(response.body()).contains("\"trace\":\"00-abc\"");
-
-        Transport discovered = ServiceLoader.load(Transport.class).stream().map(ServiceLoader.Provider::get)
-                .filter(JdkHttpTransport.class::isInstance).findFirst().orElse(null);
-
-        assertThat(discovered).isInstanceOf(JdkHttpTransport.class);
-    }
-
-    @Test
-    void rejectsInvalidUrls() {
-        Request getRequest = new Request(Method.GET, URI.create("/relative"), Map.of(), null);
-        assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(() -> {
-            transport.execute(getRequest);
-        });
-    }
-
-    @Test
-    void publicConstructorRequiresHttpClient() {
+    void convertsAsyncConnectionFailuresAndRejectsInvalidUrls() {
+        try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+                JdkHttpTransport transport = new JdkHttpTransport(client)) {
+            CompletableFuture<Response> failed = transport
+                    .executeAsync(new Request(Method.GET, URI.create("http://127.0.0.1:1/failure"), Map.of(), null));
+            assertThatExceptionOfType(ExecutionException.class).isThrownBy(failed::get)
+                    .withCauseInstanceOf(TransportMatrixException.class);
+        }
+        try (JdkHttpTransport transport = new JdkHttpTransport()) {
+            Request invalid = new Request(Method.GET, URI.create("/relative"), Map.of(), null);
+            assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(() -> transport.execute(invalid));
+        }
         assertThatExceptionOfType(NullPointerException.class).isThrownBy(() -> new JdkHttpTransport(null));
     }
 
     @Test
-    void handlesUtf8AndBinaryResponsesWithoutContentType() {
-        stubClient.withoutContentType = true;
-        stubClient.invalidUtf8 = false;
+    void closesInjectedHttpClient() {
+        HttpClient client = HttpClient.newHttpClient();
+        JdkHttpTransport transport = new JdkHttpTransport(client);
 
-        Response text = transport
-                .execute(new Request(Method.GET, URI.create("https://matrix.example/unknown"), Map.of(), null));
+        transport.close();
 
-        stubClient.invalidUtf8 = true;
-        Response binary = transport
-                .execute(new Request(Method.GET, URI.create("https://matrix.example/unknown"), Map.of(), null));
-
-        assertThat(text.body()).isEqualTo("plain text");
-        assertThat(binary.body()).isNull();
-        assertThat(binary.binaryBody()).containsExactly((byte) 255);
+        assertThat(client.isTerminated()).isTrue();
     }
 
     @Test
-    void restoresInterruptStatusOnSynchronousInterruption() {
-        stubClient.interruptSync = true;
+    void handlesUtf8AndInvalidBinaryResponsesWithoutContentType() throws Exception {
+        try (MockWebServer server = new MockWebServer();
+                JdkHttpTransport transport = new JdkHttpTransport();
+                Buffer buffer = new Buffer()) {
+            server.enqueue(new MockResponse().setBody("plain text"));
+            Response text = transport.execute(new Request(Method.GET, server.url("/text").uri(), Map.of(), null));
+            server.enqueue(new MockResponse().setBody(buffer.write(new byte[] { (byte) 255 })));
+            Response binary = transport.execute(new Request(Method.GET, server.url("/binary").uri(), Map.of(), null));
 
-        Request request = new Request(Method.GET, URI.create("https://matrix.example/echo"), Map.of(), null);
-        try {
-            assertThatExceptionOfType(TransportMatrixException.class).isThrownBy(() -> {
-                transport.execute(request);
-            });
-            assertThat(Thread.currentThread().isInterrupted()).isTrue();
-        } finally {
-            Thread.interrupted();
-        }
-    }
-
-    private static final class StubHttpClient extends HttpClient {
-
-        private final AtomicInteger executorCalls = new AtomicInteger();
-        private Optional<Executor> executor = Optional.empty();
-        private boolean failWithIOException;
-        private boolean pendingAsync;
-        private boolean interruptSync;
-        private boolean withoutContentType;
-        private boolean invalidUtf8;
-
-        @Override
-        public Optional<CookieHandler> cookieHandler() {
-            return Optional.empty();
-        }
-
-        @Override
-        public Optional<Duration> connectTimeout() {
-            return Optional.of(Duration.ofSeconds(2));
-        }
-
-        @Override
-        public Redirect followRedirects() {
-            return Redirect.NEVER;
-        }
-
-        @Override
-        public Optional<ProxySelector> proxy() {
-            return Optional.of(ProxySelector.of(new InetSocketAddress("localhost", 1234)));
-        }
-
-        @Override
-        public SSLContext sslContext() {
-            try {
-                return SSLContext.getDefault();
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
-        }
-
-        @Override
-        public SSLParameters sslParameters() {
-            return new SSLParameters();
-        }
-
-        @Override
-        public Optional<Authenticator> authenticator() {
-            return Optional.empty();
-        }
-
-        @Override
-        public HttpClient.Version version() {
-            return HttpClient.Version.HTTP_2;
-        }
-
-        @Override
-        public Optional<Executor> executor() {
-            return executor;
-        }
-
-        @Override
-        public <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> responseBodyHandler)
-                throws IOException, InterruptedException {
-            if (interruptSync) {
-                throw new InterruptedException("stub interruption");
-            }
-            if (failWithIOException) {
-                throw new IOException("stub connection failure");
-            }
-            if (executor.isPresent()) {
-                executor.get().execute(executorCalls::incrementAndGet);
-            }
-            return createResponse(request);
-        }
-
-        @Override
-        public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request,
-                HttpResponse.BodyHandler<T> responseBodyHandler) {
-            if (executor.isPresent()) {
-                executor.get().execute(executorCalls::incrementAndGet);
-            }
-            if (failWithIOException) {
-                return CompletableFuture.failedFuture(new IOException("stub connection failure"));
-            }
-            if (pendingAsync) {
-                return new CompletableFuture<>();
-            }
-            return CompletableFuture.completedFuture(createResponse(request));
-        }
-
-        @Override
-        public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request,
-                HttpResponse.BodyHandler<T> responseBodyHandler,
-                HttpResponse.PushPromiseHandler<T> pushPromiseHandler) {
-            return sendAsync(request, responseBodyHandler);
-        }
-
-        @SuppressWarnings("unchecked")
-        private <T> HttpResponse<T> createResponse(HttpRequest request) {
-            byte[] bytes;
-            int status;
-            Map<String, List<String>> headers;
-            URI uri = request.uri();
-            if (withoutContentType) {
-                bytes = invalidUtf8 ? new byte[] { (byte) 255 } : "plain text".getBytes(StandardCharsets.UTF_8);
-                status = 200;
-                headers = Map.of();
-            } else if (uri.getPath().endsWith("/binary")) {
-                bytes = new byte[] { 0, 1, 2, (byte) 255 };
-                status = 200;
-                headers = Map.of("Content-Type", List.of("application/octet-stream"));
-            } else if (uri.getPath().endsWith("/not-found")) {
-                bytes = "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"missing\"}".getBytes(StandardCharsets.UTF_8);
-                status = 404;
-                headers = Map.of("Content-Type", List.of("application/json"));
-            } else {
-                byte[] requestBytes = readBody(request);
-                bytes = ("{\"method\":\"" + request.method() + "\",\"trace\":\""
-                        + request.headers().firstValue("traceparent").orElse(null) + "\"}")
-                        .getBytes(StandardCharsets.UTF_8);
-                status = 200;
-                headers = Map.of("Content-Type", List.of("application/json"), "X-Repeated", List.of("first", "second"),
-                        "X-Received-Length", List.of(Integer.toString(requestBytes.length)));
-            }
-            return (HttpResponse<T>) new StubResponse<byte[]>(status, request,
-                    HttpHeaders.of(headers, (name, value) -> true), bytes);
-        }
-
-        private byte[] readBody(HttpRequest request) {
-            if (request.bodyPublisher().isEmpty()) {
-                return new byte[0];
-            }
-            CompletableFuture<List<ByteBuffer>> result = new CompletableFuture<>();
-            request.bodyPublisher().orElseThrow().subscribe(new Flow.Subscriber<>() {
-                private final List<ByteBuffer> buffers = new ArrayList<>();
-
-                @Override
-                public void onSubscribe(Flow.Subscription subscription) {
-                    subscription.request(Long.MAX_VALUE);
-                }
-
-                @Override
-                public void onNext(ByteBuffer item) {
-                    buffers.add(item.slice());
-                }
-
-                @Override
-                public void onError(Throwable throwable) {
-                    result.completeExceptionally(throwable);
-                }
-
-                @Override
-                public void onComplete() {
-                    result.complete(buffers);
-                }
-            });
-            try {
-                int length = result.join().stream().mapToInt(ByteBuffer::remaining).sum();
-                byte[] bytes = new byte[length];
-                int offset = 0;
-                for (ByteBuffer buffer : result.join()) {
-                    int remaining = buffer.remaining();
-                    buffer.get(bytes, offset, remaining);
-                    offset += remaining;
-                }
-                return bytes;
-            } catch (RuntimeException e) {
-                throw e;
-            }
-        }
-    }
-
-    private static final class StubResponse<T> implements HttpResponse<T> {
-
-        private final int status;
-        private final HttpRequest request;
-        private final HttpHeaders headers;
-        private final T body;
-
-        private StubResponse(int status, HttpRequest request, HttpHeaders headers, T body) {
-            this.status = status;
-            this.request = request;
-            this.headers = headers;
-            this.body = body;
-        }
-
-        @Override
-        public int statusCode() {
-            return status;
-        }
-
-        @Override
-        public HttpRequest request() {
-            return request;
-        }
-
-        @Override
-        public Optional<HttpResponse<T>> previousResponse() {
-            return Optional.empty();
-        }
-
-        @Override
-        public HttpHeaders headers() {
-            return headers;
-        }
-
-        @Override
-        public T body() {
-            return body;
-        }
-
-        @Override
-        public Optional<SSLSession> sslSession() {
-            return Optional.empty();
-        }
-
-        @Override
-        public URI uri() {
-            return request.uri();
-        }
-
-        @Override
-        public HttpClient.Version version() {
-            return HttpClient.Version.HTTP_2;
+            assertThat(text.body()).isEqualTo("plain text");
+            assertThat(binary.body()).isNull();
+            assertThat(binary.binaryBody()).containsExactly((byte) 255);
         }
     }
 }

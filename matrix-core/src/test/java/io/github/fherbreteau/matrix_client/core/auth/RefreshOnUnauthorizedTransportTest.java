@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
@@ -27,6 +28,35 @@ import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import java.util.concurrent.CompletionException;
 
 class RefreshOnUnauthorizedTransportTest {
+
+    @Test
+    void closesDelegate() {
+        AtomicInteger closeCount = new AtomicInteger();
+        Transport delegate = new Transport() {
+            @Override
+            public void close() {
+                closeCount.incrementAndGet();
+            }
+
+            @Override
+            public Response execute(Request request) {
+                throw new AssertionError("Unexpected request");
+            }
+
+            @Override
+            public CompletableFuture<Response> executeAsync(Request request) {
+                throw new AssertionError("Unexpected request");
+            }
+        };
+        JsonCodec codec = codec();
+        LoginMatrixAuthentication authentication = new LoginMatrixAuthentication(URI.create("https://matrix.example"),
+                codec, delegate, new LoginAuthenticationProvider("alice", "password", true));
+        Transport wrapper = RefreshOnUnauthorizedTransport.wrap(delegate, authentication, codec);
+
+        wrapper.close();
+
+        assertThat(closeCount).hasValue(1);
+    }
 
     private static final URI URI_VALUE = URI.create("https://matrix.example/_matrix/client/v3/test");
 

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import java.net.URI;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +37,33 @@ import java.util.function.Function;
 class MatrixClientImplTest {
 
     private static final URI BASE = URI.create("https://matrix.example");
+
+    @Test
+    void closesOwnedTransport() {
+        AtomicInteger closeCount = new AtomicInteger();
+        Transport transport = new Transport() {
+            @Override
+            public void close() {
+                closeCount.incrementAndGet();
+            }
+
+            @Override
+            public Response execute(Request request) {
+                throw new AssertionError("Unexpected request");
+            }
+
+            @Override
+            public CompletableFuture<Response> executeAsync(Request request) {
+                throw new AssertionError("Unexpected request");
+            }
+        };
+        MatrixClientImpl client = new MatrixClientImpl(BASE, false, new JsonCodecTester(), transport,
+                MatrixAuthenticationProvider.withFixedToken("@alice:matrix.example", "token"), true);
+
+        client.close();
+
+        assertThat(closeCount).hasValue(1);
+    }
 
     @Test
     void resolvesDiscoveryFallbacksAndRejectsMissingDependencies() {

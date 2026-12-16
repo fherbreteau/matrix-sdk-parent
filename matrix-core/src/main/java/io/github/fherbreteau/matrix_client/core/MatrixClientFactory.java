@@ -23,6 +23,7 @@ public class MatrixClientFactory {
     private boolean discover;
     private JsonCodec jsonCodec;
     private Transport transport;
+    private boolean ownsTransport;
     private MatrixAuthenticationProvider authenticator;
 
     private MatrixClientFactory(URI baseUrl) {
@@ -60,6 +61,7 @@ public class MatrixClientFactory {
      */
     public MatrixClientFactory transport(Transport transport) {
         this.transport = transport;
+        ownsTransport = false;
         return this;
     }
 
@@ -134,11 +136,29 @@ public class MatrixClientFactory {
         }
         if (transport == null) {
             transport = loadTransportFromServices();
+            ownsTransport = true;
         }
         if (authenticator == null) {
-            throw new IllegalStateException("MatrixAuthenticatorProvider is required");
+            IllegalStateException failure = new IllegalStateException("MatrixAuthenticatorProvider is required");
+            closeOwnedTransportOnFailure(failure);
+            throw failure;
         }
-        return new MatrixClientImpl(baseUrl, discover, jsonCodec, transport, authenticator);
+        try {
+            return new MatrixClientImpl(baseUrl, discover, jsonCodec, transport, authenticator, ownsTransport);
+        } catch (Exception failure) {
+            closeOwnedTransportOnFailure(failure);
+            throw failure;
+        }
+    }
+
+    private void closeOwnedTransportOnFailure(Throwable failure) {
+        if (ownsTransport) {
+            try {
+                transport.close();
+            } catch (Exception closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
+        }
     }
 
     private JsonCodec loadCodecFromServices() {
