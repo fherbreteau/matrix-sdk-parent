@@ -1,39 +1,32 @@
 # Code review: `matrix-core`
 
-Scope: core public API, HTTP/JSON SPI use, authentication, response mapping, and endpoint execution. Findings are limited to thread safety, performance, Matrix protocol compliance, future compatibility, memory use, and non-English repository content.
+Scope: all `matrix-core` production implementations, public contracts, and directly relevant architecture documentation. Findings are limited to thread safety, performance, Matrix protocol compliance, future compatibility, memory use, and non-English repository content. Reviewed against Matrix Client-Server API v1.19.
 
 ## Findings
 
-### 1. `Retry-After` delta-seconds conversion can overflow
+### 1. Account-data event content does not request strict Canonical JSON serialization
 
-- **Location:** [ErrorHandler.java:104](/Users/fherbreteau/Projects/Personal/matrix-sdk-parent/matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/internal/ErrorHandler.java:104), [ErrorHandler.java:106](/Users/fherbreteau/Projects/Personal/matrix-sdk-parent/matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/internal/ErrorHandler.java:106)
+- **Location:** `matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/internal/UserDataManagementImpl.java:171` and `:173`
 - **Category:** Matrix specification
 - **Severity:** Major
-- **Scenario:** A server returns a large but syntactically valid numeric `Retry-After`. `Long.parseLong(value) * 1000L` can overflow to a negative delay, causing retry logic to run earlier than requested or immediately.
-- **Reference:** [Matrix rate limiting](https://spec.matrix.org/v1.19/client-server-api/#rate-limiting); HTTP `Retry-After` is also supported by that section.
-- **Fix direction:** Use checked/saturating conversion, and validate the resulting delay before exposing it in the rate-limit exception. Test upper-bound and overflow values.
+- **Scenario:** When a client writes global or room account data through `setAccountData` or `setRoomAccountData`, both unknown and typed event-content values use the ordinary `serialize` overload. Content containing a fractional number or another value forbidden by Matrix Canonical JSON is therefore not rejected before submission. The serializer mode contract already distinguishes ordinary request bodies from strict event contents.
+- **Reference:** [Matrix Client-Server API v1.19 — Canonical JSON](https://spec.matrix.org/v1.19/client-server-api/#canonical-json).
+- **Fix direction:** Serialize account-data event contents using `JsonSerializationMode.CANONICAL_JSON` for both typed and unknown values, and cover both paths with focused tests.
 
-### 2. Generic codec default can defer provider incompatibility to runtime
+### 2. Error handler contains non-English comments
 
-- **Location:** [JsonCodec.java:33](/Users/fherbreteau/Projects/Personal/matrix-sdk-parent/matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/codec/JsonCodec.java:33), [JsonCodec.java:39](/Users/fherbreteau/Projects/Personal/matrix-sdk-parent/matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/codec/JsonCodec.java:39)
-- **Category:** Future compatibility
-- **Severity:** Major
-- **Scenario:** A core operation uses a parameterized `TypeRef` with an older external `JsonCodec` provider that implements only `deserialize(String, Class<T>)`. Binary compatibility is preserved, but the default overload throws `UnsupportedOperationException` at the call site.
-- **Fix direction:** Keep this explicit behavior rather than erasing the type token, but gate typed call sites on codec capability or clearly require updated providers. Add a provider capability/TCK check before generic decoding is used by more core operations.
-
-### 3. Error handler contains non-English comments
-
-- **Location:** [ErrorHandler.java:104](/Users/fherbreteau/Projects/Personal/matrix-sdk-parent/matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/internal/ErrorHandler.java:104), [ErrorHandler.java:109](/Users/fherbreteau/Projects/Personal/matrix-sdk-parent/matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/internal/ErrorHandler.java:109), [ErrorHandler.java:113](/Users/fherbreteau/Projects/Personal/matrix-sdk-parent/matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/internal/ErrorHandler.java:113)
+- **Location:** `matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/internal/ErrorHandler.java:104` and `:109`
 - **Category:** Non-English content
 - **Severity:** Minor
-- **Scenario:** The comments are in French despite the repository's English-only constraint, making the implementation inconsistent with the project’s published source-language policy.
-- **Fix direction:** Translate the comments to English without changing behavior.
+- **Scenario:** The French comments violate the repository's English-only content constraint.
+- **Fix direction:** Translate these comments into English without changing behavior.
 
-### 4. API async coverage is incomplete relative to the accepted design
+## Reviewed items not retained as findings
 
-- **Location:** [Synchronizer.java:48](/Users/fherbreteau/Projects/Personal/matrix-sdk-parent/matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/Synchronizer.java:48)
-- **Category:** Future compatibility
-- **Severity:** Minor
-- **Scenario:** `/sync` has an asynchronous call, but the rest of the management API exposes synchronous methods only and there is no background sync loop, cancellation lifecycle, or flow publisher. Applications cannot use the planned SDK-level asynchronous API uniformly.
-- **Reference:** N/A (accepted API architecture, not a Matrix protocol violation).
-- **Fix direction:** Treat this as a tracked architecture gap: design shared endpoint operations and asynchronous wrappers before freezing the public API, rather than adding per-method ad hoc futures.
+- The earlier `Retry-After` overflow report is outside this review's permitted categories (it is delay parsing correctness, not a demonstrated Matrix protocol violation). No protocol noncompliance is asserted for it here.
+- The `JsonCodec` generic-type default explicitly documents and throws `UnsupportedOperationException` when the provider does not support parameterized targets; this is an explicit SPI limitation, not a newly identified defect.
+- The lack of a general async management API and background `/sync` loop is already documented as an accepted architecture gap in `docs/architecture/sync-async-endpoints.md`, not a defect discovered by this review.
+
+## Validation
+
+`./mvnw -B -ntp -pl matrix-core,matrix-model -am compile javadoc:javadoc` completed successfully. No Javadoc warnings were emitted.
