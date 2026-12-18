@@ -7,6 +7,7 @@ The model review found that enum wire values lack a uniform representation indep
 ## What Changes
 
 - Establish a stable protocol wire-value contract for closed enums that codecs and the TCK can consume without relying on `toString()` conventions.
+- Require recognized model records, including registered add-on event-content records, to recursively copy collection components into immutable values while preserving order and JSON nulls; expose raw/unknown JSON trees immutably as well.
 - Document and test consistent handling of unknown values in closed enums, keeping enums limited to specification-defined values.
 - Define public record evolution policy before API freeze, including when to use extension maps or new response types and how constructor/component changes are compatibility-reviewed.
 

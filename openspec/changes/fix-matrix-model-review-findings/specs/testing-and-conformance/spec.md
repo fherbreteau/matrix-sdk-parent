@@ -2,6 +2,13 @@
 
 ## ADDED Requirements
 
+### Requirement: Shared model conformance verifies collection immutability
+The project MUST test recursive defensive immutability for recognized model records, registered add-on event content, raw JSON trees, and unknown event content, including map order and null preservation.
+
+#### Scenario: Model and raw-content immutability contracts run
+- **WHEN** model, event-mapper, and codec conformance tests run
+- **THEN** mutations are rejected at every exposed collection depth and input mutations do not alter recognized model values
+
 ### Requirement: Shared model conformance verifies enum wire contracts
 The shared model and codec conformance suite MUST verify stable protocol tokens and consistent unknown-value failures for closed enums across supported providers.
 
