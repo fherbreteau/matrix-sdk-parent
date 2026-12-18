@@ -2,6 +2,15 @@
 
 Read [`ai-review.md`](ai-review.md) first (context and constraints).
 
+## Branch and change workflow
+
+- Start from an up-to-date `main` and create a dedicated branch for every change: `feat/<change-name>` or `fix/<change-name>`.
+- Never commit or push directly to `main`; all changes, including editorial documentation, go through a pull request.
+- Before changing code or software behavior, create and review a complete OpenSpec change: proposal, delta specs, design when applicable, and implementation tasks. Validate it before implementation, then implement only the approved plan.
+- For urgent fixes, create a minimal valid OpenSpec plan before touching code; do not use post-hoc planning.
+- Purely editorial documentation changes may omit OpenSpec, but still require a dedicated branch and pull request.
+- Link the plan from the pull request and keep branch/plan names aligned where practical.
+
 ## Expected role
 
 The AI is **not** an automatic code generator. It acts as:
