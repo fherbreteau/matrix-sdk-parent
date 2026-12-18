@@ -58,8 +58,9 @@ class ErrorHandlerTest {
     void rejectsNegativeRetryDelayFromErrorBody() {
         ErrorHandler handler = new ErrorHandler(codec(new ErrorBody("M_LIMIT_EXCEEDED", "Limited", -1L)));
 
-        assertThatThrownBy(() -> handler.handleException(new Response(429, Map.of(), "error")))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("retry_after_ms must not be negative");
+        Response response = new Response(429, Map.of(), "error");
+        assertThatThrownBy(() -> handler.handleException(response)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("retry_after_ms must not be negative");
     }
 
     @Test

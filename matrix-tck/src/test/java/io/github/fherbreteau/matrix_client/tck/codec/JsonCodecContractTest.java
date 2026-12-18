@@ -77,9 +77,11 @@ public abstract class JsonCodecContractTest {
         };
 
         assertThat(legacyCodec.deserialize("ignored", String.class)).isEqualTo("decoded");
+        TypeRef<List<Integer>> listRef = new TypeRef<List<Integer>>() {
+        };
         assertThatExceptionOfType(UnsupportedOperationException.class)
-                .isThrownBy(() -> legacyCodec.deserialize("[]", new TypeRef<List<Integer>>() {
-                })).withMessage("This JsonCodec does not support parameterized target types");
+                .isThrownBy(() -> legacyCodec.deserialize("[]", listRef))
+                .withMessage("This JsonCodec does not support parameterized target types");
     }
 
     @Test
