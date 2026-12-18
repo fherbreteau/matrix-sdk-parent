@@ -70,6 +70,36 @@ public abstract class JsonCodecContractTest {
     }
 
     @Test
+    void genericTargetsUseCompleteTypeInformation() {
+        Map<String, List<Integer>> value = codec().deserialize("{\"values\":[1,2]}",
+                new TypeRef<Map<String, List<Integer>>>() {
+                });
+
+        assertThat(value).containsOnlyKeys("values");
+        assertThat(value.get("values")).containsExactly(1, 2);
+    }
+
+    @Test
+    void legacyClassOnlyProviderKeepsClassDecodingAndRejectsParameterizedTargets() {
+        JsonCodec legacyCodec = new JsonCodec() {
+            @Override
+            public <T> T deserialize(String json, Class<T> type) {
+                return type.cast("decoded");
+            }
+
+            @Override
+            public <T> String serialize(T value) {
+                return String.valueOf(value);
+            }
+        };
+
+        assertThat(legacyCodec.deserialize("ignored", String.class)).isEqualTo("decoded");
+        assertThatExceptionOfType(UnsupportedOperationException.class)
+                .isThrownBy(() -> legacyCodec.deserialize("[]", new TypeRef<List<Integer>>() {
+                })).withMessage("This JsonCodec does not support parameterized target types");
+    }
+
+    @Test
     void rejectsMalformedJson() {
         JsonCodec codec = codec();
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{", Object.class))

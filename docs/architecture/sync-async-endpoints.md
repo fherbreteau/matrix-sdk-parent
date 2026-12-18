@@ -1,5 +1,13 @@
 # Client-Server endpoints: synchronous or asynchronous?
 
+Status: **analysis and recommendations; broader async API design remains open**
+
+## Current implementation
+
+`matrix-core` currently exposes a synchronous request/response API and a single-call asynchronous `/sync` operation. It does not yet provide a managed `/sync` background loop, uniform `CompletableFuture` variants for management operations, or the endpoint-specific asynchronous components discussed below. The tables and recommendations in this document are architectural analysis, not a description of shipped behavior.
+
+Before adding endpoint-specific futures or a managed sync loop, complete and accept a design for shared endpoint execution and retry policy, executor ownership and lifecycle, cancellation propagation through the transport, and how endpoint-specific flows compose with the common API. The managed `/sync` design must also decide token advancement, reconnect/backoff and 429 behavior, shutdown and cancellation guarantees, and event publication/backpressure. Keep these decisions open until the design is reviewed; this document does not accept an implementation approach.
+
 Analysis of the [Client-Server API v1.19](https://spec.matrix.org/v1.19/client-server-api/) to decide which API shape the SDK should expose for each endpoint.
 
 Source: OpenAPI definitions `data/api/client-server/*.yaml` of the [`v1.19` tag](https://github.com/matrix-org/matrix-spec/tree/v1.19/data/api/client-server) of the `matrix-org/matrix-spec` repository.
@@ -12,7 +20,7 @@ Every endpoint of the spec is an HTTP request/response exchange, `/sync` include
 2. **Does the result depend on an event outside the request?** (human action, another device, content of a `/sync` response). The client must then wait, poll or react, which a plain call cannot do.
 3. **Does the caller need the result to proceed?** Typing notifications or read receipts can be sent without waiting for the response.
 
-An endpoint that meets none of these criteria only needs a synchronous method. Its `CompletableFuture` variant can be derived mechanically (execution on an `Executor`) and does not need a dedicated design.
+An endpoint that meets none of these criteria only needs a synchronous method. A `CompletableFuture` variant could be derived by execution on an `Executor`, but the shared API and executor design must be decided before exposing such variants; none should be inferred to exist from this analysis.
 
 ## 1. Requests held open by the server → native asynchronous support is relevant
 
@@ -125,15 +133,15 @@ All other endpoints. They return an immediate response, with no server-side wait
 
 ## Cross-cutting concerns
 
-- **Rate limiting**: any endpoint may return 429 `M_LIMIT_EXCEEDED` with `retry_after_ms` and/or `Retry-After`. The retry waits for a delay, blocking in synchronous mode or scheduled in asynchronous mode (`CompletableFuture.delayedExecutor`). The retry policy must be shared by both modes.
-- **Cancellation**: the `/sync` loop and long downloads must be interruptible (`Thread.interrupt` in synchronous mode, `cancel` on the `CompletableFuture` propagated down to the transport in asynchronous mode).
+- **Rate limiting**: any endpoint may return 429 `M_LIMIT_EXCEEDED` with `retry_after_ms` and/or `Retry-After`. If retries are added, the shared retry policy and whether it blocks synchronous callers or schedules asynchronous work remain design decisions.
+- **Cancellation**: the managed `/sync` loop and long downloads need defined cancellation behavior. Propagating cancellation through `CompletableFuture` to the transport is a design requirement to resolve, not current behavior.
 
 ## Design summary
 
 | API shape | Endpoints |
 |---|---|
 | Synchronous method | **All** |
-| Generic `CompletableFuture` variant, derived without specific design | All (executed on virtual threads by default) |
+| Potential generic `CompletableFuture` variant, pending shared API/executor design | All (execution strategy not yet decided) |
 | Dedicated asynchronous component | `/sync` loop; media download with `timeout_ms`; event send queue; E2EE maintenance driven by `/sync`; device authorization grant |
 | Stateful flow object | UIA, 3PID validation, OAuth/SSO login, two-step media upload |
 | Lazy iterator | Paginated endpoints (§ 7) |

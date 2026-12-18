@@ -15,6 +15,8 @@ Concrete examples include:
 
 The first two cases are avoidable: a codec can decode parameterized containers directly if the target type is represented without erasure. Dynamic JSON maps still need to remain supported.
 
+Core currently requires parameterized decoding for `ThirdPartyManagementImpl#getProtocols`, `getLocations`, and `getUsers`. All bundled providers implement this path. Existing class-only third-party providers remain compatible for class-based operations; these three operations fail explicitly with `UnsupportedOperationException` when the provider has not implemented parameterized decoding. Providers must not erase the `TypeRef` and decode a raw map or list.
+
 ## Accepted design: dependency-free `TypeRef<T>` in `matrix-core`
 
 Add a small abstract type token in the public codec package, for example:
