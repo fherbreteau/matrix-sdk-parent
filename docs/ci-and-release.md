@@ -26,6 +26,12 @@ Build and GitHub Pages read the `private` flag from the event payload. Security 
 
 [Dependabot](../.github/dependabot.yml) opens weekly pull requests for the Maven dependencies and plugins and for the GitHub Actions. Every action is pinned to a full commit SHA, with its version in a comment; Dependabot updates both.
 
+### Branch and OpenSpec workflow
+
+The `main` branch is protected by the **Main branch PR and CI policy** ruleset. Changes must be made on a dedicated branch and merged through a pull request; the required *Build and test - JDK 21* and *Build and test - JDK 25* checks must pass. The existing **Release App** ruleset allows the repository admin role to bypass the pull-request requirement for the automated *Prepare Release* workflow; this role bypass is not technically limited to that workflow, so maintainers should use it only for release preparation.
+
+For code or behavior changes, create and validate a complete OpenSpec plan before implementation. Keep the implementation on a dedicated branch based on current `main`, link the plan from the pull request, and implement only its tasks. Urgent fixes still require a minimal plan before code changes. Purely editorial documentation changes may omit OpenSpec but still require a branch and pull request. See [AGENTS.md](../AGENTS.md) for the repository workflow guidance.
+
 ### Checks on each pull request
 
 - **Formatting**: `spotless:check` runs during `validate`, see [README](../README.md#code-style).
