@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.core.internal;
 
+import java.math.BigInteger;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -90,6 +91,9 @@ public class ErrorHandler {
 
     private RateLimitMatrixException rateLimitException(String errcode, String error, Long retryAfterMs,
             Response response) {
+        if (retryAfterMs != null && retryAfterMs < 0) {
+            throw new IllegalArgumentException("retry_after_ms must not be negative");
+        }
         long retryDelay = retryAfterMs != null ? retryAfterMs : parseRetryAfter(response.getHeader("Retry-After"));
         return new RateLimitMatrixException(errcode, error, retryDelay);
     }
@@ -101,16 +105,18 @@ public class ErrorHandler {
         Instant now = Instant.now();
         String value = retryAfter.trim();
 
-        // Cas 1 : délai en secondes -> conversion directe en millisecondes
-        if (value.chars().allMatch(Character::isDigit)) {
-            return Long.parseLong(value) * 1000L;
+        // Delta-seconds are converted to milliseconds, saturating at the largest representable delay.
+        if (value.chars().allMatch(character -> character >= '0' && character <= '9')) {
+            BigInteger seconds = new BigInteger(value);
+            BigInteger maximumSeconds = BigInteger.valueOf(Long.MAX_VALUE / 1000L);
+            return seconds.compareTo(maximumSeconds) > 0 ? Long.MAX_VALUE : seconds.longValue() * 1000L;
         }
 
-        // Cas 2 : date HTTP -> différence avec l'instant de référence
+        // HTTP dates are measured from the current instant.
         try {
             Instant retryDate = ZonedDateTime.parse(value, HTTP_DATE_FORMATTER).toInstant();
             long delayMillis = Duration.between(now, retryDate).toMillis();
-            return Math.max(delayMillis, 0L); // date déjà passée -> pas d'attente
+            return Math.max(delayMillis, 0L);
         } catch (DateTimeParseException e) {
             return 0;
         }
