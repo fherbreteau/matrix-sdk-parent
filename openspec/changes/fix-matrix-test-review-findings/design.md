@@ -17,10 +17,10 @@ See [proposal.md](proposal.md) for motivation. `MatrixServerRegistry` uses a `Co
 
 ## Decisions
 
-1. **Use one explicit registry lifecycle state.** An acquisition begun before shutdown must finish creation and register its server before cleanup closes the registry; acquisitions begun after shutdown starts are rejected until the registry is reset for a new JUnit launcher lifecycle. `closeAll` must wait for or account for in-progress creations, then close every registered server. Avoid holding a coarse lock around arbitrary factory/close code if it can deadlock; track in-progress acquisitions and drain them before clearing.
-2. **Make cleanup cover the entire post-directory construction path.** Move all operations after `dataDirectory` creation—including container factory creation and configuration—under a guarded initialization path. On any runtime failure, close a container if one was created, then delete the directory.
+1. **Use an explicit registry lifecycle state with drain-and-reopen semantics.** `closeAll` transitions the registry from open to closing, rejects new acquisitions during that phase, waits for in-progress factory calls to register or fail, closes every registered server, clears the entries, and then reopens the registry for a later JUnit session. Avoid holding a coarse lock around arbitrary factory/close code if it can deadlock; track in-progress acquisitions and drain them before clearing.
+2. **Make cleanup cover the entire post-directory construction path.** Guard all operations after `dataDirectory` creation—including container factory creation and configuration. On any runtime failure, close a container if one was created, then delete the directory.
 3. **Preserve primary failures.** If container close or directory deletion also fails, attach those failures as suppressed to the original construction exception. Do not replace the startup/configuration cause with cleanup failure.
-4. **Test concurrency deterministically.** Use latches and a controllable test server factory to force acquire/close overlap; assert acquisitions begun before shutdown complete with a live registered server that shutdown closes, acquisitions begun after shutdown are rejected, and every created server is closed exactly once.
+4. **Test concurrency deterministically.** Use latches and a controllable test server factory to force acquire/close overlap; assert pre-shutdown acquisitions are drained and closed, acquisitions during shutdown are rejected, later acquisitions work after reopening, and every created server is closed exactly once.
 
 ## Risks / Trade-offs
 

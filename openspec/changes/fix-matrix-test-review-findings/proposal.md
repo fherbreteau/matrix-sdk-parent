@@ -6,8 +6,8 @@ The `matrix-test` review found a race between shared Synapse server acquisition 
 
 ## What Changes
 
-- Coordinate registry acquisition and shutdown with an explicit lifecycle protocol so callers never receive a closed server and every created server is closed or rejected deterministically.
-- Ensure all unsuccessful `SynapseContainer` construction paths clean up the generated temporary directory, including failures before container startup.
+- Coordinate registry acquisition and shutdown so acquisitions already in progress are registered before shutdown closes them, new acquisitions during shutdown fail clearly, and the registry reopens after `closeAll()` completes for a later JUnit session.
+- Ensure every failed `SynapseContainer` construction after its temporary directory is created cleans that directory, including container factory/configuration failures before startup.
 - Preserve cleanup failures as suppressed exceptions on the original construction failure.
 - Add deterministic concurrency and constructor-failure tests.
 

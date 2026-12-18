@@ -2,9 +2,9 @@
 
 ## 1. Registry Lifecycle Coordination
 
-- [ ] 1.1 Add a registry lifecycle state/coordination mechanism that tracks in-progress acquisitions and coordinates `closeAll`; verify acquisitions started after shutdown begins are rejected until lifecycle reset.
-- [ ] 1.2 Ensure acquisitions already in progress complete registration before shutdown closes the registry, or close any server that cannot be registered; verify each factory-created server is closed exactly once.
-- [ ] 1.3 Add deterministic concurrency tests using latches for acquire/close overlap and concurrent distinct configurations; verify pre-shutdown acquisitions return live registered servers, post-shutdown acquisitions fail, and no server leaks.
+- [ ] 1.1 Add an open/closing registry lifecycle state that tracks in-progress acquisitions; verify `closeAll()` rejects acquisitions while closing and reopens after completion.
+- [ ] 1.2 Ensure acquisitions already in progress register before shutdown closes all servers, and no server can be inserted after the close snapshot; verify each factory-created server is closed exactly once.
+- [ ] 1.3 Add deterministic concurrency tests using latches for acquire/close overlap and concurrent distinct configurations; verify in-progress acquisitions are drained, during-shutdown requests fail, post-close requests succeed, and no server leaks.
 
 ## 2. Constructor Failure Cleanup
 
