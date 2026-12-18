@@ -1,0 +1,35 @@
+# Design
+
+## Context
+
+See [proposal.md](proposal.md) for motivation. Apache and OkHttp currently buffer response bodies as byte arrays. The Apache async method delegates blocking work to `CompletableFuture.supplyAsync`; OkHttp already uses its native async call but lacks streaming response bodies. The transport lifecycle architecture requires each provider to close owned resources and distinguishes injected provider ownership at the `MatrixClient` boundary.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Complete Apache/OkHttp provider lifecycle behavior and align tests with the ownership contract.
+- Use native non-blocking Apache async execution with cancellation tied to the request handle.
+- Adopt the shared streaming response contract and charset semantics agreed for transports.
+
+**Non-Goals:**
+- Change Matrix JSON encoding from UTF-8.
+- Add another HTTP client dependency or change the transport provider selection model.
+- Implement general redirect policy here; that remains in the dedicated JDK/transport plan.
+
+## Decisions
+
+1. **Use two explicit ownership boundaries.** `MatrixClient.close()` closes only a service-discovered transport; an explicitly injected transport remains caller-owned. Once any provider is constructed with an HTTP client, constructor injection transfers that client to the transport, and `Transport.close()` closes it. Apply this consistently to JDK, Apache, and OkHttp and document the transfer.
+2. **Use Apache's native asynchronous client API and dependency.** Add the Apache async client artifact within the existing Apache HttpClient implementation dependency family; do not add a second HTTP library. Do not run blocking `execute` on `ForkJoinPool.commonPool()` or create an unmanaged executor. Store the native request handle and connect future cancellation to it.
+3. **Add a separate streaming API rather than extending the public `Response` record.** Keep existing buffered `Request`/`Response` constructors and accessors intact. Introduce an additive streaming request/response abstraction for media bodies. Upload `InputStream`s and response `InputStream`s remain owned by the caller; caller closes them. JSON and other small bodies continue through the buffered path.
+4. **Use one charset policy across providers.** Matrix JSON stays UTF-8. For other textual media types, use a valid declared charset; preserve raw bytes in buffered mode. If a charset is absent or invalid, decode the text convenience value as UTF-8.
+5. **Keep the existing buffered APIs during migration.** Streaming is an explicit separate API and does not change resource ownership of existing buffered responses.
+
+## Risks / Trade-offs
+
+- [Streaming responses can leak connections if not closed] → Document caller ownership and add cleanup tests for normal consumption, exceptions, and cancellation.
+- [Apache async API behavior differs from synchronous client behavior] → Add local server tests for headers, status, errors, completion and cancellation; do not bridge to blocking calls.
+- [Injected-client ownership changes the current provider contract] → Apply the same ownership transfer rule to JDK, Apache, and OkHttp, document it prominently, and add tests proving both transport-close and MatrixClient-close boundaries.
+
+## Migration Plan
+
+Add streaming via an additive shared response API where possible, keeping existing buffered methods for compatibility. Update each provider and tests together. Apache async support can be implemented independently but must honor the shared cancellation contract. Verify lifecycle tests with both discovered and explicitly injected transports.
