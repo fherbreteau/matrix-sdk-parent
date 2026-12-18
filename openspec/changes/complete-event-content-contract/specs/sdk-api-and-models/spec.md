@@ -13,6 +13,17 @@ Event models MUST retain raw event content as ordered JSON-compatible maps and p
 - **WHEN** the event type is unknown or content cannot be mapped to the registered type
 - **THEN** the mapper returns an unknown-content value containing the original type and raw content
 
+### Requirement: Event content and raw event trees are recursively immutable
+Typed SDK and registered add-on `EventContent` values MUST expose collection components as recursively immutable defensive copies. Raw event trees and `UnknownEventContent` MUST also expose recursively immutable maps/lists while preserving map insertion order and JSON nulls.
+
+#### Scenario: Typed event content includes nested collections
+- **WHEN** a registered event is converted from raw content containing nested lists or maps
+- **THEN** its typed collection graph is immutable, preserves order and nulls, and is independent from later mutation of source data
+
+#### Scenario: Unknown event content contains nested collections
+- **WHEN** content cannot be mapped and is returned as `UnknownEventContent`
+- **THEN** the raw map and nested collections are immutable while preserving insertion order and null values
+
 ### Requirement: Event type extensions reject duplicate registrations
 The SDK MUST allow event type contributions through the documented extension mechanism and MUST reject duplicate event type registrations deterministically.
 

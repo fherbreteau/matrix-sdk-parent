@@ -2,8 +2,8 @@
 
 ## ADDED Requirements
 
-### Requirement: JSON providers share model wire-name and extra-property behavior
-All supported JSON providers MUST apply the same model wire-name mapping and `otherProperties` flattening/capture behavior.
+### Requirement: JSON providers share model wire-name, extra-property, and immutable raw-tree behavior
+All supported JSON providers MUST exhibit the same model wire-name mapping and `otherProperties` flattening/capture behavior. Raw event trees exposed by the SDK MUST be recursively immutable while preserving map order and JSON null values.
 
 #### Scenario: Model contains an exceptional wire name and extra properties
 - **WHEN** a model's JSON key differs from the default naming convention and contains extra properties

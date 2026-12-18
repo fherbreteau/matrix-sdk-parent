@@ -21,9 +21,10 @@ See [proposal.md](proposal.md) for motivation. `docs/architecture/event-content-
 
 1. **Use `ModelJsonMapper` for shared model conventions only.** Providers retain native parsing and node/scalar semantics; update Gson/JSON-B adoption independently while proving parity through shared fixtures. Do not make core depend on a codec library.
 2. **Preserve raw event content and convert only when requested.** Unknown event types and invalid known content become `UnknownEventContent`; empty redacted content is not logged as an unknown error; non-empty failures follow the accepted logging rule. Keep `EventMapper` registry immutable after client construction and reject duplicate registrations.
-3. **Close documented mapping gaps by auditing model metadata.** Include camelCase and punctuated wire names, flattened extra properties, explicit null versus absent behavior, prefix event mappings, discriminator fallback records, and spec-defined tolerant-value cases. Do not add arbitrary conversion heuristics.
-4. **Keep shared TCK independent of provider internals.** Test ordered raw maps, event type conversion, unknown/invalid/redacted cases, extras, and custom event provider registration for each codec implementation.
-5. **Separate quality-gate cleanup from behavioral claims.** Sonar duplication/coverage is a validation criterion for shared mapper adoption, not a reason to suppress rules or alter behavior.
+3. **Apply immutability at two boundaries.** When raw JSON trees or `UnknownEventContent` are exposed, recursively freeze maps/lists while preserving insertion order and nulls. When a raw tree becomes a recognized SDK or add-on model record, the model construction/conversion boundary makes defensive immutable copies of collection components recursively. Parser internals may use mutable temporary containers; collection wrappers are not the provider-level behavior contract.
+4. **Close documented mapping gaps by auditing model metadata.** Include camelCase and punctuated wire names, flattened extra properties, explicit null versus absent behavior, prefix event mappings, discriminator fallback records, and spec-defined tolerant-value cases. Do not add arbitrary conversion heuristics.
+5. **Keep shared TCK independent of provider internals.** Test ordered raw maps, event type conversion, unknown/invalid/redacted cases, extras, and custom event provider registration for each codec implementation.
+6. **Separate quality-gate cleanup from behavioral claims.** Sonar duplication/coverage is a validation criterion for shared mapper adoption, not a reason to suppress rules or alter behavior.
 
 ## Risks / Trade-offs
 

@@ -9,12 +9,14 @@
 ## 2. Event Conversion and Registry
 
 - [ ] 2.1 Align unknown, invalid, redacted, and partially retained content outcomes and logging; verify response decoding succeeds and raw type/content remain available.
+- [ ] 2.4 Enforce recursive immutability for typed SDK/add-on event content and raw/unknown event trees while preserving insertion order and nulls; verify defensive-copy, nested mutation rejection, and null-preservation tests.
 - [ ] 2.2 Verify event type registry ServiceLoader contributions, duplicate rejection, and custom types; verify unique contributions resolve and duplicates fail deterministically.
 - [ ] 2.3 Complete special event mappings (variable-prefix and discriminator-based content, explicit null, tolerated invalid values) only where listed by the accepted event-content design; verify fallback models and unknown outcomes with focused tests.
 
 ## 3. Shared Conformance and Documentation
 
-- [ ] 3.1 Extend `matrix-tck` with ordered raw map, wire-name, extra-property, event conversion, unknown/invalid/redacted, and extension-provider cases; verify all four codec providers pass the same contract suite.
+- [ ] 3.1 Extend `matrix-tck` with ordered immutable raw map, null preservation, wire-name, extra-property, event conversion, unknown/invalid/redacted, and extension-provider cases; verify all four codec providers pass the same contract suite.
+- [ ] 3.4 Add model/EventMapper contract tests for recursively immutable collection components in SDK and registered add-on event models; verify input collections are defensively copied and null/order are preserved.
 - [ ] 3.2 Add large `/sync` fixture performance checks without eager conversion or unbounded caching; verify typed conversion remains on demand and cost is measured.
 - [ ] 3.3 Update event-content and shared-mapping architecture statuses to distinguish completed behavior, known limitations, and remaining provider parity work; verify documentation agrees with tests.
 

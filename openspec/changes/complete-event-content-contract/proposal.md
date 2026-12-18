@@ -9,6 +9,7 @@ The accepted event-content architecture is only partially complete: some model w
 - Complete shared model wire-name and extra-property conversion behavior across all codecs, preserving raw ordered event content and typed on-demand conversion.
 - Align unknown, invalid, redacted, and discriminator-based event conversion behavior and logging across supported providers.
 - Cover event-type provider registration, duplicate rejection, special variable-prefix content mappings, explicit-null behavior, and documented tolerant-value cases where still missing.
+- Make recognized SDK and add-on event-content models expose recursively immutable, defensively copied collections; make raw event trees and `UnknownEventContent` recursively immutable while preserving map order and JSON null values.
 - Extend the shared codec TCK and event model tests to verify consistent behavior and preserve `/sync` decoding performance characteristics.
 
 ## Capabilities
