@@ -125,12 +125,15 @@ Continuous integration runs on GitHub Actions: build and tests on JDK 21 and 25,
 
 Supported homeservers: those implementing the Matrix specification **v1.10 or later** (reference version of the SDK: v1.19). See [server version compatibility](docs/architecture/server-version-compatibility.md) and the [Synapse compatibility matrix](docs/synapse-compatibility.md).
 
-Public API stability is the top priority. Before every change, ask:
+Public API stability is the top priority. Before changing a public model record, review all of the following:
 
-1. Does it break existing code?
-2. Does it break serialization?
-3. Does it break binary compatibility?
-4. Could it have been done through an extension?
+1. **Source compatibility:** Does changing the canonical constructor or record components break callers that construct or deconstruct the record, or use its accessors?
+2. **Binary compatibility:** Does the change remove or alter constructor, accessor, or other method descriptors used by already compiled clients?
+3. **Equality and hash code:** Does the changed component set alter record equality or hash-code behavior in a way callers may rely on?
+4. **Serialization compatibility:** Does the JSON shape, field naming, omission behavior, or decoded value change for existing clients or homeservers?
+5. **Extension strategy:** Could the data be represented by an existing `otherProperties` map or an extension point instead of changing the record? If not, should the new shape use a distinct response/model type?
+
+Optional wire fields do not make adding a record component automatically compatible: Java record constructors, accessors, equality, and hash code are part of the public API. Prefer extension maps where the protocol model allows extra fields; otherwise consider a new type or a separately reviewed breaking change. Record component changes require an explicit compatibility review and tests that make constructor/component and serialized-shape changes visible.
 
 ## Contributing
 

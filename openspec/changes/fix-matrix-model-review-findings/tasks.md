@@ -15,7 +15,7 @@
 
 ## 3. Public Record Evolution Policy
 
-- [ ] 3.1 Document public record compatibility review requirements and preferred extension/new-type strategies; verify source, binary, equality/hash, wire-shape, and extension questions are covered.
+- [x] 3.1 Document public record compatibility review requirements and preferred extension/new-type strategies; verify source, binary, equality/hash, wire-shape, and extension questions are covered.
 - [ ] 3.2 Add representative record compatibility checks for constructor/component and serialized-shape changes; verify intentional shape changes are surfaced for explicit review.
 
 ## 4. Integration Verification
