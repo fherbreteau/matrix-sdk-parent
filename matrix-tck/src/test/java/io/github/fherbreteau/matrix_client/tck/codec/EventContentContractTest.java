@@ -133,8 +133,7 @@ public abstract class EventContentContractTest extends JsonCodecContractTest {
         value.put("unknown_extra", 42);
 
         String json = codec().serialize(value);
-        assertThat(json).contains("\"display_name\":\"Alice\"");
-        assertThat(json).contains("\"unknown_extra\":42");
+        assertThat(json).contains("\"display_name\":\"Alice\"", "\"unknown_extra\":42");
 
         @SuppressWarnings("unchecked")
         Map<String, Object> decoded = codec().deserialize(json, new TypeRef<Map<String, Object>>() {
