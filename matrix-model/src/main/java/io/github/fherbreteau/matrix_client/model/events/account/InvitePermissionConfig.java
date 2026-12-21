@@ -24,7 +24,7 @@ public record InvitePermissionConfig(String defaultAction, Map<String, Object> o
         implements EventContent {
     /** Creates a InvitePermissionConfig value. */
     public InvitePermissionConfig {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

@@ -40,7 +40,7 @@ public record PinnedEvents(List<EventId> pinned, Map<String, Object> otherProper
      */
     public PinnedEvents {
         pinned = ModelValues.immutableValue(requireNonNull(pinned));
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

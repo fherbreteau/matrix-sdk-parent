@@ -24,10 +24,7 @@ public record StateEvent(Map<String, Object> content, String stateKey, String ty
      * @throws NullPointerException if {@code content} or {@code type} is {@code null}
      */
     public StateEvent {
-        content = ModelValues.immutableValue(content);
-
-        requireNonNull(content);
+        content = ModelValues.immutableValue(requireNonNull(content));
         requireNonNull(type);
-        content = ModelValues.immutableValue(content);
     }
 }

@@ -17,7 +17,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 public record Dummy(Map<String, Object> otherProperties) implements EventContent {
     /** Creates a Dummy value. */
     public Dummy {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

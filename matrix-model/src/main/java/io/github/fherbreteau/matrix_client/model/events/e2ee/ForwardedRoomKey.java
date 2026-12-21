@@ -66,7 +66,7 @@ public record ForwardedRoomKey(String algorithm, List<String> forwardingCurve255
         requireNonNull(senderKey);
         requireNonNull(sessionId);
         requireNonNull(sessionKey);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**
@@ -95,7 +95,7 @@ public record ForwardedRoomKey(String algorithm, List<String> forwardingCurve255
     public record Withheld(String code, String reason, Map<String, Object> otherProperties) {
         /** Creates a Withheld value. */
         public Withheld {
-            otherProperties = ModelValues.immutableValue(otherProperties);
+            otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
         }
 
     }

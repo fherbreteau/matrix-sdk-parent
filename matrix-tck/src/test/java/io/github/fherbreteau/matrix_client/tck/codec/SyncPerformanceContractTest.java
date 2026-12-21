@@ -2,13 +2,11 @@ package io.github.fherbreteau.matrix_client.tck.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.model.events.BasicEvent;
 
 /**
@@ -48,13 +46,11 @@ public abstract class SyncPerformanceContractTest extends EventContentContractTe
     @Test
     @Timeout(10)
     void repeatedDecodingOfSameLargePayloadIsConsistent() {
-        List<String> bodies = new ArrayList<>();
         StringBuilder json = new StringBuilder("[");
         for (int i = 0; i < 500; i++) {
             if (i > 0)
                 json.append(',');
             json.append("{\"type\":\"m.custom\",\"content\":{\"index\":").append(i).append("}}");
-            bodies.add(String.valueOf(i));
         }
         json.append(']');
 

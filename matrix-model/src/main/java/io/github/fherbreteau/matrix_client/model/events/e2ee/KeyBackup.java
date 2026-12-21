@@ -23,7 +23,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 public record KeyBackup(Boolean enabled, Map<String, Object> otherProperties) implements EventContent {
     /** Creates a KeyBackup value. */
     public KeyBackup {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

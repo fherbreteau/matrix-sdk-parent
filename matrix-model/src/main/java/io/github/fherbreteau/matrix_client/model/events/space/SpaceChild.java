@@ -52,7 +52,7 @@ public record SpaceChild(String order, Boolean suggested, List<String> via, Map<
      */
     public SpaceChild {
         via = via == null ? List.of() : ModelValues.immutableValue(via);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

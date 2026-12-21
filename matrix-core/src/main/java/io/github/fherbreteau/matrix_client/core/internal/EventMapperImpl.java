@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.logging.Logger;
 
-import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventMapper;
@@ -35,15 +34,15 @@ public class EventMapperImpl implements EventMapper, EventRegister {
 
     private final RawEventContentConverter converter = new RawEventContentConverter();
 
-    EventMapperImpl(JsonCodec codec) {
-        this(codec, true);
+    EventMapperImpl() {
+        this(true);
     }
 
-    EventMapperImpl(JsonCodec codec, boolean registerSdkMappings) {
-        this(codec, registerSdkMappings, Thread.currentThread().getContextClassLoader());
+    EventMapperImpl(boolean registerSdkMappings) {
+        this(registerSdkMappings, Thread.currentThread().getContextClassLoader());
     }
 
-    EventMapperImpl(JsonCodec codec, boolean registerSdkMappings, ClassLoader classLoader) {
+    EventMapperImpl(boolean registerSdkMappings, ClassLoader classLoader) {
         if (registerSdkMappings) {
             SdkEventTypeProvider.registerMappings(this);
         }

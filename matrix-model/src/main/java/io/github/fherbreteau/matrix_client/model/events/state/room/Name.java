@@ -39,7 +39,7 @@ public record Name(String name, Map<String, Object> otherProperties) implements 
      */
     public Name {
         requireNonNull(name);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

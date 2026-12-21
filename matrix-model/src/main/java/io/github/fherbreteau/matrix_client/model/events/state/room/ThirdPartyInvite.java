@@ -54,7 +54,7 @@ public record ThirdPartyInvite(String displayName, URI keyValidityUrl, String pu
         requireNonNull(keyValidityUrl);
         requireNonNull(publicKey);
         publicKeys = ModelValues.immutableValue(publicKeys);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

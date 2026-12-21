@@ -59,7 +59,7 @@ public record MegolmV1Encrypted(String algorithm, String ciphertext, DeviceId de
         }
         requireNonNull(ciphertext);
         requireNonNull(sessionId);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

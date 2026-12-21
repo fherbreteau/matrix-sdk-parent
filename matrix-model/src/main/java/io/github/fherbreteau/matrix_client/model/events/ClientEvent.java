@@ -50,15 +50,12 @@ public record ClientEvent(Map<String, Object> content, EventId eventId, Instant 
      *                                  {@code sender} or {@code type} is {@code null}
      */
     public ClientEvent {
-        content = ModelValues.immutableValue(content);
-
-        requireNonNull(content);
+        content = ModelValues.immutableValue(requireNonNull(content));
         requireNonNull(eventId);
         requireNonNull(originServerTs);
         requireNonNull(roomId);
         requireNonNull(sender);
         requireNonNull(type);
-        content = ModelValues.immutableValue(content);
     }
 
     /**

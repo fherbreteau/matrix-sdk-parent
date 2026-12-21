@@ -39,7 +39,7 @@ public record HistoryVisibility(Visibility historyVisibility, Map<String, Object
      */
     public HistoryVisibility {
         requireNonNull(historyVisibility);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

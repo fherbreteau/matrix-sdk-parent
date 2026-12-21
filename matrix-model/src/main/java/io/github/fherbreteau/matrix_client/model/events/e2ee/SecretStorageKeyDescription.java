@@ -65,7 +65,7 @@ public record SecretStorageKeyDescription(String algorithm, String iv, String ma
         otherProperties = ModelValues.immutableValue(otherProperties);
 
         requireNonNull(algorithm);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**
@@ -112,7 +112,7 @@ public record SecretStorageKeyDescription(String algorithm, String iv, String ma
          */
         public Passphrase {
             requireNonNull(algorithm);
-            otherProperties = ModelValues.immutableValue(otherProperties);
+            otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
         }
     }
 }

@@ -36,7 +36,7 @@ public record GuestAccess(Access guestAccess, Map<String, Object> otherPropertie
      */
     public GuestAccess {
         requireNonNull(guestAccess);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

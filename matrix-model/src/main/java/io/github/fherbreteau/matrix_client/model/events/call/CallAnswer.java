@@ -52,7 +52,7 @@ public record CallAnswer(SessionDescription answer, String callId, String partyI
         requireNonNull(callId);
         requireNonNull(version);
         sdpStreamMetadata = ModelValues.immutableValue(sdpStreamMetadata);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

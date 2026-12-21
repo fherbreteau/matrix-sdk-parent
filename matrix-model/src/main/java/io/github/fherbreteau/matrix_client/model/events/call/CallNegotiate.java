@@ -56,7 +56,7 @@ public record CallNegotiate(String callId, SessionDescription description, Durat
         requireNonNull(partyId);
         requireNonNull(version);
         sdpStreamMetadata = ModelValues.immutableValue(sdpStreamMetadata);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

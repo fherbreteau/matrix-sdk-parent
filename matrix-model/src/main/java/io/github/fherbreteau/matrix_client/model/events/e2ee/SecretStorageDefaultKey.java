@@ -39,7 +39,7 @@ public record SecretStorageDefaultKey(String key, Map<String, Object> otherPrope
      */
     public SecretStorageDefaultKey {
         requireNonNull(key);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

@@ -37,7 +37,7 @@ public record ServerAcl(List<String> allow, Boolean allowIpLiterals, List<String
     public ServerAcl {
         allow = ModelValues.immutableValue(allow);
         deny = ModelValues.immutableValue(deny);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

@@ -25,7 +25,7 @@ import java.util.Map;
 public record SecretEncryptedData(String ciphertext, String iv, String mac, Map<String, Object> otherProperties) {
     /** Creates a SecretEncryptedData value. */
     public SecretEncryptedData {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
 }

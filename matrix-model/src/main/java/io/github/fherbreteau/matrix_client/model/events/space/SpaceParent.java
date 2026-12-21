@@ -47,7 +47,7 @@ public record SpaceParent(Boolean canonical, List<String> via, Map<String, Objec
      */
     public SpaceParent {
         via = ModelValues.immutableValue(requireNonNull(via));
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

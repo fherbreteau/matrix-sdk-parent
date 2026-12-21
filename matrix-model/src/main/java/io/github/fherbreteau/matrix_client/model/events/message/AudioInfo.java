@@ -18,7 +18,7 @@ import io.github.fherbreteau.matrix_client.model.ModelValues;
 public record AudioInfo(Duration duration, String mimetype, Long size, Map<String, Object> otherProperties) {
     /** Creates a AudioInfo value. */
     public AudioInfo {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
 }

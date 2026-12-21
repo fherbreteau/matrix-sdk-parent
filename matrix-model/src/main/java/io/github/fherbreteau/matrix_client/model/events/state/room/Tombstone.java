@@ -43,7 +43,7 @@ public record Tombstone(String body, RoomId replacementRoom, Map<String, Object>
     public Tombstone {
         requireNonNull(body);
         requireNonNull(replacementRoom);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

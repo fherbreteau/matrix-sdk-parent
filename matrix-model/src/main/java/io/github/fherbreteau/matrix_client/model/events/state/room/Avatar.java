@@ -23,7 +23,7 @@ import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 public record Avatar(AvatarInfo info, URI url, Map<String, Object> otherProperties) implements StateEventContent {
     /** Creates a Avatar value. */
     public Avatar {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** Event type of a room avatar. */

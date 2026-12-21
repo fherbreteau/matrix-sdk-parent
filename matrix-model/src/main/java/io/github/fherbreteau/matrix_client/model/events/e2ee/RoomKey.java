@@ -53,7 +53,7 @@ public record RoomKey(RoomKeyAlgorithm algorithm, RoomId roomId, String sessionI
         requireNonNull(roomId);
         requireNonNull(sessionId);
         requireNonNull(sessionKey);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

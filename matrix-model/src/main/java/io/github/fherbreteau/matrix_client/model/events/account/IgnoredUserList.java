@@ -38,7 +38,7 @@ public record IgnoredUserList(Map<UserId, Map<String, Object>> ignoredUsers, Map
      */
     public IgnoredUserList {
         ignoredUsers = ModelValues.immutableValue(requireNonNull(ignoredUsers));
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

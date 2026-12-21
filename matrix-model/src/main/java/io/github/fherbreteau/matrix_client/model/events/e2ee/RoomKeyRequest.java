@@ -48,7 +48,7 @@ public record RoomKeyRequest(RequestAction action, RequestedKeyInfo body, String
         requireNonNull(action);
         requireNonNull(requestId);
         requireNonNull(requestingDeviceId);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

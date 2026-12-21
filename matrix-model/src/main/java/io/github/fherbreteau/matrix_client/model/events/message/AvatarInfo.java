@@ -23,7 +23,7 @@ public record AvatarInfo(Integer h, String mimetype, Long size, ThumbnailInfo th
         Integer w, Map<String, Object> otherProperties) {
     /** Creates a AvatarInfo value. */
     public AvatarInfo {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
 }

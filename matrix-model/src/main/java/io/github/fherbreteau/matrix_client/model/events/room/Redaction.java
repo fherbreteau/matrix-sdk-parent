@@ -34,7 +34,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 public record Redaction(String reason, EventId redacts, Map<String, Object> otherProperties) implements EventContent {
     /** Creates a Redaction value. */
     public Redaction {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

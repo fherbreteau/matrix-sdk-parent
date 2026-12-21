@@ -53,7 +53,7 @@ public record ReciprocateV1VerificationStart(DeviceId fromDevice, RelatesTo mRel
             throw new IllegalArgumentException("method must be " + METHOD_NAME + ": " + method);
         }
         requireNonNull(secret);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

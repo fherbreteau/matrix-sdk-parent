@@ -58,8 +58,8 @@ public record EmoteMessage(String body, String format, String formattedBody, Men
         if (!MSGTYPE.equals(msgtype)) {
             throw new IllegalArgumentException("msgtype must be " + MSGTYPE + ": " + msgtype);
         }
-        mNewContent = ModelValues.immutableValue(mNewContent);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        mNewContent = mNewContent == null ? Map.of() : ModelValues.immutableValue(mNewContent);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

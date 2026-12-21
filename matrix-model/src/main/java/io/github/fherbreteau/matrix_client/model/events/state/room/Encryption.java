@@ -49,7 +49,7 @@ public record Encryption(RoomEncryptionAlgorithm algorithm, Duration rotationPer
      */
     public Encryption {
         requireNonNull(algorithm);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

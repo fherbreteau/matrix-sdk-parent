@@ -1,9 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
+
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 
 /**
  * Event made of a type and a content only: account data and ephemeral events (typing notifications, receipts).
@@ -22,10 +23,7 @@ public record BasicEvent(Map<String, Object> content, String type) implements Ev
      * @throws NullPointerException if {@code content} or {@code type} is {@code null}
      */
     public BasicEvent {
-        content = ModelValues.immutableValue(content);
-
-        requireNonNull(content);
+        content = ModelValues.immutableValue(requireNonNull(content));
         requireNonNull(type);
-        content = ModelValues.immutableValue(content);
     }
 }

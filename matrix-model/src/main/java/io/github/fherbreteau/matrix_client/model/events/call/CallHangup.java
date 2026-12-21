@@ -48,7 +48,7 @@ public record CallHangup(String callId, String partyId, Reason reason, CallVersi
     public CallHangup {
         requireNonNull(callId);
         requireNonNull(version);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

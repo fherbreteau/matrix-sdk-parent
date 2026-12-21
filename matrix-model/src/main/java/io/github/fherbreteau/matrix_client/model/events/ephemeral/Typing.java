@@ -37,7 +37,7 @@ public record Typing(List<UserId> userIds, Map<String, Object> otherProperties) 
      */
     public Typing {
         userIds = ModelValues.immutableValue(requireNonNull(userIds));
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

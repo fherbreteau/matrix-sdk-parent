@@ -49,7 +49,7 @@ public record CallCandidates(String callId, List<Candidate> candidates, String p
         requireNonNull(callId);
         candidates = ModelValues.immutableValue(requireNonNull(candidates));
         requireNonNull(version);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
 
     }
 

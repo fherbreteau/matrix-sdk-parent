@@ -31,7 +31,7 @@ public record ImageInfo(Integer h, Boolean isAnimated, String mimetype, Long siz
         ThumbnailInfo thumbnailInfo, URI thumbnailUrl, Integer w, Map<String, Object> otherProperties) {
     /** Creates a ImageInfo value. */
     public ImageInfo {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
 }

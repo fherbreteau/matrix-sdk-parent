@@ -47,7 +47,7 @@ public record OlmV1Encrypted(String algorithm, Map<String, CiphertextInfo> ciphe
         }
         ciphertext = ModelValues.immutableValue(requireNonNull(ciphertext));
         requireNonNull(senderKey);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

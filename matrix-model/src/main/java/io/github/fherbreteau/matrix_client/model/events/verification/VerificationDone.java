@@ -23,7 +23,7 @@ public record VerificationDone(RelatesTo mRelatesTo, String transactionId, Map<S
         implements EventContent {
     /** Creates a VerificationDone value. */
     public VerificationDone {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

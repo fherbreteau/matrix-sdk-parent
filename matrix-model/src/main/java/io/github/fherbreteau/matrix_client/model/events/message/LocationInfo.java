@@ -24,7 +24,7 @@ public record LocationInfo(EncryptedFile thumbnailFile, ThumbnailInfo thumbnailI
         Map<String, Object> otherProperties) {
     /** Creates a LocationInfo value. */
     public LocationInfo {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
 }

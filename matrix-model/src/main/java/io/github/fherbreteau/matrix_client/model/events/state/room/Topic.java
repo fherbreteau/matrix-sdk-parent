@@ -47,7 +47,7 @@ public record Topic(TopicContentBlock mTopic, String topic, Map<String, Object> 
      */
     public Topic {
         requireNonNull(topic);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

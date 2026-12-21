@@ -44,7 +44,7 @@ public record VerificationKey(String key, RelatesTo mRelatesTo, String transacti
      */
     public VerificationKey {
         requireNonNull(key);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

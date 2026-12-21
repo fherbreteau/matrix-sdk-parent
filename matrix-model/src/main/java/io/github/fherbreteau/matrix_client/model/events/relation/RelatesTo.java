@@ -35,7 +35,7 @@ public record RelatesTo(EventId eventId, Boolean isFallingBack, String key, InRe
         Map<String, Object> otherProperties) {
     /** Creates a RelatesTo value. */
     public RelatesTo {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** Relationship type of an annotation, such as a reaction. */

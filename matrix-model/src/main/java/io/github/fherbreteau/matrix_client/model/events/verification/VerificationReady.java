@@ -50,7 +50,7 @@ public record VerificationReady(DeviceId fromDevice, RelatesTo mRelatesTo, List<
     public VerificationReady {
         requireNonNull(fromDevice);
         methods = ModelValues.immutableValue(requireNonNull(methods));
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

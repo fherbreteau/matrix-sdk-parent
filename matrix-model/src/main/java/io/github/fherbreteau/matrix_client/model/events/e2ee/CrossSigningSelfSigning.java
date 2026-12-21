@@ -39,7 +39,7 @@ public record CrossSigningSelfSigning(Map<String, SecretEncryptedData> encrypted
      */
     public CrossSigningSelfSigning {
         encrypted = ModelValues.immutableValue(requireNonNull(encrypted));
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

@@ -43,7 +43,7 @@ public record CallReject(String callId, String partyId, CallVersion version, Map
         requireNonNull(callId);
         requireNonNull(partyId);
         requireNonNull(version);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

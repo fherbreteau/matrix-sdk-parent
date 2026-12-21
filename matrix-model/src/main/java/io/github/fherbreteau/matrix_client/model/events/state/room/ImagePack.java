@@ -33,7 +33,7 @@ public record ImagePack(Map<String, ImagePackImage> images, ImagePackMeta pack, 
     /** Creates a ImagePack value. */
     public ImagePack {
         images = ModelValues.immutableValue(images);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

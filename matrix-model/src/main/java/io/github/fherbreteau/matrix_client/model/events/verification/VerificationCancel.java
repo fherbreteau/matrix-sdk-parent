@@ -95,7 +95,7 @@ public record VerificationCancel(String code, RelatesTo mRelatesTo, String reaso
     public VerificationCancel {
         requireNonNull(code);
         requireNonNull(reason);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

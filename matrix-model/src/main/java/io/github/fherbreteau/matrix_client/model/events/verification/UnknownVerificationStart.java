@@ -49,6 +49,6 @@ public record UnknownVerificationStart(DeviceId fromDevice, RelatesTo mRelatesTo
     public UnknownVerificationStart {
         requireNonNull(fromDevice);
         requireNonNull(method);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 }

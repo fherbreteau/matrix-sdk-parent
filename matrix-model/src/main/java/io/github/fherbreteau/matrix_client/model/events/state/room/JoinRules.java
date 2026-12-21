@@ -47,7 +47,7 @@ public record JoinRules(List<AllowCondition> allow, JoinRule joinRule, Map<Strin
     public JoinRules {
         allow = ModelValues.immutableValue(allow);
         requireNonNull(joinRule);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

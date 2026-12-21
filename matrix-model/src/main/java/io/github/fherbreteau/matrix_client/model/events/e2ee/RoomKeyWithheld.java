@@ -87,7 +87,7 @@ public record RoomKeyWithheld(RoomKeyAlgorithm algorithm, String code, String re
         requireNonNull(algorithm);
         requireNonNull(code);
         requireNonNull(senderKey);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

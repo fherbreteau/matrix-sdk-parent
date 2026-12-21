@@ -60,8 +60,8 @@ public record Sticker(String body, ImageInfo info, Mentions mMentions, Map<Strin
         requireNonNull(body);
         requireNonNull(info);
         requireNonNull(url);
-        mNewContent = ModelValues.immutableValue(mNewContent);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        mNewContent = mNewContent == null ? Map.of() : ModelValues.immutableValue(mNewContent);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

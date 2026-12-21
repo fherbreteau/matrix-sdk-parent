@@ -39,7 +39,7 @@ public record FullyRead(EventId eventId, Map<String, Object> otherProperties) im
      */
     public FullyRead {
         requireNonNull(eventId);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

@@ -1,6 +1,5 @@
 package io.github.fherbreteau.matrix_client.model.events;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.time.Duration;
@@ -9,6 +8,7 @@ import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.Membership;
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.UserId;
 
 /**
@@ -49,14 +49,11 @@ public record ClientEventWithoutRoomId(Map<String, Object> content, EventId even
      *                                  {@code type} is {@code null}
      */
     public ClientEventWithoutRoomId {
-        content = ModelValues.immutableValue(content);
-
-        requireNonNull(content);
+        content = ModelValues.immutableValue(requireNonNull(content));
         requireNonNull(eventId);
         requireNonNull(originServerTs);
         requireNonNull(sender);
         requireNonNull(type);
-        content = ModelValues.immutableValue(content);
     }
 
     /**

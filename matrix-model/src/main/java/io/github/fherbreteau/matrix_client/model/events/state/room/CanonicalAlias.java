@@ -28,7 +28,7 @@ public record CanonicalAlias(RoomAlias alias, List<RoomAlias> altAliases, Map<St
     /** Creates a CanonicalAlias value. */
     public CanonicalAlias {
         altAliases = ModelValues.immutableValue(altAliases);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

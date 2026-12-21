@@ -74,7 +74,7 @@ public record SasV1VerificationStart(DeviceId fromDevice, List<String> hashes, L
             throw new IllegalArgumentException("method must be " + METHOD_NAME + ": " + method);
         }
         shortAuthenticationString = ModelValues.immutableValue(requireNonNull(shortAuthenticationString));
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

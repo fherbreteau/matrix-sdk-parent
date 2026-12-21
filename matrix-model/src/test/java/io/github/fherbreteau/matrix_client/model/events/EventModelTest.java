@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.model.events;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.time.Instant;
 import java.util.Map;
@@ -109,14 +110,19 @@ class EventModelTest {
         assertThat(unknown.content().keySet()).containsExactly("body", "nested", "list");
         assertThat(unknown.content().get("nested")).isInstanceOf(Map.class);
         assertThat(((Map<?, ?>) unknown.content().get("nested")).get("a")).isNull();
-        assertThatThrownBy(() -> unknown.content().put("new", "value"))
-                .isInstanceOf(UnsupportedOperationException.class);
+        UnsupportedOperationException topPut = catchThrowableOfType(UnsupportedOperationException.class,
+                () -> unknown.content().put("new", "value"));
+        assertThat(topPut).isNotNull();
         @SuppressWarnings("unchecked")
         Map<String, Object> nestedFrozen = (Map<String, Object>) unknown.content().get("nested");
-        assertThatThrownBy(() -> nestedFrozen.put("new", "value")).isInstanceOf(UnsupportedOperationException.class);
+        UnsupportedOperationException nestedPut = catchThrowableOfType(UnsupportedOperationException.class,
+                () -> nestedFrozen.put("new", "value"));
+        assertThat(nestedPut).isNotNull();
         @SuppressWarnings("unchecked")
         java.util.List<Object> listFrozen = (java.util.List<Object>) unknown.content().get("list");
-        assertThatThrownBy(() -> listFrozen.add("y")).isInstanceOf(UnsupportedOperationException.class);
+        UnsupportedOperationException listAdd = catchThrowableOfType(UnsupportedOperationException.class,
+                () -> listFrozen.add("y"));
+        assertThat(listAdd).isNotNull();
     }
 
     @Test
@@ -134,9 +140,12 @@ class EventModelTest {
 
         assertThat(child.via()).containsExactly("a.example.org", "b.example.org");
         assertThat(child.otherProperties()).containsOnly(Map.entry("custom", "value"));
-        assertThatThrownBy(() -> child.via().add("x")).isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> child.otherProperties().put("x", "y"))
-                .isInstanceOf(UnsupportedOperationException.class);
+        UnsupportedOperationException viaAdd = catchThrowableOfType(UnsupportedOperationException.class,
+                () -> child.via().add("x"));
+        assertThat(viaAdd).isNotNull();
+        UnsupportedOperationException extrasPut = catchThrowableOfType(UnsupportedOperationException.class,
+                () -> child.otherProperties().put("x", "y"));
+        assertThat(extrasPut).isNotNull();
     }
 
     @Test

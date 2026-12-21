@@ -19,7 +19,7 @@ import io.github.fherbreteau.matrix_client.model.ModelValues;
 public record ThumbnailInfo(Integer h, String mimetype, Long size, Integer w, Map<String, Object> otherProperties) {
     /** Creates a ThumbnailInfo value. */
     public ThumbnailInfo {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
 }

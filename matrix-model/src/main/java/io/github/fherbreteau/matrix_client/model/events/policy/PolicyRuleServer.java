@@ -44,7 +44,7 @@ public record PolicyRuleServer(String entity, String reason, String recommendati
         requireNonNull(entity);
         requireNonNull(reason);
         requireNonNull(recommendation);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

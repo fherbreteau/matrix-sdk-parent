@@ -25,7 +25,7 @@ public record FileInfo(String mimetype, Long size, EncryptedFile thumbnailFile, 
         URI thumbnailUrl, Map<String, Object> otherProperties) {
     /** Creates a FileInfo value. */
     public FileInfo {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
 }

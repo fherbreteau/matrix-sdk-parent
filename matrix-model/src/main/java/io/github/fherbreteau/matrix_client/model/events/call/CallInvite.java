@@ -63,7 +63,7 @@ public record CallInvite(String callId, UserId invitee, Duration lifetime, Sessi
         requireNonNull(offer);
         requireNonNull(version);
         sdpStreamMetadata = ModelValues.immutableValue(sdpStreamMetadata);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

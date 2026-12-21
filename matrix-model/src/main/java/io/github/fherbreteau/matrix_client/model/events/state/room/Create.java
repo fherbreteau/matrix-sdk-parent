@@ -63,7 +63,7 @@ public record Create(
     /** Creates a Create value. */
     public Create {
         additionalCreators = ModelValues.immutableValue(additionalCreators);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

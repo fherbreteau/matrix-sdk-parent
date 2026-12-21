@@ -48,7 +48,7 @@ public record SecretRequest(RequestAction action, String name, String requestId,
         requireNonNull(action);
         requireNonNull(requestId);
         requireNonNull(requestingDeviceId);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

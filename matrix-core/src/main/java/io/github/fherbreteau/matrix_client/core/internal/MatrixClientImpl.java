@@ -81,7 +81,7 @@ public class MatrixClientImpl implements MatrixClient {
         this.baseUri = resolveBaseUri(discover, baseUri, codec, transport);
         authentication = authenticator.create(this.baseUri, codec, transport);
         this.transport = RefreshOnUnauthorizedTransport.wrap(transport, authentication, codec);
-        eventMapper = new EventMapperImpl(codec);
+        eventMapper = new EventMapperImpl();
     }
 
     private static URI resolveBaseUri(boolean discover, URI baseUri, JsonCodec codec, Transport transport) {

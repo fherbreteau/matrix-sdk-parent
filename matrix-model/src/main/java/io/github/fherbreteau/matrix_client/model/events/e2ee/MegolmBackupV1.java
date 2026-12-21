@@ -38,7 +38,7 @@ public record MegolmBackupV1(Map<String, SecretEncryptedData> encrypted, Map<Str
      */
     public MegolmBackupV1 {
         encrypted = ModelValues.immutableValue(requireNonNull(encrypted));
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

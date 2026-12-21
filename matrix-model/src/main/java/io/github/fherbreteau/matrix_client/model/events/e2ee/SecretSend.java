@@ -39,7 +39,7 @@ public record SecretSend(String requestId, String secret, Map<String, Object> ot
     public SecretSend {
         requireNonNull(requestId);
         requireNonNull(secret);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

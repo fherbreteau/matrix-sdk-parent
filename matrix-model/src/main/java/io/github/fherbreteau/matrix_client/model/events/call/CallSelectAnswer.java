@@ -46,7 +46,7 @@ public record CallSelectAnswer(String callId, String partyId, String selectedPar
         requireNonNull(partyId);
         requireNonNull(selectedPartyId);
         requireNonNull(version);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

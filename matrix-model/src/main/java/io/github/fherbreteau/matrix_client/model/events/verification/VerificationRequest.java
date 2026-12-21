@@ -82,7 +82,7 @@ public record VerificationRequest(DeviceId fromDevice, List<String> methods, Ins
     public VerificationRequest {
         requireNonNull(fromDevice);
         methods = ModelValues.immutableValue(requireNonNull(methods));
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

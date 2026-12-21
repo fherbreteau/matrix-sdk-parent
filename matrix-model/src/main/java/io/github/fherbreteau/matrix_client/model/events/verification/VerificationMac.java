@@ -51,7 +51,7 @@ public record VerificationMac(String keys, RelatesTo mRelatesTo, Map<KeyId, Stri
     public VerificationMac {
         requireNonNull(keys);
         mac = ModelValues.immutableValue(requireNonNull(mac));
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

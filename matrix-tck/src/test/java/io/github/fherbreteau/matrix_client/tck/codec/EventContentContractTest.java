@@ -2,6 +2,7 @@ package io.github.fherbreteau.matrix_client.tck.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -60,14 +61,19 @@ public abstract class EventContentContractTest extends JsonCodecContractTest {
 
         BasicEvent event = codec().deserialize(json, BasicEvent.class);
 
-        assertThatExceptionOfType(UnsupportedOperationException.class)
-                .isThrownBy(() -> event.content().put("new", "value"));
+        UnsupportedOperationException topPut = catchThrowableOfType(UnsupportedOperationException.class,
+                () -> event.content().put("new", "value"));
+        assertThat(topPut).isNotNull();
         @SuppressWarnings("unchecked")
         Map<String, Object> nested = (Map<String, Object>) event.content().get("nested");
-        assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(() -> nested.put("new", "value"));
+        UnsupportedOperationException nestedPut = catchThrowableOfType(UnsupportedOperationException.class,
+                () -> nested.put("new", "value"));
+        assertThat(nestedPut).isNotNull();
         @SuppressWarnings("unchecked")
         List<Object> list = (List<Object>) event.content().get("list");
-        assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(() -> list.add(3));
+        UnsupportedOperationException listAdd = catchThrowableOfType(UnsupportedOperationException.class,
+                () -> list.add(3));
+        assertThat(listAdd).isNotNull();
     }
 
     @Test
@@ -101,19 +107,23 @@ public abstract class EventContentContractTest extends JsonCodecContractTest {
 
         UnknownEventContent unknown = new UnknownEventContent("com.example.custom", content);
 
-        assertThat(unknown.content().keySet()).containsExactly("body", "nested", "list");
         assertThat(unknown.content()).isEqualTo(content);
-        assertThatExceptionOfType(UnsupportedOperationException.class)
-                .isThrownBy(() -> unknown.content().put("new", "value"));
+        assertThat(unknown.content().keySet()).containsExactly("body", "nested", "list");
+        UnsupportedOperationException topPut = catchThrowableOfType(UnsupportedOperationException.class,
+                () -> unknown.content().put("new", "value"));
+        assertThat(topPut).isNotNull();
         @SuppressWarnings("unchecked")
         Map<String, Object> frozenNested = (Map<String, Object>) unknown.content().get("nested");
         assertThat(frozenNested.get("a")).isNull();
-        assertThatExceptionOfType(UnsupportedOperationException.class)
-                .isThrownBy(() -> frozenNested.put("new", "value"));
+        UnsupportedOperationException nestedPut = catchThrowableOfType(UnsupportedOperationException.class,
+                () -> frozenNested.put("new", "value"));
+        assertThat(nestedPut).isNotNull();
         @SuppressWarnings("unchecked")
         List<Object> frozenList = (List<Object>) unknown.content().get("list");
         assertThat(frozenList).containsExactly("x", null);
-        assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(() -> frozenList.add("y"));
+        UnsupportedOperationException listAdd = catchThrowableOfType(UnsupportedOperationException.class,
+                () -> frozenList.add("y"));
+        assertThat(listAdd).isNotNull();
     }
 
     @Test

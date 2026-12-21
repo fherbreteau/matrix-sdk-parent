@@ -35,13 +35,10 @@ public record StrippedChildStateEvent(Map<String, Object> content, Instant origi
      *                                  {@code type} is {@code null}
      */
     public StrippedChildStateEvent {
-        content = ModelValues.immutableValue(content);
-
-        requireNonNull(content);
+        content = ModelValues.immutableValue(requireNonNull(content));
         requireNonNull(originServerTs);
         requireNonNull(sender);
         requireNonNull(stateKey);
         requireNonNull(type);
-        content = ModelValues.immutableValue(content);
     }
 }

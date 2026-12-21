@@ -66,7 +66,7 @@ public class RoomManagementImpl implements RoomManagement {
 
     public RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
-        this(baseUri, roomId, transport, codec, authentication, new EventMapperImpl(codec));
+        this(baseUri, roomId, transport, codec, authentication, new EventMapperImpl());
     }
 
     RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,

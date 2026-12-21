@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.core.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -12,8 +13,6 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.fherbreteau.matrix_client.core.JsonCodecTester;
-import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.util.CustomizedClassLoader;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
@@ -25,7 +24,7 @@ import io.github.fherbreteau.matrix_client.model.events.message.TextMessage;
 
 class EventMapperImplTest {
 
-    private final EventMapperImpl mapper = new EventMapperImpl(new JsonCodecTester());
+    private final EventMapperImpl mapper = new EventMapperImpl();
 
     @Test
     void returnsRawContentForUnregisteredEventType() {
@@ -74,7 +73,7 @@ class EventMapperImplTest {
 
     @Test
     void resolvesDiscriminatorsWithinTheirEventType() {
-        EventMapperImpl customMapper = new EventMapperImpl(new JsonCodecTester(), false);
+        EventMapperImpl customMapper = new EventMapperImpl(false);
         Map<String, Object> content = Map.of("msgtype", "m.text", "body", "hello");
         customMapper.registerEvent("com.example.message", RoomMessage.class);
         customMapper.registerMessage("com.example.message", "m.text", TextMessage.class);
@@ -110,7 +109,7 @@ class EventMapperImplTest {
 
     @Test
     void rejectsDuplicateEventTypeRegistration() {
-        EventMapperImpl customMapper = new EventMapperImpl(new JsonCodecTester(), false);
+        EventMapperImpl customMapper = new EventMapperImpl(false);
 
         customMapper.registerEvent("com.example.custom", TextMessage.class);
         assertThatExceptionOfType(MatrixException.class)
@@ -123,7 +122,7 @@ class EventMapperImplTest {
         CustomizedClassLoader classLoader = new CustomizedClassLoader();
         classLoader.registerServiceImplementations(EventTypeProvider.class, CustomEventTypeProvider.class);
 
-        EventMapperImpl customMapper = new EventMapperImpl(new JsonCodecTester(), false, classLoader);
+        EventMapperImpl customMapper = new EventMapperImpl(false, classLoader);
         Map<String, Object> content = Map.of("msgtype", "m.text", "body", "hi");
         assertThat(customMapper.map("com.example.loaded", content))
                 .isEqualTo(new TextMessage("hi", null, null, null, null, null, Map.of()));
@@ -131,10 +130,10 @@ class EventMapperImplTest {
         CustomizedClassLoader duplicateLoader = new CustomizedClassLoader();
         duplicateLoader.registerServiceImplementations(EventTypeProvider.class, CustomEventTypeProvider.class,
                 DuplicateEventTypeProvider.class);
-        JsonCodec codec = new JsonCodecTester();
-        assertThatExceptionOfType(MatrixException.class)
-                .isThrownBy(() -> new EventMapperImpl(codec, false, duplicateLoader))
-                .satisfies(exception -> assertThat(exception.getCode()).isEqualTo("SDK_EVENT_REGISTER"));
+        MatrixException exception = catchThrowableOfType(MatrixException.class,
+                () -> new EventMapperImpl(false, duplicateLoader));
+        assertThat(exception).isNotNull();
+        assertThat(exception.getCode()).isEqualTo("SDK_EVENT_REGISTER");
     }
 
     /** Contributes a unique custom event type for ServiceLoader tests. */

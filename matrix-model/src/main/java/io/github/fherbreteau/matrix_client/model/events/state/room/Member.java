@@ -70,7 +70,7 @@ public record Member(URI avatarUrl, String displayname, Boolean isDirect, UserId
      */
     public Member {
         requireNonNull(membership);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

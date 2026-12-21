@@ -49,7 +49,7 @@ public record PresenceContent(URI avatarUrl, Boolean currentlyActive, String dis
      */
     public PresenceContent {
         requireNonNull(presence);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

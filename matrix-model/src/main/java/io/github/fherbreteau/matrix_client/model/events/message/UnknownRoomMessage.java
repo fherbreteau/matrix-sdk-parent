@@ -49,7 +49,7 @@ public record UnknownRoomMessage(String body, Mentions mMentions, Map<String, Ob
     public UnknownRoomMessage {
         requireNonNull(body);
         requireNonNull(msgtype);
-        mNewContent = ModelValues.immutableValue(mNewContent);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        mNewContent = mNewContent == null ? Map.of() : ModelValues.immutableValue(mNewContent);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 }

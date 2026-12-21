@@ -40,6 +40,6 @@ public record UnknownEncrypted(String algorithm, RelatesTo mRelatesTo, Map<Strin
      */
     public UnknownEncrypted {
         requireNonNull(algorithm);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 }
