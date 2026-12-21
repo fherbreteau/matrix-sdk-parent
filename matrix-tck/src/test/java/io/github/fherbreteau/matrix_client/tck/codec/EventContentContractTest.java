@@ -1,7 +1,6 @@
 package io.github.fherbreteau.matrix_client.tck.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.util.ArrayList;
@@ -141,6 +140,7 @@ public abstract class EventContentContractTest extends JsonCodecContractTest {
         Map<String, Object> decoded = codec().deserialize(json, new TypeRef<Map<String, Object>>() {
         });
         assertThat(decoded).containsEntry("display_name", "Alice");
-        assertThat(((Number) decoded.get("unknown_extra")).intValue()).isEqualTo(42);
+        assertThat(decoded.get("unknown_extra")).isInstanceOfSatisfying(Number.class,
+                number -> assertThat(number.intValue()).isEqualTo(42));
     }
 }

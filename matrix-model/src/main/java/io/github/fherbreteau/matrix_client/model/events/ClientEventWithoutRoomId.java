@@ -108,7 +108,7 @@ public record ClientEventWithoutRoomId(Map<String, Object> content, EventId even
         /** Creates a UnsignedData value. */
         public UnsignedData {
             prevContent = ModelValues.immutableValue(prevContent);
-            otherProperties = ModelValues.immutableValue(otherProperties);
+            otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
         }
 
     }

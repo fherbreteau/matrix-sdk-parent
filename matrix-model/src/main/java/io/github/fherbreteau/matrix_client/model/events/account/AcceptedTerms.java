@@ -23,7 +23,7 @@ public record AcceptedTerms(List<URI> accepted, Map<String, Object> otherPropert
     /** Creates a AcceptedTerms value. */
     public AcceptedTerms {
         accepted = ModelValues.immutableValue(accepted);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */
