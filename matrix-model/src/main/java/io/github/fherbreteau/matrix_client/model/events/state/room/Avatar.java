@@ -21,6 +21,7 @@ import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#mroomavatar m.room.avatar
  */
 public record Avatar(AvatarInfo info, URI url, Map<String, Object> otherProperties) implements StateEventContent {
+    /** Creates a Avatar value. */
     public Avatar {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

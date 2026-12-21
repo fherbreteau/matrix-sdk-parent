@@ -31,6 +31,7 @@ import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
  */
 public record ImagePack(Map<String, ImagePackImage> images, ImagePackMeta pack, Map<String, Object> otherProperties)
         implements StateEventContent {
+    /** Creates a ImagePack value. */
     public ImagePack {
         images = ModelValues.immutableValue(images);
         otherProperties = ModelValues.immutableValue(otherProperties);
@@ -84,6 +85,7 @@ public record ImagePack(Map<String, ImagePackImage> images, ImagePackMeta pack, 
      * @matrix.added v1.19
      */
     public record ImagePackMeta(String attribution, URI avatarUrl, String displayName, List<Usage> usage) {
+        /** Creates a ImagePackMeta value. */
         public ImagePackMeta {
             usage = ModelValues.immutableValue(usage);
         }

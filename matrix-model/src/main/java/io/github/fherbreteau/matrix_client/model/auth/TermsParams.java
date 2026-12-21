@@ -14,6 +14,7 @@ import java.util.Map;
  * @matrix.added v1.11
  */
 public record TermsParams(Map<String, PolicyDefinition> policies) {
+    /** Creates a TermsParams value. */
     public TermsParams {
         policies = ModelValues.immutableValue(policies);
     }
@@ -32,6 +33,7 @@ public record TermsParams(Map<String, PolicyDefinition> policies) {
      * @matrix.added v1.11
      */
     public record PolicyDefinition(String version, Map<String, PolicyTranslation> translations) {
+        /** Creates a PolicyDefinition value. */
         public PolicyDefinition {
             translations = ModelValues.immutableValue(translations);
         }

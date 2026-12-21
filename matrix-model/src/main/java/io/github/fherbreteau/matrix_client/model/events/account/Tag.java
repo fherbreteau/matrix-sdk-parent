@@ -21,6 +21,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#room-tagging Room Tagging
  */
 public record Tag(Map<String, TagInfo> tags, Map<String, Object> otherProperties) implements EventContent {
+    /** Creates a Tag value. */
     public Tag {
         tags = ModelValues.immutableValue(tags);
         otherProperties = ModelValues.immutableValue(otherProperties);
@@ -68,6 +69,7 @@ public record Tag(Map<String, TagInfo> tags, Map<String, Object> otherProperties
      * @spec https://spec.matrix.org/v1.19/client-server-api/#mtag m.tag
      */
     public record TagInfo(Double order, Map<String, Object> otherProperties) {
+        /** Creates a TagInfo value. */
         public TagInfo {
             otherProperties = ModelValues.immutableValue(otherProperties);
         }

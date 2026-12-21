@@ -18,6 +18,7 @@ public final class ModelValues {
     /**
      * Recursively copies collection values into insertion-ordered immutable collections.
      *
+     * @param <T>   the value type
      * @param value the value to copy
      * @return an immutable copy of collection values, or the unchanged scalar
      */
@@ -26,6 +27,12 @@ public final class ModelValues {
         return (T) immutableCopy(value);
     }
 
+    /**
+     * Recursively copies supported collection values into immutable insertion-ordered collections.
+     *
+     * @param value the value to copy
+     * @return an immutable copy for collection values, or the original scalar value
+     */
     public static Object immutableCopy(Object value) {
         if (value instanceof Map<?, ?> map) {
             Map<Object, Object> copy = new LinkedHashMap<>();

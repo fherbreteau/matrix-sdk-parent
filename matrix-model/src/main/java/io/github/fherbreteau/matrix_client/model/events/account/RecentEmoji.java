@@ -25,6 +25,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  * @matrix.added v1.18
  */
 public record RecentEmoji(List<EmojiUsage> recentEmoji, Map<String, Object> otherProperties) implements EventContent {
+    /** Creates a RecentEmoji value. */
     public RecentEmoji {
         recentEmoji = ModelValues.immutableValue(recentEmoji);
         otherProperties = ModelValues.immutableValue(otherProperties);
@@ -61,6 +62,7 @@ public record RecentEmoji(List<EmojiUsage> recentEmoji, Map<String, Object> othe
      * @matrix.added v1.18
      */
     public record EmojiUsage(String emoji, Long total, Map<String, Object> otherProperties) {
+        /** Creates a EmojiUsage value. */
         public EmojiUsage {
             otherProperties = ModelValues.immutableValue(otherProperties);
         }

@@ -30,6 +30,7 @@ import io.github.fherbreteau.matrix_client.model.UserId;
 public record KeysQueryResponse(Map<String, Map<String, Object>> failures,
         Map<UserId, Map<DeviceId, DeviceInformation>> deviceKeys, Map<UserId, CrossSigningKey> masterKeys,
         Map<UserId, CrossSigningKey> selfSigningKeys, Map<UserId, CrossSigningKey> userSigningKeys) {
+    /** Creates a KeysQueryResponse value. */
     public KeysQueryResponse {
         failures = ModelValues.immutableValue(failures);
         deviceKeys = ModelValues.immutableValue(deviceKeys);

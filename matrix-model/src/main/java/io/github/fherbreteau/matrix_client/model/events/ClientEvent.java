@@ -109,6 +109,7 @@ public record ClientEvent(Map<String, Object> content, EventId eventId, Instant 
     public record UnsignedData(Duration age, Membership membership, Map<String, Object> prevContent,
             ClientEvent redactedBecause, EventId replacesState, String transactionId,
             Map<String, Object> otherProperties) {
+        /** Creates a UnsignedData value. */
         public UnsignedData {
             prevContent = ModelValues.immutableValue(prevContent);
             otherProperties = ModelValues.immutableValue(otherProperties);

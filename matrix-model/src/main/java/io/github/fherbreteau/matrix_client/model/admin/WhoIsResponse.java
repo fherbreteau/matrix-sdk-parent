@@ -17,6 +17,7 @@ import io.github.fherbreteau.matrix_client.model.UserId;
  *       /_matrix/client/v3/admin/whois/{userId}
  */
 public record WhoIsResponse(Map<String, DeviceInfo> devices, UserId userId) {
+    /** Creates a WhoIsResponse value. */
     public WhoIsResponse {
         devices = ModelValues.immutableValue(devices);
     }
@@ -29,6 +30,7 @@ public record WhoIsResponse(Map<String, DeviceInfo> devices, UserId userId) {
      *       whois DeviceInfo
      */
     public record DeviceInfo(List<SessionInfo> sessions) {
+        /** Creates a DeviceInfo value. */
         public DeviceInfo {
             sessions = ModelValues.immutableValue(sessions);
         }
@@ -43,6 +45,7 @@ public record WhoIsResponse(Map<String, DeviceInfo> devices, UserId userId) {
      *       whois SessionInfo
      */
     public record SessionInfo(List<ConnectionInfo> connections) {
+        /** Creates a SessionInfo value. */
         public SessionInfo {
             connections = ModelValues.immutableValue(connections);
         }

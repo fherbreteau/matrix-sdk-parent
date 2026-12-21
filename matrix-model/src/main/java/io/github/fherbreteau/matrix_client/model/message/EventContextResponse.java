@@ -20,6 +20,7 @@ import io.github.fherbreteau.matrix_client.model.events.ClientEvent;
  */
 public record EventContextResponse(String end, ClientEvent event, List<ClientEvent> eventsAfter,
         List<ClientEvent> eventsBefore, String start, List<ClientEvent> state) {
+    /** Creates a EventContextResponse value. */
     public EventContextResponse {
         eventsAfter = ModelValues.immutableValue(eventsAfter);
         eventsBefore = ModelValues.immutableValue(eventsBefore);

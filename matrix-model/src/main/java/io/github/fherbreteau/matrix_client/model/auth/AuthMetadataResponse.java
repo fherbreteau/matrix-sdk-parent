@@ -39,6 +39,7 @@ public record AuthMetadataResponse(List<String> accountManagementActionsSupporte
         List<String> grantTypesSupported, URI issuer, List<String> promptValuesSupported, URI registrationEndpoint,
         List<String> responseModesSupported, List<String> responseTypesSupported, URI revocationEndpoint,
         URI tokenEndpoint) {
+    /** Creates a AuthMetadataResponse value. */
     public AuthMetadataResponse {
         accountManagementActionsSupported = ModelValues.immutableValue(accountManagementActionsSupported);
         codeChallengeMethodsSupported = ModelValues.immutableValue(codeChallengeMethodsSupported);

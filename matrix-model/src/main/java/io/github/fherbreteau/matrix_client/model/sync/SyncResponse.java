@@ -70,6 +70,7 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      *       Data
      */
     public record AccountData(List<BasicEvent> events) {
+        /** Creates a AccountData value. */
         public AccountData {
             events = ModelValues.immutableValue(events);
         }
@@ -86,6 +87,7 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @spec https://spec.matrix.org/v1.19/client-server-api/#extensions-to-sync Extensions to /sync
      */
     public record DeviceLists(List<UserId> changed, List<UserId> left) {
+        /** Creates a DeviceLists value. */
         public DeviceLists {
             changed = ModelValues.immutableValue(changed);
             left = ModelValues.immutableValue(left);
@@ -100,6 +102,7 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync_response-200_presence Presence
      */
     public record Presence(List<PresenceEvent> events) {
+        /** Creates a Presence value. */
         public Presence {
             events = ModelValues.immutableValue(events);
         }
@@ -117,6 +120,7 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      */
     public record Rooms(Map<RoomId, InvitedRoom> invite, Map<RoomId, JoinedRoom> join, Map<RoomId, KnockedRoom> knock,
             Map<RoomId, LeftRoom> leave) {
+        /** Creates a Rooms value. */
         public Rooms {
             invite = ModelValues.immutableValue(invite);
             join = ModelValues.immutableValue(join);
@@ -144,6 +148,7 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      *       InviteState
      */
     public record InviteState(List<StrippedStateEvent> events) {
+        /** Creates a InviteState value. */
         public InviteState {
             events = ModelValues.immutableValue(events);
         }
@@ -176,6 +181,7 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
     public record JoinedRoom(AccountData accountData, Ephemeral ephemeral, State state, State stateAfter,
             RoomSummary roomSummary, Timeline timeline, UnreadNotificationCounts unreadNotifications,
             Map<EventId, ThreadNotificationCounts> unreadThreadNotifications) {
+        /** Creates a JoinedRoom value. */
         public JoinedRoom {
             unreadThreadNotifications = ModelValues.immutableValue(unreadThreadNotifications);
         }
@@ -189,6 +195,7 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync_response-200_ephemeral Ephemeral
      */
     public record Ephemeral(List<BasicEvent> events) {
+        /** Creates a Ephemeral value. */
         public Ephemeral {
             events = ModelValues.immutableValue(events);
         }
@@ -202,6 +209,7 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync_response-200_state State
      */
     public record State(List<ClientEventWithoutRoomId> events) {
+        /** Creates a State value. */
         public State {
             events = ModelValues.immutableValue(events);
         }
@@ -219,6 +227,7 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      *       RoomSummary
      */
     public record RoomSummary(List<UserId> heroes, Integer invitedMemberCount, Integer joinedMemberCount) {
+        /** Creates a RoomSummary value. */
         public RoomSummary {
             heroes = ModelValues.immutableValue(heroes);
         }
@@ -235,6 +244,7 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync_response-200_timeline Timeline
      */
     public record Timeline(List<ClientEventWithoutRoomId> events, Boolean limited, String prevBatch) {
+        /** Creates a Timeline value. */
         public Timeline {
             events = ModelValues.immutableValue(events);
         }
@@ -280,6 +290,7 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync_response-200_knockstate KnockState
      */
     public record KnockState(List<StrippedStateEvent> events) {
+        /** Creates a KnockState value. */
         public KnockState {
             events = ModelValues.immutableValue(events);
         }
@@ -310,6 +321,7 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @spec https://spec.matrix.org/v1.19/client-server-api/#extensions-to-sync Extensions to /sync
      */
     public record ToDevice(List<ToDeviceEvent> events) {
+        /** Creates a ToDevice value. */
         public ToDevice {
             events = ModelValues.immutableValue(events);
         }

@@ -13,6 +13,7 @@ import java.util.List;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3login GET /_matrix/client/v3/login
  */
 public record LoginFlowsResponse(List<LoginFlow> flows) {
+    /** Creates a LoginFlowsResponse value. */
     public LoginFlowsResponse {
         flows = ModelValues.immutableValue(flows);
     }

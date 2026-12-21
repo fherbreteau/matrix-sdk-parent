@@ -13,6 +13,7 @@ import io.github.fherbreteau.matrix_client.model.UserId;
  *       /_matrix/client/v3/rooms/{roomId}/joined_members
  */
 public record JoinedMembersResponse(Map<UserId, RoomMember> joined) {
+    /** Creates a JoinedMembersResponse value. */
     public JoinedMembersResponse {
         joined = ModelValues.immutableValue(joined);
     }

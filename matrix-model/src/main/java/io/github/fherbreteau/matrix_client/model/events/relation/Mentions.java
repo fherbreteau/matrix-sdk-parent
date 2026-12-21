@@ -15,6 +15,7 @@ import io.github.fherbreteau.matrix_client.model.UserId;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#user-and-room-mentions User and room mentions
  */
 public record Mentions(Boolean room, List<UserId> userIds) {
+    /** Creates a Mentions value. */
     public Mentions {
         userIds = ModelValues.immutableValue(userIds);
     }

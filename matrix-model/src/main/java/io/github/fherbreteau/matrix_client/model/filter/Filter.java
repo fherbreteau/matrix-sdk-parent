@@ -26,6 +26,7 @@ import java.util.List;
  */
 public record Filter(EventFilter accountData, List<String> eventFields, EventFormat eventFormat, EventFilter presence,
         RoomFilter room) {
+    /** Creates a Filter value. */
     public Filter {
         eventFields = ModelValues.immutableValue(eventFields);
     }
@@ -46,6 +47,7 @@ public record Filter(EventFilter accountData, List<String> eventFields, EventFor
      */
     public record EventFilter(Integer limit, List<UserId> notSenders, List<String> notTypes, List<UserId> senders,
             List<String> types) {
+        /** Creates a EventFilter value. */
         public EventFilter {
             notSenders = ModelValues.immutableValue(notSenders);
             notTypes = ModelValues.immutableValue(notTypes);
@@ -103,6 +105,7 @@ public record Filter(EventFilter accountData, List<String> eventFields, EventFor
      */
     public record RoomFilter(RoomEventFilter accountData, RoomEventFilter ephemeral, Boolean includeLeave,
             List<RoomId> notRooms, List<RoomId> rooms, RoomEventFilter state, RoomEventFilter timeline) {
+        /** Creates a RoomFilter value. */
         public RoomFilter {
             notRooms = ModelValues.immutableValue(notRooms);
             rooms = ModelValues.immutableValue(rooms);
@@ -140,6 +143,7 @@ public record Filter(EventFilter accountData, List<String> eventFields, EventFor
     public record RoomEventFilter(Boolean containsUrl, Boolean includeRedundantMembers, Boolean lazyLoadMembers,
             Integer limit, List<RoomId> notRooms, List<UserId> notSenders, List<String> notTypes, List<RoomId> rooms,
             List<UserId> senders, List<String> types, Boolean unreadThreadNotifications) {
+        /** Creates a RoomEventFilter value. */
         public RoomEventFilter {
             notRooms = ModelValues.immutableValue(notRooms);
             notSenders = ModelValues.immutableValue(notSenders);

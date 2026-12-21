@@ -71,6 +71,7 @@ public record Topic(TopicContentBlock mTopic, String topic, Map<String, Object> 
      * @matrix.added v1.15
      */
     public record TopicContentBlock(List<TextualRepresentation> mText) {
+        /** Creates a TopicContentBlock value. */
         public TopicContentBlock {
             mText = ModelValues.immutableValue(mText);
         }

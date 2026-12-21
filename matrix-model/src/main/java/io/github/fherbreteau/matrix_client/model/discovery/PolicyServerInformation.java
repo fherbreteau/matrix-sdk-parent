@@ -14,6 +14,7 @@ import java.util.Map;
  * @matrix.added v1.18
  */
 public record PolicyServerInformation(Map<String, String> publicKeys) {
+    /** Creates a PolicyServerInformation value. */
     public PolicyServerInformation {
         publicKeys = ModelValues.immutableValue(publicKeys);
     }

@@ -19,6 +19,7 @@ import java.util.Map;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#one-time-and-fallback-keys One-time and fallback keys
  */
 public record KeysUploadRequest(DeviceKeys deviceKeys, Map<KeyId, Key> oneTimeKeys, Map<KeyId, Key> fallbackKeys) {
+    /** Creates a KeysUploadRequest value. */
     public KeysUploadRequest {
         oneTimeKeys = ModelValues.immutableValue(oneTimeKeys);
         fallbackKeys = ModelValues.immutableValue(fallbackKeys);

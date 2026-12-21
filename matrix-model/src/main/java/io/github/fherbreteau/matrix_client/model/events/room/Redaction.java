@@ -32,6 +32,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  * @matrix.changed v1.18 Can be sent through {@code PUT /rooms/{roomId}/send/{eventType}/{txnId}}.
  */
 public record Redaction(String reason, EventId redacts, Map<String, Object> otherProperties) implements EventContent {
+    /** Creates a Redaction value. */
     public Redaction {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

@@ -20,6 +20,7 @@ import java.util.Map;
  * @matrix.changed v1.16 The profile can contain the {@code m.tz} field and custom fields.
  */
 public record UserProfileResponse(URI avatarUrl, String displayname, String mTz, Map<String, Object> otherProperties) {
+    /** Creates a UserProfileResponse value. */
     public UserProfileResponse {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

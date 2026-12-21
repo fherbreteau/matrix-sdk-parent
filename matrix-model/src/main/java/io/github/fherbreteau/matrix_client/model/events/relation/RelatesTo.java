@@ -33,6 +33,7 @@ import io.github.fherbreteau.matrix_client.model.EventId;
  */
 public record RelatesTo(EventId eventId, Boolean isFallingBack, String key, InReplyTo mInReplyTo, String relType,
         Map<String, Object> otherProperties) {
+    /** Creates a RelatesTo value. */
     public RelatesTo {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

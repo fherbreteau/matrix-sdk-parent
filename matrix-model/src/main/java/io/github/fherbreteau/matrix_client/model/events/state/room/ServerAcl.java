@@ -33,6 +33,7 @@ import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
  */
 public record ServerAcl(List<String> allow, Boolean allowIpLiterals, List<String> deny,
         Map<String, Object> otherProperties) implements StateEventContent {
+    /** Creates a ServerAcl value. */
     public ServerAcl {
         allow = ModelValues.immutableValue(allow);
         deny = ModelValues.immutableValue(deny);

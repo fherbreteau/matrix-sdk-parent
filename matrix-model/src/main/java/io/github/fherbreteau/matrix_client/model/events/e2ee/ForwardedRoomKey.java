@@ -95,6 +95,7 @@ public record ForwardedRoomKey(String algorithm, List<String> forwardingCurve255
      *       decryption keys are withheld
      */
     public record Withheld(String code, String reason, Map<String, Object> otherProperties) {
+        /** Creates a Withheld value. */
         public Withheld {
             otherProperties = ModelValues.immutableValue(otherProperties);
         }

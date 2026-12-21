@@ -21,6 +21,7 @@ import java.util.Map;
  */
 public record LocationInfo(EncryptedFile thumbnailFile, ThumbnailInfo thumbnailInfo, URI thumbnailUrl,
         Map<String, Object> otherProperties) {
+    /** Creates a LocationInfo value. */
     public LocationInfo {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

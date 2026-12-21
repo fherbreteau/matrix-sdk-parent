@@ -26,6 +26,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  */
 public record ImagePackRooms(Map<RoomId, Map<String, Map<String, Object>>> rooms, Map<String, Object> otherProperties)
         implements EventContent {
+    /** Creates a ImagePackRooms value. */
     public ImagePackRooms {
         rooms = ModelValues.immutableValue(rooms);
         otherProperties = ModelValues.immutableValue(otherProperties);

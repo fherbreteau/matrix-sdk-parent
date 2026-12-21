@@ -27,6 +27,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  */
 public record Receipt(Map<EventId, EventReceipts> receipts, Map<String, Object> otherProperties)
         implements EventContent {
+    /** Creates a Receipt value. */
     public Receipt {
         receipts = ModelValues.immutableValue(receipts);
         otherProperties = ModelValues.immutableValue(otherProperties);
@@ -68,6 +69,7 @@ public record Receipt(Map<EventId, EventReceipts> receipts, Map<String, Object> 
      * @spec https://spec.matrix.org/v1.19/client-server-api/#mreceipt m.receipt
      */
     public record EventReceipts(Map<UserId, UserReceipt> mRead, Map<UserId, UserReceipt> mReadPrivate) {
+        /** Creates a EventReceipts value. */
         public EventReceipts {
             mRead = ModelValues.immutableValue(mRead);
             mReadPrivate = ModelValues.immutableValue(mReadPrivate);

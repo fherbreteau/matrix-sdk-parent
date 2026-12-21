@@ -25,6 +25,7 @@ import io.github.fherbreteau.matrix_client.model.events.ClientEvent;
  */
 public record InitialSyncResponse(List<BasicEvent> accountData, Membership membership, PaginationChunk messages,
         RoomId roomId, List<ClientEvent> state, Visibility visibility) {
+    /** Creates a InitialSyncResponse value. */
     public InitialSyncResponse {
         accountData = ModelValues.immutableValue(accountData);
         state = ModelValues.immutableValue(state);

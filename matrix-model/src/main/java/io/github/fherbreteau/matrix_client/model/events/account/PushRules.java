@@ -16,6 +16,7 @@ import io.github.fherbreteau.matrix_client.model.push.PushRuleset;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#mpush_rules m.push_rules
  */
 public record PushRules(PushRuleset global, Map<String, Object> otherProperties) implements EventContent {
+    /** Creates a PushRules value. */
     public PushRules {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

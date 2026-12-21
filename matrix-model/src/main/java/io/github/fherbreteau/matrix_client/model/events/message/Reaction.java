@@ -26,6 +26,7 @@ import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
  *       reactions
  */
 public record Reaction(RelatesTo mRelatesTo, Map<String, Object> otherProperties) implements EventContent {
+    /** Creates a Reaction value. */
     public Reaction {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

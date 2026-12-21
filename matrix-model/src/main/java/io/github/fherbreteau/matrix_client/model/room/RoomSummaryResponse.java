@@ -41,6 +41,7 @@ public record RoomSummaryResponse(List<RoomId> allowedRoomIds, URI avatarUrl, Ro
         RoomEncryptionAlgorithm encryption, boolean guestCanJoin, String joinRule, Membership membership, String name,
         int numJoinedMembers, RoomId roomId, String roomType, String roomVersion, String topic, boolean worldReadable)
         implements RoomSummaryFields {
+    /** Creates a RoomSummaryResponse value. */
     public RoomSummaryResponse {
         allowedRoomIds = ModelValues.immutableValue(allowedRoomIds);
     }

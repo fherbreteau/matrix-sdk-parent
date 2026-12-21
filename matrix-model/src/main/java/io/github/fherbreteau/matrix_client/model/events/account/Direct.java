@@ -24,6 +24,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#direct-messaging Direct Messaging
  */
 public record Direct(Map<UserId, List<RoomId>> rooms, Map<String, Object> otherProperties) implements EventContent {
+    /** Creates a Direct value. */
     public Direct {
         rooms = ModelValues.immutableValue(rooms);
         otherProperties = ModelValues.immutableValue(otherProperties);

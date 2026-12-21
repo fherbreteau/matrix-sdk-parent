@@ -27,6 +27,7 @@ import java.util.Map;
  */
 public record VideoInfo(Duration duration, Integer h, String mimetype, Long size, EncryptedFile thumbnailFile,
         ThumbnailInfo thumbnailInfo, URI thumbnailUrl, Integer w, Map<String, Object> otherProperties) {
+    /** Creates a VideoInfo value. */
     public VideoInfo {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

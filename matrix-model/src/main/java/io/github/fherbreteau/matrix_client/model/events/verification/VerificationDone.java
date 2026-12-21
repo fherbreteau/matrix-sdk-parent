@@ -21,6 +21,7 @@ import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
  */
 public record VerificationDone(RelatesTo mRelatesTo, String transactionId, Map<String, Object> otherProperties)
         implements EventContent {
+    /** Creates a VerificationDone value. */
     public VerificationDone {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

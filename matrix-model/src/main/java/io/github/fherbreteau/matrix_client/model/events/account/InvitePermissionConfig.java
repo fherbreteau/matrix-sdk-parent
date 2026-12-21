@@ -22,6 +22,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  */
 public record InvitePermissionConfig(String defaultAction, Map<String, Object> otherProperties)
         implements EventContent {
+    /** Creates a InvitePermissionConfig value. */
     public InvitePermissionConfig {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

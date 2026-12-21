@@ -18,6 +18,7 @@ import io.github.fherbreteau.matrix_client.model.UserId;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#getwell-knownmatrixsupport GET /.well-known/matrix/support
  */
 public record ServerSupportInformation(List<Contact> contacts, URI supportPage) {
+    /** Creates a ServerSupportInformation value. */
     public ServerSupportInformation {
         contacts = ModelValues.immutableValue(contacts);
     }

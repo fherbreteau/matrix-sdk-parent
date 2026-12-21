@@ -25,6 +25,7 @@ import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
  */
 public record CanonicalAlias(RoomAlias alias, List<RoomAlias> altAliases, Map<String, Object> otherProperties)
         implements StateEventContent {
+    /** Creates a CanonicalAlias value. */
     public CanonicalAlias {
         altAliases = ModelValues.immutableValue(altAliases);
         otherProperties = ModelValues.immutableValue(otherProperties);

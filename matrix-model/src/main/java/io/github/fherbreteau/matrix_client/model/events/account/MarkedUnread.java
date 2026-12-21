@@ -19,6 +19,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  * @matrix.added v1.12
  */
 public record MarkedUnread(Boolean unread, Map<String, Object> otherProperties) implements EventContent {
+    /** Creates a MarkedUnread value. */
     public MarkedUnread {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

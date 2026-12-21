@@ -21,6 +21,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#key-backup-enabled-preference Key backup enabled preference
  */
 public record KeyBackup(Boolean enabled, Map<String, Object> otherProperties) implements EventContent {
+    /** Creates a KeyBackup value. */
     public KeyBackup {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

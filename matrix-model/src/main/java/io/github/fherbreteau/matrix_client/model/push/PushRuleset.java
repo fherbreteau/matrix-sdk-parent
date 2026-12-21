@@ -19,6 +19,7 @@ import java.util.List;
  */
 public record PushRuleset(List<PushRule> content, List<PushRule> override, List<PushRule> room, List<PushRule> sender,
         List<PushRule> underride) {
+    /** Creates a PushRuleset value. */
     public PushRuleset {
         content = ModelValues.immutableValue(content);
         override = ModelValues.immutableValue(override);

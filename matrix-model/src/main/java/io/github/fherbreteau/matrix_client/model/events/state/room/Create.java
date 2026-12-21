@@ -60,6 +60,7 @@ public record Create(
         // content, room version included, into an UnknownEventContent.
         Object additionalCreators, UserId creator, Boolean mFederate, PreviousRoom predecessor, String roomVersion,
         String type, Map<String, Object> otherProperties) implements StateEventContent {
+    /** Creates a Create value. */
     public Create {
         additionalCreators = ModelValues.immutableValue(additionalCreators);
         otherProperties = ModelValues.immutableValue(otherProperties);

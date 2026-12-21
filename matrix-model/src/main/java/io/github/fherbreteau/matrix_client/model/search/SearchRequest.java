@@ -155,6 +155,7 @@ public record SearchRequest(Categories searchCategories) {
      *       /_matrix/client/v3/search groupings
      */
     public record Groupings(List<Group> groupBy) {
+        /** Creates a Groupings value. */
         public Groupings {
             groupBy = ModelValues.immutableValue(groupBy);
         }

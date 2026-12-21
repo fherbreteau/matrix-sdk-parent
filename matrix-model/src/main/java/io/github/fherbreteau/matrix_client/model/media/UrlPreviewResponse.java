@@ -21,6 +21,7 @@ import java.util.Map;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixmediav3preview_url GET /_matrix/media/v3/preview_url
  */
 public record UrlPreviewResponse(Long matrixImageSize, URI ogImage, Map<String, Object> otherProperties) {
+    /** Creates a UrlPreviewResponse value. */
     public UrlPreviewResponse {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

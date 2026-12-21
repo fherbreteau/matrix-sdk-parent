@@ -26,6 +26,7 @@ import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
  */
 public record Policy(PublicKeys publicKeys, String via, Map<String, Object> otherProperties)
         implements StateEventContent {
+    /** Creates a Policy value. */
     public Policy {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }
@@ -58,6 +59,7 @@ public record Policy(PublicKeys publicKeys, String via, Map<String, Object> othe
      * @matrix.added v1.18
      */
     public record PublicKeys(String ed25519, Map<String, String> otherProperties) {
+        /** Creates a PublicKeys value. */
         public PublicKeys {
             otherProperties = ModelValues.immutableValue(otherProperties);
         }

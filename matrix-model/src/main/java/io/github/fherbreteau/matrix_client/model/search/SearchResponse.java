@@ -56,6 +56,7 @@ public record SearchResponse(ResultCategories searchCategories) {
      */
     public record ResultRoomEvents(Integer count, Map<String, Map<String, GroupValue>> groups, List<String> highlights,
             String nextBatch, List<Result> results, Map<RoomId, List<ClientEvent>> state) {
+        /** Creates a ResultRoomEvents value. */
         public ResultRoomEvents {
             groups = ModelValues.immutableValue(groups);
             highlights = ModelValues.immutableValue(highlights);
@@ -90,6 +91,7 @@ public record SearchResponse(ResultCategories searchCategories) {
      */
     public record EventContext(String end, List<ClientEvent> eventsAfter, List<ClientEvent> eventsBefore,
             Map<UserId, UserProfile> profileInfo, String start) {
+        /** Creates a EventContext value. */
         public EventContext {
             eventsAfter = ModelValues.immutableValue(eventsAfter);
             eventsBefore = ModelValues.immutableValue(eventsBefore);
@@ -119,6 +121,7 @@ public record SearchResponse(ResultCategories searchCategories) {
      *       /_matrix/client/v3/search group value
      */
     public record GroupValue(String nextBatch, Integer order, List<EventId> results) {
+        /** Creates a GroupValue value. */
         public GroupValue {
             results = ModelValues.immutableValue(results);
         }

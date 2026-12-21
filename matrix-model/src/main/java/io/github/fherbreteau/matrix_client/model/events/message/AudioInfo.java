@@ -15,6 +15,7 @@ import java.util.Map;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#maudio m.audio
  */
 public record AudioInfo(Duration duration, String mimetype, Long size, Map<String, Object> otherProperties) {
+    /** Creates a AudioInfo value. */
     public AudioInfo {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

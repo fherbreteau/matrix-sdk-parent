@@ -22,6 +22,7 @@ import java.util.Map;
  */
 public record FileInfo(String mimetype, Long size, EncryptedFile thumbnailFile, ThumbnailInfo thumbnailInfo,
         URI thumbnailUrl, Map<String, Object> otherProperties) {
+    /** Creates a FileInfo value. */
     public FileInfo {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

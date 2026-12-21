@@ -28,6 +28,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  */
 public record CallSdpStreamMetadataChanged(String callId, String partyId, Map<String, StreamMetadata> sdpStreamMetadata,
         CallVersion version, Map<String, Object> otherProperties) implements EventContent, CallEventFields {
+    /** Creates a CallSdpStreamMetadataChanged value. */
     public CallSdpStreamMetadataChanged {
         sdpStreamMetadata = ModelValues.immutableValue(sdpStreamMetadata);
         otherProperties = ModelValues.immutableValue(otherProperties);

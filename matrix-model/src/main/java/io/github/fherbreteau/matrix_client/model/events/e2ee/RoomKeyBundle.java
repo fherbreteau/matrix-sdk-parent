@@ -27,6 +27,7 @@ import io.github.fherbreteau.matrix_client.model.events.message.EncryptedFile;
  */
 public record RoomKeyBundle(EncryptedFile file, RoomId roomId, Map<String, Object> otherProperties)
         implements EventContent {
+    /** Creates a RoomKeyBundle value. */
     public RoomKeyBundle {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }

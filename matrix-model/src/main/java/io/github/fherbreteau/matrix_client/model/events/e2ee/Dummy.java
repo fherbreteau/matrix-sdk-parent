@@ -15,6 +15,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#mdummy m.dummy
  */
 public record Dummy(Map<String, Object> otherProperties) implements EventContent {
+    /** Creates a Dummy value. */
     public Dummy {
         otherProperties = ModelValues.immutableValue(otherProperties);
     }
