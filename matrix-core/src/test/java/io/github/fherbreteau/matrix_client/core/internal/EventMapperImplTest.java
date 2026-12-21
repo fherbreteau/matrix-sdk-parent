@@ -1,6 +1,7 @@
 package io.github.fherbreteau.matrix_client.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -42,13 +43,13 @@ class EventMapperImplTest {
         nested.put("late", "mutation");
 
         assertThat(result.content()).containsOnlyKeys("nested");
-        assertThat(((Map<?, ?>) result.content().get("nested")).get("nullable")).isNull();
-        List<?> copiedItems = (List<?>) ((Map<?, ?>) result.content().get("nested")).get("items");
+        Map<?, ?> frozenNested = (Map<?, ?>) result.content().get("nested");
+        assertThat(frozenNested.get("nullable")).isNull();
+        List<?> copiedItems = (List<?>) frozenNested.get("items");
         assertThat(copiedItems).hasSize(2);
         assertThat(copiedItems.get(0)).isEqualTo("first");
         assertThat(copiedItems.get(1)).isNull();
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> ((Map<?, ?>) result.content().get("nested")).clear())
-                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(frozenNested::clear).isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test

@@ -89,7 +89,7 @@ class MatrixModelCodecCorpusTest {
             return paths.filter(Files::isRegularFile).filter(path -> path.toString().endsWith(".class"))
                     .filter(path -> !path.getFileName().toString().contains("$")).map(this::loadClass)
                     .filter(type -> Modifier.isPublic(type.getModifiers()) && type.isEnum())
-                    .filter(type -> ProtocolEnumValue.class.isAssignableFrom(type))
+                    .filter(ProtocolEnumValue.class::isAssignableFrom)
                     .map(type -> DynamicTest.dynamicTest(type.getPackageName() + "." + type.getSimpleName(), () -> {
                         for (Object value : type.getEnumConstants()) {
                             String json = codec.serialize(value);

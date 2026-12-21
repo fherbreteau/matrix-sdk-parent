@@ -329,14 +329,14 @@ class Jackson2JsonCodecTest {
         })).containsEntry("1", 1);
         assertThat(codec.deserialize("[1,2]", new TypeRef<Collection<Integer>>() {
         })).containsExactly(1, 2);
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<List<Integer>>() {
-                }));
+        TypeRef<List<Integer>> listType = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", listType));
         assertThat(codec.deserialize("[]", new TypeRef<java.util.Collection<Integer>>() {
         })).isEmpty();
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<Collection<Integer>>() {
-                }));
+        TypeRef<Collection<Integer>> collectionType = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", collectionType));
         assertThat(codec.deserialize("[1,2]", List.class)).containsExactly(1, 2);
         Map<String, Object> nested = codec.deserialize("{\"nested\":[1,true,null]}", Map.class);
         assertThat(nested.get("nested")).isInstanceOf(List.class);

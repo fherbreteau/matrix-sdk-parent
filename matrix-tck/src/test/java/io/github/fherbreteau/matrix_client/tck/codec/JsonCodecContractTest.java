@@ -137,16 +137,17 @@ public abstract class JsonCodecContractTest {
 
     @Test
     void deserializesExplicitClosedEnumWireTokensAndRejectsUnknownValues() {
-        assertThat(codec().deserialize("\"knock\"", Membership.class)).isEqualTo(Membership.KNOCK);
-        assertThat(codec().deserialize("\"f\"", Direction.class)).isEqualTo(Direction.FORWARD);
+        JsonCodec codec = codec();
+        assertThat(codec.deserialize("\"knock\"", Membership.class)).isEqualTo(Membership.KNOCK);
+        assertThat(codec.deserialize("\"f\"", Direction.class)).isEqualTo(Direction.FORWARD);
         assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec().deserialize("\"mystery\"", Membership.class));
+                .isThrownBy(() -> codec.deserialize("\"mystery\"", Membership.class));
         assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec().deserialize("\"forward\"", Direction.class));
+                .isThrownBy(() -> codec.deserialize("\"forward\"", Direction.class));
         assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec().deserialize("1", Membership.class));
+                .isThrownBy(() -> codec.deserialize("1", Membership.class));
         assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec().deserialize("true", Direction.class));
+                .isThrownBy(() -> codec.deserialize("true", Direction.class));
     }
 
     @Test
