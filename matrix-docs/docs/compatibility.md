@@ -6,6 +6,22 @@ This page describes the currently documented compatibility boundaries. The SDK i
 
 Java 21 or later.
 
+## Public model records
+
+Public model records are part of the SDK API. Changing their components can affect source and binary compatibility:
+constructors and accessors may change, and record equality and hash-code behavior depend on the component set. A protocol field
+being optional does not make adding a record component automatically compatible for Java callers.
+
+Before changing a public record, review and document:
+
+- **Source compatibility:** whether callers constructing the record, using its canonical constructor or accessors, or relying on its components need changes.
+- **Binary compatibility:** whether compiled callers depend on constructor, accessor, or other method descriptors that the change alters.
+- **Equality and hash code:** whether changing the components changes equality or hash-code behavior relied on by callers.
+- **Serialization compatibility:** whether JSON field names, shape, omission behavior, or decoded values change for applications or homeservers.
+- **Extension strategy:** whether an existing `otherProperties` map or an extension point can carry the data. If not, consider a distinct model/response type or explicitly review the breaking change.
+
+Prefer extension maps where the Matrix object permits unknown properties. Do not treat optional wire fields as permission to evolve Java record constructors without review; make constructor/component and serialized-shape changes visible in tests.
+
 ## Homeservers
 
 The SDK targets version 1.19 of the Matrix specification and supports homeservers implementing version 1.10 or later.
