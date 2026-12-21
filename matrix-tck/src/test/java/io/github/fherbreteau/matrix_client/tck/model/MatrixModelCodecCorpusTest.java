@@ -17,12 +17,15 @@ import java.nio.file.Path;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -43,6 +46,7 @@ class MatrixModelCodecCorpusTest {
 
     private static final String ROOT_PACKAGE = "io.github.fherbreteau.matrix_client.model";
     private static final String ROOT_PATH = ROOT_PACKAGE.replace('.', '/');
+    private static final String SHAPE_SNAPSHOT = "record-shapes.properties";
     private static final Instant INSTANT = Instant.parse("2026-01-01T00:00:00Z");
     private final JsonCodec codec = new Jackson2JsonCodec();
 
@@ -58,6 +62,22 @@ class MatrixModelCodecCorpusTest {
                             .noneMatch(component -> containsSealedType(component.getGenericType(), new ArrayList<>())))
                     .map(type -> DynamicTest.dynamicTest(type.getPackageName() + "." + type.getSimpleName(),
                             () -> roundTrip(type)))
+                    .toList().stream();
+        }
+    }
+
+    @TestFactory
+    Stream<DynamicTest> publicModelRecordShapesMatchCompatibilitySnapshot() throws Exception {
+        Properties expected = loadShapeSnapshot();
+        Path packageDirectory = modelClassDirectory();
+        try (Stream<Path> paths = Files.walk(packageDirectory)) {
+            return paths.filter(Files::isRegularFile).filter(path -> path.toString().endsWith(".class"))
+                    .filter(path -> !path.getFileName().toString().contains("$")).map(this::loadClass)
+                    .filter(type -> Modifier.isPublic(type.getModifiers()) && type.isRecord())
+                    .filter(type -> type.getEnclosingClass() == null || Modifier.isPublic(type.getModifiers()))
+                    .filter(type -> Stream.of(type.getRecordComponents())
+                            .noneMatch(component -> containsSealedType(component.getGenericType(), new ArrayList<>())))
+                    .map(type -> DynamicTest.dynamicTest(type.getName(), () -> assertRecordShape(type, expected)))
                     .toList().stream();
         }
     }
@@ -103,6 +123,50 @@ class MatrixModelCodecCorpusTest {
             throw new AssertionError("Could not decode " + type.getName() + " from " + json, exception);
         }
         assertThat(decoded).as("decode of %s via %s", type.getName(), json).isNotNull();
+    }
+
+    private void assertRecordShape(Class<?> type, Properties expected) throws Exception {
+        RecordComponent[] components = type.getRecordComponents();
+        Object[] arguments = new Object[components.length];
+        for (int index = 0; index < components.length; index++) {
+            arguments[index] = fixture(components[index].getGenericType(), components[index], type, new ArrayList<>());
+        }
+        Constructor<?> constructor = Stream.of(type.getDeclaredConstructors())
+                .filter(candidate -> candidate.getParameterCount() == components.length).findFirst()
+                .orElseThrow(() -> new AssertionError("No canonical constructor for " + type.getName()));
+        constructor.setAccessible(true);
+        Object value = constructor.newInstance(arguments);
+        String json = codec.serialize(value);
+        String shape = shapeOf(type, json);
+        String expectedShape = expected.getProperty(type.getName());
+        assertThat(expectedShape).as("compatibility snapshot entry for %s", type.getName()).isNotNull();
+        assertThat(shape).as("record components and serialized JSON keys of %s", type.getName())
+                .isEqualTo(expectedShape);
+    }
+
+    private static String shapeOf(Class<?> type, String json) throws NoSuchAlgorithmException {
+        StringBuilder shape = new StringBuilder();
+        for (RecordComponent component : type.getRecordComponents()) {
+            shape.append(component.getName()).append('\n');
+        }
+        shape.append(json).append('\n');
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        byte[] hash = digest.digest(shape.toString().getBytes(StandardCharsets.UTF_8));
+        StringBuilder hex = new StringBuilder(hash.length * 2);
+        for (byte item : hash) {
+            hex.append(Character.forDigit((item >> 4) & 0xF, 16));
+            hex.append(Character.forDigit(item & 0xF, 16));
+        }
+        return hex.toString();
+    }
+
+    private static Properties loadShapeSnapshot() throws Exception {
+        Properties properties = new Properties();
+        try (var input = MatrixModelCodecCorpusTest.class.getResourceAsStream("/" + SHAPE_SNAPSHOT)) {
+            assertThat(input).as("compatibility snapshot %s", SHAPE_SNAPSHOT).isNotNull();
+            properties.load(input);
+        }
+        return properties;
     }
 
     private static Object fixture(Type type, RecordComponent component, Class<?> owner, List<Class<?>> stack)
