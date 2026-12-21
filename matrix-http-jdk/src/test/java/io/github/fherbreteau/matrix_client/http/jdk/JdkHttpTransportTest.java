@@ -190,6 +190,7 @@ class JdkHttpTransportTest {
 
             @Override
             public void close() {
+                // Nothing to release: this stub client owns no resources.
             }
         };
         try (JdkHttpTransport transport = new JdkHttpTransport(interrupting)) {
