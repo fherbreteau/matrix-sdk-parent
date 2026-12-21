@@ -232,6 +232,8 @@ public final class GsonJsonCodec implements JsonCodec {
     }
 
     private Object convertEnum(JsonElement node, Class<?> type) {
+        if (!node.isJsonPrimitive() || !node.getAsJsonPrimitive().isString())
+            throw new IllegalArgumentException("Expected an enum identifier string");
         String value = node.getAsString();
         for (Object constant : type.getEnumConstants()) {
             if (((ProtocolEnumValue) constant).wireValue().equals(value))

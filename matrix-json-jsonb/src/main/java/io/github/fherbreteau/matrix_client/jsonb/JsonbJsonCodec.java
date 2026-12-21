@@ -208,7 +208,9 @@ public final class JsonbJsonCodec implements JsonCodec {
     }
 
     private Object convertEnum(JsonValue node, Class<?> target) {
-        String text = ((JsonString) node).getString();
+        if (!(node instanceof JsonString string))
+            throw new IllegalArgumentException("Expected an enum identifier string");
+        String text = string.getString();
         for (Object constant : target.getEnumConstants()) {
             if (((ProtocolEnumValue) constant).wireValue().equals(text))
                 return constant;

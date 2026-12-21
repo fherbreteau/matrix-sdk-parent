@@ -120,6 +120,9 @@ class JsonbJsonCodecTest {
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", Integer.class));
         assertThatExceptionOfType(CodecMatrixException.class)
                 .isThrownBy(() -> codec.deserialize("\"unknown\"", WireState.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("1", WireState.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("true", WireState.class));
     }
 
     @Test
