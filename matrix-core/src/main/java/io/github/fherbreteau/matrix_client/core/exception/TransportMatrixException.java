@@ -3,10 +3,13 @@ package io.github.fherbreteau.matrix_client.core.exception;
 import java.io.IOException;
 
 /**
- * Indicates that an I/O failure prevented the SDK from completing HTTP communication with the homeserver.
+ * Indicates that a communication failure (connection, timeout, I/O, interruption) prevented the SDK from completing
+ * HTTP communication with the homeserver.
  *
  * <p>
- * This SDK exception has no Matrix equivalent because no Matrix error response was received.
+ * Thrown by {@code Transport} implementations only when no HTTP response was received; HTTP error responses are
+ * returned to the caller and mapped by matrix-core. Uses the SDK-specific {@code SDK_TRANSPORT} code and carries no
+ * HTTP status.
  */
 public class TransportMatrixException extends MatrixException {
 

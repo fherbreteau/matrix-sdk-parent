@@ -2,7 +2,7 @@ package io.github.fherbreteau.matrix_client.core;
 
 import java.util.List;
 
-import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredException;
+import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.RateLimitMatrixException;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
@@ -15,7 +15,7 @@ import io.github.fherbreteau.matrix_client.model.device.Device;
  *
  * <p>
  * Operations require an access token. Device deletion uses user-interactive authentication when required by the
- * homeserver; an {@link AdditionalAuthenticationRequiredException} exposes the next authentication challenge.
+ * homeserver; an {@link AdditionalAuthenticationRequiredMatrixException} exposes the next authentication challenge.
  * Homeserver and transport failures are reported as {@link MatrixException}; rate-limited responses use
  * {@link RateLimitMatrixException}.
  */
@@ -60,10 +60,11 @@ public interface DeviceManagement {
      * Deletes a device without supplying additional user-interactive authentication data.
      *
      * @param deviceId identifier of the device to delete
-     * @throws NullPointerException                      if {@code deviceId} is {@code null}
-     * @throws AdditionalAuthenticationRequiredException if the homeserver requires user-interactive authentication
-     * @throws MatrixException                           if the homeserver rejects the authenticated request, including
-     *                                                       for rate limiting
+     * @throws NullPointerException                            if {@code deviceId} is {@code null}
+     * @throws AdditionalAuthenticationRequiredMatrixException if the homeserver requires user-interactive
+     *                                                             authentication
+     * @throws MatrixException                                 if the homeserver rejects the authenticated request,
+     *                                                             including for rate limiting
      * @matrix.changed v1.17 Application services do not need user-interactive authentication.
      * @matrix.changed v1.18 OAuth 2.0-aware clients must use account-management actions instead when supported.
      * @spec https://spec.matrix.org/v1.19/client-server-api/#delete_matrixclientv3devicesdeviceid DELETE
@@ -79,10 +80,10 @@ public interface DeviceManagement {
      * @param deviceId identifier of the device to delete
      * @param auth     additional user-interactive authentication data, or {@code null} to begin or continue
      *                     authentication without new data
-     * @throws NullPointerException                      if {@code deviceId} is {@code null}
-     * @throws AdditionalAuthenticationRequiredException if the supplied authentication is insufficient
-     * @throws MatrixException                           if the homeserver rejects the authenticated request, including
-     *                                                       for rate limiting
+     * @throws NullPointerException                            if {@code deviceId} is {@code null}
+     * @throws AdditionalAuthenticationRequiredMatrixException if the supplied authentication is insufficient
+     * @throws MatrixException                                 if the homeserver rejects the authenticated request,
+     *                                                             including for rate limiting
      * @matrix.changed v1.17 Application services do not need user-interactive authentication.
      * @matrix.changed v1.18 OAuth 2.0-aware clients must use account-management actions instead when supported.
      * @spec https://spec.matrix.org/v1.19/client-server-api/#delete_matrixclientv3devicesdeviceid DELETE
@@ -94,11 +95,11 @@ public interface DeviceManagement {
      * Deletes multiple devices, optionally using user-interactive authentication data in the request.
      *
      * @param request device identifiers and optional user-interactive authentication data
-     * @throws NullPointerException                      if {@code request} is {@code null}
-     * @throws AdditionalAuthenticationRequiredException if the homeserver requires further user-interactive
-     *                                                       authentication
-     * @throws MatrixException                           if the homeserver rejects the authenticated request, including
-     *                                                       for rate limiting
+     * @throws NullPointerException                            if {@code request} is {@code null}
+     * @throws AdditionalAuthenticationRequiredMatrixException if the homeserver requires further user-interactive
+     *                                                             authentication
+     * @throws MatrixException                                 if the homeserver rejects the authenticated request,
+     *                                                             including for rate limiting
      * @matrix.changed v1.17 Application services do not need user-interactive authentication.
      * @matrix.changed v1.18 OAuth 2.0-aware clients must use account-management actions instead when supported.
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3delete_devices POST

@@ -1,11 +1,13 @@
 package io.github.fherbreteau.matrix_client.core.exception;
 
 /**
- * Represents an error reported by a Matrix homeserver or produced by the SDK.
+ * Common base of every exception thrown by the SDK.
  *
  * <p>
- * The code is the Matrix {@code errcode} when one applies, or an SDK-specific code otherwise. The message is the
- * associated human-readable error description.
+ * The code is the Matrix {@code errcode} when one applies, or an SDK-specific code starting with {@code SDK_} when no
+ * Matrix code fits. The message is the associated human-readable error description. This base deliberately carries no
+ * HTTP status: only exceptions representing an actual homeserver error response expose one, through
+ * {@link ResponseMatrixException}.
  *
  * @spec https://spec.matrix.org/v1.19/client-server-api/#standard-error-response Standard error response
  */

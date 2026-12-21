@@ -3,13 +3,23 @@ package io.github.fherbreteau.matrix_client.http.jdk;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import java.io.IOException;
 import java.net.URI;
+import java.net.Authenticator;
+import java.net.CookieHandler;
+import java.net.ProxySelector;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Optional;
+import java.util.concurrent.Executor;
 import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLParameters;
 
 import org.junit.jupiter.api.Test;
 
@@ -65,12 +75,17 @@ class JdkHttpTransportTest {
             server.enqueue(new MockResponse().setResponseCode(404)
                     .setBody("{\"errcode\":\"M_NOT_FOUND\",\"error\":\"missing\"}"));
             Response error = transport.execute(new Request(Method.GET, server.url("/not-found").uri(), Map.of(), null));
+            server.enqueue(new MockResponse().setResponseCode(500).setBody("boom"));
+            Response serverError = transport
+                    .execute(new Request(Method.GET, server.url("/server-error").uri(), Map.of(), null));
 
             assertThat(binary.statusCode()).isEqualTo(200);
             assertThat(binary.body()).isNull();
             assertThat(binary.binaryBody()).containsExactly(bytes);
             assertThat(error.statusCode()).isEqualTo(404);
             assertThat(error.body()).contains("M_NOT_FOUND");
+            assertThat(serverError.statusCode()).isEqualTo(500);
+            assertThat(serverError.body()).isEqualTo("boom");
         }
     }
 
@@ -97,7 +112,93 @@ class JdkHttpTransportTest {
                 JdkHttpTransport transport = new JdkHttpTransport(client)) {
 
             Request failed = new Request(Method.GET, URI.create("http://127.0.0.1:1/failure"), Map.of(), null);
-            assertThatExceptionOfType(TransportMatrixException.class).isThrownBy(() -> transport.execute(failed));
+            assertThatExceptionOfType(TransportMatrixException.class).isThrownBy(() -> transport.execute(failed))
+                    .satisfies(exception -> {
+                        assertThat(exception.getCode()).isEqualTo("SDK_TRANSPORT");
+                        assertThat(exception.getCause()).isInstanceOf(IOException.class);
+                    });
+        }
+    }
+
+    @Test
+    void convertsInterruptionToTransportExceptionAndRestoresInterruptFlag() {
+        Thread current = Thread.currentThread();
+        HttpClient interrupting = new HttpClient() {
+            @Override
+            public Optional<CookieHandler> cookieHandler() {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<Duration> connectTimeout() {
+                return Optional.empty();
+            }
+
+            @Override
+            public Redirect followRedirects() {
+                return Redirect.NEVER;
+            }
+
+            @Override
+            public Optional<ProxySelector> proxy() {
+                return Optional.empty();
+            }
+
+            @Override
+            public SSLContext sslContext() {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public SSLParameters sslParameters() {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public Optional<Authenticator> authenticator() {
+                return Optional.empty();
+            }
+
+            @Override
+            public Version version() {
+                return Version.HTTP_2;
+            }
+
+            @Override
+            public Optional<Executor> executor() {
+                return Optional.empty();
+            }
+
+            @Override
+            public <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> handler)
+                    throws IOException, InterruptedException {
+                current.interrupt();
+                throw new InterruptedException("interrupted");
+            }
+
+            @Override
+            public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request,
+                    HttpResponse.BodyHandler<T> handler) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request,
+                    HttpResponse.BodyHandler<T> handler, HttpResponse.PushPromiseHandler<T> pushPromiseHandler) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        try (JdkHttpTransport transport = new JdkHttpTransport(interrupting)) {
+            Request request = new Request(Method.GET, URI.create("http://example.org/"), Map.of(), null);
+            assertThatExceptionOfType(TransportMatrixException.class).isThrownBy(() -> transport.execute(request))
+                    .satisfies(exception -> assertThat(exception.getCode()).isEqualTo("SDK_TRANSPORT"));
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
         }
     }
 

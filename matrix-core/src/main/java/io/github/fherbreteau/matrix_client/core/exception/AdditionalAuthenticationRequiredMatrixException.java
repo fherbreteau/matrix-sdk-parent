@@ -13,7 +13,7 @@ import io.github.fherbreteau.matrix_client.model.auth.AuthenticationResponse.Flo
  *       Authentication API
  */
 @SuppressWarnings({ "java:S110", "java:S1948" })
-public class AdditionalAuthenticationRequiredException extends UnauthorizedMatrixException {
+public class AdditionalAuthenticationRequiredMatrixException extends UnauthorizedMatrixException {
 
     /** Authentication stages the homeserver reports as already complete. */
     private final List<String> completed;
@@ -33,7 +33,7 @@ public class AdditionalAuthenticationRequiredException extends UnauthorizedMatri
      * @param response the response describing completed stages, available flows, parameters, and session
      * @throws NullPointerException if {@code response} is {@code null}
      */
-    public AdditionalAuthenticationRequiredException(AuthenticationResponse response) {
+    public AdditionalAuthenticationRequiredMatrixException(AuthenticationResponse response) {
         super(response.errcode(), response.error());
         this.completed = response.completed();
         this.flows = response.flows();

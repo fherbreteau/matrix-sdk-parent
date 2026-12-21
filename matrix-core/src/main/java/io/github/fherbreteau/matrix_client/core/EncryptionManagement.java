@@ -2,7 +2,7 @@ package io.github.fherbreteau.matrix_client.core;
 
 import java.util.Map;
 
-import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredException;
+import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.RateLimitMatrixException;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
@@ -86,11 +86,11 @@ public interface EncryptionManagement {
      * Uploads the authenticated user's cross-signing keys.
      *
      * @param request cross-signing keys and signatures
-     * @throws NullPointerException                      if {@code request} is {@code null}
-     * @throws AdditionalAuthenticationRequiredException if the homeserver requires another user-interactive
-     *                                                       authentication stage
-     * @throws MatrixException                           if the homeserver rejects the authenticated request, including
-     *                                                       for rate limiting
+     * @throws NullPointerException                            if {@code request} is {@code null}
+     * @throws AdditionalAuthenticationRequiredMatrixException if the homeserver requires another user-interactive
+     *                                                             authentication stage
+     * @throws MatrixException                                 if the homeserver rejects the authenticated request,
+     *                                                             including for rate limiting
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3keysdevice_signingupload POST
      *       /_matrix/client/v3/keys/device_signing/upload
      */

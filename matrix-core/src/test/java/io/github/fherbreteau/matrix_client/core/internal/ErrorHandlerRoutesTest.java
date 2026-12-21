@@ -9,10 +9,11 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredException;
+import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.ConflictMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.ForbiddenMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.InvalidRequestMatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.NotFoundMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.RateLimitMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.ResponseMatrixException;
@@ -23,6 +24,18 @@ import io.github.fherbreteau.matrix_client.model.auth.AuthenticationResponse;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 
 class ErrorHandlerRoutesTest {
+    @Test
+    void mapsErrorResponsesWithoutDecodableBodyToResponseException() {
+        ErrorHandler handler = new ErrorHandler(codec(null, null));
+
+        MatrixException exception = handler.handleException(new Response(503, Map.of(), null));
+
+        assertThat(exception).isInstanceOf(ResponseMatrixException.class);
+        assertThat(((ResponseMatrixException) exception).httpStatus()).isEqualTo(503);
+        assertThat(exception.getCode()).isNull();
+        assertThat(exception.getError()).isNull();
+    }
+
     @Test
     void classifiesStatusCodesAndRetryAfterValues() {
         ErrorHandler handler = new ErrorHandler(codec(new ErrorBody("M_UNKNOWN", "error", null), null));
@@ -68,7 +81,7 @@ class ErrorHandlerRoutesTest {
         assertThat(handler.handleUIAException(new Response(400, Map.of(), "error")))
                 .isInstanceOf(InvalidRequestMatrixException.class);
         assertThat(handler.handleUIAException(new Response(401, Map.of(), "error")))
-                .isInstanceOf(AdditionalAuthenticationRequiredException.class);
+                .isInstanceOf(AdditionalAuthenticationRequiredMatrixException.class);
         assertThat(handler.handleUIAException(new Response(403, Map.of(), "error")))
                 .isInstanceOf(ForbiddenMatrixException.class);
         assertThat(handler.handleUIAException(new Response(404, Map.of(), "error")))
