@@ -19,6 +19,7 @@ import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.room.Direction;
+import io.github.fherbreteau.matrix_client.model.account.RequestTokenResponse;
 
 /** Reusable behavioral contract for JSON codec implementations. */
 public abstract class JsonCodecContractTest {
@@ -146,6 +147,20 @@ public abstract class JsonCodecContractTest {
                 .isThrownBy(() -> codec().deserialize("1", Membership.class));
         assertThatExceptionOfType(CodecMatrixException.class)
                 .isThrownBy(() -> codec().deserialize("true", Direction.class));
+    }
+
+    @Test
+    void publicRecordComponentsAndSerializedShapeRequireExplicitReview() {
+        assertThat(RequestTokenResponse.class.getRecordComponents()).extracting("name").containsExactly("sid",
+                "submitUrl");
+        assertThat(RequestTokenResponse.class.getDeclaredConstructors())
+                .anyMatch(constructor -> constructor.getParameterTypes().length == 2);
+
+        RequestTokenResponse response = new RequestTokenResponse("session", null);
+        String json = codec().serialize(response);
+
+        assertThat(json).isEqualTo("{\"sid\":\"session\",\"submit_url\":null}");
+        assertThat(codec().deserialize(json, RequestTokenResponse.class)).isEqualTo(response);
     }
 
     @Test
