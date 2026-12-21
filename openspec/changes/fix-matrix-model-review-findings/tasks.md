@@ -20,6 +20,6 @@
 
 ## 4. Integration Verification
 
-- [ ] 4.1 Run matrix-model, codec provider, and `matrix-tck` tests; verify model immutability, enum wire contracts, and provider parity.
-- [ ] 4.2 Run `./mvnw -pl matrix-model -am test` and verify model module plus dependencies pass.
-- [ ] 4.3 Review public API and serialization compatibility impact of the new enum and immutability contracts; verify no JSON-library annotations or dependencies enter `matrix-model`.
+- [x] 4.1 Run matrix-model, codec provider, and `matrix-tck` tests; verify model immutability, enum wire contracts, and provider parity.
+- [x] 4.2 Run `./mvnw -pl matrix-model -am test` and verify model module plus dependencies pass.
+- [x] 4.3 Review public API and serialization compatibility impact of the new enum and immutability contracts; verify no JSON-library annotations or dependencies enter `matrix-model`.
