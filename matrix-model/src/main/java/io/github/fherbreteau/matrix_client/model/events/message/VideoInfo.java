@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
@@ -26,4 +27,8 @@ import java.util.Map;
  */
 public record VideoInfo(Duration duration, Integer h, String mimetype, Long size, EncryptedFile thumbnailFile,
         ThumbnailInfo thumbnailInfo, URI thumbnailUrl, Integer w, Map<String, Object> otherProperties) {
+    public VideoInfo {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
+
 }

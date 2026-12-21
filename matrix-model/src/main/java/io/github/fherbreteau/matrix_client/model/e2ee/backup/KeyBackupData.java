@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.e2ee.backup;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -32,6 +33,8 @@ public record KeyBackupData(int firstMessageIndex, int forwardedCount, boolean i
      * @throws NullPointerException if {@code sessionData} is {@code null}
      */
     public KeyBackupData {
+        sessionData = ModelValues.immutableValue(sessionData);
+
         requireNonNull(sessionData);
     }
 }

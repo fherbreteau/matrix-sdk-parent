@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.thirdparty;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -29,6 +30,8 @@ public record ThirdPartyUser(UserId userid, String protocol, Map<String, Object>
      * @throws NullPointerException if any argument is {@code null}
      */
     public ThirdPartyUser {
+        fields = ModelValues.immutableValue(fields);
+
         requireNonNull(userid);
         requireNonNull(protocol);
         requireNonNull(fields);

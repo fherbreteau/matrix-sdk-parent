@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.e2ee.backup;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -25,6 +26,8 @@ public record UpdateKeyBackupVersionRequest(KeyBackupAlgorithm algorithm, Map<St
      * @throws NullPointerException if {@code algorithm} or {@code authData} is {@code null}
      */
     public UpdateKeyBackupVersionRequest {
+        authData = ModelValues.immutableValue(authData);
+
         requireNonNull(algorithm);
         requireNonNull(authData);
     }

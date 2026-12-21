@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -26,6 +27,8 @@ public record ToDeviceEvent(Map<String, Object> content, UserId sender, String t
      * @throws NullPointerException if {@code content}, {@code sender} or {@code type} is {@code null}
      */
     public ToDeviceEvent {
+        content = ModelValues.immutableValue(content);
+
         requireNonNull(content);
         requireNonNull(sender);
         requireNonNull(type);

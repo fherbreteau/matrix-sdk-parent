@@ -26,6 +26,7 @@ import io.github.fherbreteau.matrix_client.core.codec.ModelJsonMapper;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
@@ -190,8 +191,8 @@ public final class Jackson2JsonCodec implements JsonCodec {
                 }
                 String enumValue = node.textValue();
                 for (Object constant : targetClass.getEnumConstants()) {
-                    Enum<?> candidate = (Enum<?>) constant;
-                    if (candidate.toString().equals(enumValue)) {
+                    ProtocolEnumValue candidate = (ProtocolEnumValue) constant;
+                    if (candidate.wireValue().equals(enumValue)) {
                         return candidate;
                     }
                 }

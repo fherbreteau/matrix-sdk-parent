@@ -18,7 +18,7 @@ Do not introduce a generic public extension package for arbitrary add-ons. The a
 
 Configure application-service support through the existing public factory options, then share transport, codec, discovery, retry policy, and other infrastructure internally. The add-on must not configure a duplicate infrastructure stack or access the shared context directly.
 
-For add-on data models, prefer direct support for ordinary JDK records in every codec. Do not add a separate adapter SPI for each codec library unless a concrete add-on demonstrates that generic model support is insufficient.
+For add-on data models, prefer direct support for ordinary JDK records in every codec. Do not add a separate adapter SPI for each codec library unless a concrete add-on demonstrates that generic model support is insufficient. When the SDK decodes or converts a registered add-on event-content record, it exposes collection values as recursively immutable defensive copies, preserving map order and nulls. Add-on authors are encouraged, but not required, to apply the same defensive-copy convention in their record constructors when practical; direct instances created by add-on code are not frozen by the SDK until they cross an SDK conversion boundary.
 
 The Identity Service API is not the first consumer and remains deferred. Do not define its module layout or APIs until it becomes a concrete project need.
 

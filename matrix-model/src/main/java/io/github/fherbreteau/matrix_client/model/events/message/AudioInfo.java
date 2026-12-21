@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.time.Duration;
 import java.util.Map;
 
@@ -14,4 +15,8 @@ import java.util.Map;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#maudio m.audio
  */
 public record AudioInfo(Duration duration, String mimetype, Long size, Map<String, Object> otherProperties) {
+    public AudioInfo {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
+
 }

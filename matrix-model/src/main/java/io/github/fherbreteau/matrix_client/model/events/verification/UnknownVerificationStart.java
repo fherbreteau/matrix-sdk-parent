@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.verification;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -46,6 +47,8 @@ public record UnknownVerificationStart(DeviceId fromDevice, RelatesTo mRelatesTo
      * @throws NullPointerException if {@code fromDevice} or {@code method} is {@code null}
      */
     public UnknownVerificationStart {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(fromDevice);
         requireNonNull(method);
     }

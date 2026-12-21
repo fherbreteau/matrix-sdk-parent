@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.profile;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.net.URI;
 import java.util.Map;
 
@@ -19,4 +20,8 @@ import java.util.Map;
  * @matrix.changed v1.16 The profile can contain the {@code m.tz} field and custom fields.
  */
 public record UserProfileResponse(URI avatarUrl, String displayname, String mTz, Map<String, Object> otherProperties) {
+    public UserProfileResponse {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
+
 }

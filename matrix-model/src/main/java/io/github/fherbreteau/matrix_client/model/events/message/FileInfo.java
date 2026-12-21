@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.net.URI;
 import java.util.Map;
 
@@ -21,4 +22,8 @@ import java.util.Map;
  */
 public record FileInfo(String mimetype, Long size, EncryptedFile thumbnailFile, ThumbnailInfo thumbnailInfo,
         URI thumbnailUrl, Map<String, Object> otherProperties) {
+    public FileInfo {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
+
 }

@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.room;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.List;
 
 import io.github.fherbreteau.matrix_client.model.Membership;
@@ -24,6 +25,10 @@ import io.github.fherbreteau.matrix_client.model.events.ClientEvent;
  */
 public record InitialSyncResponse(List<BasicEvent> accountData, Membership membership, PaginationChunk messages,
         RoomId roomId, List<ClientEvent> state, Visibility visibility) {
+    public InitialSyncResponse {
+        accountData = ModelValues.immutableValue(accountData);
+        state = ModelValues.immutableValue(state);
+    }
 
     /**
      * A page of room events and tokens for retrieving adjacent events.
@@ -35,5 +40,9 @@ public record InitialSyncResponse(List<BasicEvent> accountData, Membership membe
      *       GET /_matrix/client/v3/rooms/{roomId}/initialSync PaginationChunk
      */
     record PaginationChunk(List<ClientEvent> chunk, String end, String start) {
+        public PaginationChunk {
+            chunk = ModelValues.immutableValue(chunk);
+        }
+
     }
 }

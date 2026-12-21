@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.account;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
@@ -21,6 +22,9 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  */
 public record InvitePermissionConfig(String defaultAction, Map<String, Object> otherProperties)
         implements EventContent {
+    public InvitePermissionConfig {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.invite_permission_config";

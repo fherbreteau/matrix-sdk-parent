@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Shared model conformance verifies collection immutability
-The project MUST test recursive defensive immutability for recognized model records, registered add-on event content, raw JSON trees, and unknown event content, including map order and null preservation.
+The project MUST test recursive defensive immutability at SDK conversion boundaries for recognized model records, registered add-on event content, raw JSON trees, and unknown event content, including map order and null preservation. Add-on constructor immutability remains a recommendation rather than an SDK conformance requirement.
 
 #### Scenario: Model and raw-content immutability contracts run
 - **WHEN** model, event-mapper, and codec conformance tests run

@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.account;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
@@ -18,6 +19,9 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  * @matrix.added v1.12
  */
 public record MarkedUnread(Boolean unread, Map<String, Object> otherProperties) implements EventContent {
+    public MarkedUnread {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.marked_unread";

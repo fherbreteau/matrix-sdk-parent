@@ -1,6 +1,7 @@
 package io.github.fherbreteau.matrix_client.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.ParameterizedType;
@@ -12,6 +13,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,11 +25,98 @@ import java.lang.reflect.Array;
 import java.lang.reflect.Modifier;
 import java.util.Optional;
 
+import io.github.fherbreteau.matrix_client.model.account.IdServerUnbindResult;
+import io.github.fherbreteau.matrix_client.model.account.ThirdPartyMedium;
+import io.github.fherbreteau.matrix_client.model.e2ee.CrossSigningKeyUsage;
+import io.github.fherbreteau.matrix_client.model.e2ee.KeyAlgorithm;
+import io.github.fherbreteau.matrix_client.model.e2ee.backup.KeyBackupAlgorithm;
+import io.github.fherbreteau.matrix_client.model.events.call.CallHangup;
+import io.github.fherbreteau.matrix_client.model.events.e2ee.RequestAction;
+import io.github.fherbreteau.matrix_client.model.events.e2ee.RoomKeyAlgorithm;
+import io.github.fherbreteau.matrix_client.model.events.state.room.GuestAccess.Access;
+import io.github.fherbreteau.matrix_client.model.events.verification.ShortAuthenticationString;
+import io.github.fherbreteau.matrix_client.model.presence.Presence;
+import io.github.fherbreteau.matrix_client.model.profile.UserProfileResponse;
+import io.github.fherbreteau.matrix_client.model.push.PushFormat;
+import io.github.fherbreteau.matrix_client.model.room.Direction;
+import io.github.fherbreteau.matrix_client.model.room.Preset;
+import io.github.fherbreteau.matrix_client.model.room.RoomEncryptionAlgorithm;
+import io.github.fherbreteau.matrix_client.model.room.Visibility;
+import io.github.fherbreteau.matrix_client.model.search.SearchRequest.GroupKey;
+import io.github.fherbreteau.matrix_client.model.search.SearchRequest.Ordering;
+import io.github.fherbreteau.matrix_client.model.search.SearchRequest.SearchKey;
+import io.github.fherbreteau.matrix_client.model.filter.Filter.EventFormat;
+import io.github.fherbreteau.matrix_client.model.events.state.room.HistoryVisibility;
+import io.github.fherbreteau.matrix_client.model.events.state.room.ImagePack;
+import io.github.fherbreteau.matrix_client.model.events.state.room.JoinRules.AllowConditionType;
+import io.github.fherbreteau.matrix_client.model.events.state.room.JoinRules.JoinRule;
+
 class ModelReflectionTest {
 
     private static final String ROOT_PACKAGE = "io.github.fherbreteau.matrix_client.model";
     private static final String ROOT_PATH = ROOT_PACKAGE.replace('.', '/');
     private static final Instant INSTANT = Instant.parse("2026-01-01T00:00:00Z");
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void immutableCopyPreservesOrderNullsAndNestedCollectionImmutability() {
+        Map<String, Object> source = new LinkedHashMap<>();
+        List<Object> nested = new ArrayList<>();
+        nested.add(null);
+        nested.add(new LinkedHashMap<>(Map.of("item", "value")));
+        source.put("first", nested);
+        source.put("second", null);
+
+        Map<String, Object> copy = ModelValues.immutableMap(source);
+        source.put("third", "changed");
+
+        assertThat(copy.keySet()).containsExactly("first", "second");
+        assertThat(((List<?>) copy.get("first")).get(0)).isNull();
+        assertThat(((List<?>) copy.get("first")).get(1)).isEqualTo(Map.of("item", "value"));
+        assertThat(copy).containsEntry("second", null);
+        assertThatThrownBy(() -> copy.put("third", "value")).isInstanceOf(UnsupportedOperationException.class);
+        List<Object> list = (List<Object>) copy.get("first");
+        assertThatThrownBy(() -> list.add("value")).isInstanceOf(UnsupportedOperationException.class);
+        Map<String, Object> map = (Map<String, Object>) list.get(1);
+        assertThatThrownBy(() -> map.put("other", "value")).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void sdkRecordDefensivelyCopiesCollectionComponentsAtConstruction() {
+        Map<String, Object> nested = new LinkedHashMap<>();
+        nested.put("items", new ArrayList<>(List.of("original")));
+        Map<String, Object> source = new LinkedHashMap<>();
+        source.put("custom", nested);
+
+        UserProfileResponse profile = new UserProfileResponse(null, null, null, source);
+        nested.put("later", "mutation");
+
+        assertThat(profile.otherProperties()).containsOnlyKeys("custom");
+        assertThat(
+                ((Map<?, ?>) profile.otherProperties().get("custom")).keySet().stream().map(Object::toString).toList())
+                .containsExactly("items");
+        Map<String, Object> properties = profile.otherProperties();
+        assertThatThrownBy(properties::clear).isInstanceOf(UnsupportedOperationException.class);
+        Map<?, ?> map = (Map<?, ?>) profile.otherProperties().get("custom");
+        List<Object> list = (List<Object>) map.get("items");
+        assertThatThrownBy(() -> list.add("mutation")).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void closedEnumWireValuesAreExplicitAndUnique() {
+        for (Class<?> type : List.of(Membership.class, Presence.class, Direction.class, Preset.class, Visibility.class,
+                RoomEncryptionAlgorithm.class, IdServerUnbindResult.class, ThirdPartyMedium.class, PushFormat.class,
+                SearchKey.class, Ordering.class, GroupKey.class, EventFormat.class, ShortAuthenticationString.class,
+                Access.class, HistoryVisibility.Visibility.class, ImagePack.Usage.class, AllowConditionType.class,
+                JoinRule.class, CallHangup.Reason.class, RequestAction.class, RoomKeyAlgorithm.class,
+                KeyBackupAlgorithm.class, CrossSigningKeyUsage.class, KeyAlgorithm.class)) {
+            Object[] constants = type.getEnumConstants();
+            List<String> tokens = Arrays.stream(constants).map(ProtocolEnumValue.class::cast)
+                    .map(ProtocolEnumValue::wireValue).toList();
+            assertThat(tokens).doesNotContainNull().doesNotHaveDuplicates();
+        }
+    }
 
     @Test
     void publicRecordsAndEnumsExerciseTheirPublicBehavior() throws Exception {

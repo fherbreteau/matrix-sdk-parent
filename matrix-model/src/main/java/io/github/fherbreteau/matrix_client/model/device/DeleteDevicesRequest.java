@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.device;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
@@ -34,6 +35,8 @@ public record DeleteDevicesRequest(List<DeviceId> devices, AuthenticationData au
      * @throws NullPointerException if {@code devices} is {@code null}
      */
     public DeleteDevicesRequest {
+        devices = ModelValues.immutableValue(devices);
+
         requireNonNull(devices);
     }
 }

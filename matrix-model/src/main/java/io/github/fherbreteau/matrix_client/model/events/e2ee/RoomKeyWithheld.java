@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -83,6 +84,8 @@ public record RoomKeyWithheld(RoomKeyAlgorithm algorithm, String code, String re
      * @throws NullPointerException if {@code algorithm}, {@code code} or {@code senderKey} is {@code null}
      */
     public RoomKeyWithheld {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(algorithm);
         requireNonNull(code);
         requireNonNull(senderKey);

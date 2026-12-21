@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.account;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.List;
 import java.util.Map;
 
@@ -24,6 +25,10 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  * @matrix.added v1.18
  */
 public record RecentEmoji(List<EmojiUsage> recentEmoji, Map<String, Object> otherProperties) implements EventContent {
+    public RecentEmoji {
+        recentEmoji = ModelValues.immutableValue(recentEmoji);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.recent_emoji";
@@ -56,5 +61,9 @@ public record RecentEmoji(List<EmojiUsage> recentEmoji, Map<String, Object> othe
      * @matrix.added v1.18
      */
     public record EmojiUsage(String emoji, Long total, Map<String, Object> otherProperties) {
+        public EmojiUsage {
+            otherProperties = ModelValues.immutableValue(otherProperties);
+        }
+
     }
 }

@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
 /**
@@ -18,4 +19,9 @@ import java.util.Map;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#one-time-and-fallback-keys One-time and fallback keys
  */
 public record KeysUploadRequest(DeviceKeys deviceKeys, Map<KeyId, Key> oneTimeKeys, Map<KeyId, Key> fallbackKeys) {
+    public KeysUploadRequest {
+        oneTimeKeys = ModelValues.immutableValue(oneTimeKeys);
+        fallbackKeys = ModelValues.immutableValue(fallbackKeys);
+    }
+
 }

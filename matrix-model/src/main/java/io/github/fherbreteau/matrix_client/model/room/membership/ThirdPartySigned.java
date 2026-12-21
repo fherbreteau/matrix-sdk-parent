@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.room.membership;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.UserId;
 
 import static java.util.Objects.requireNonNull;
@@ -29,6 +30,8 @@ public record ThirdPartySigned(UserId mxid, UserId sender, Map<String, Map<Strin
      * @throws NullPointerException if any component is {@code null}
      */
     public ThirdPartySigned {
+        signatures = ModelValues.immutableValue(signatures);
+
         requireNonNull(mxid);
         requireNonNull(sender);
         requireNonNull(signatures);

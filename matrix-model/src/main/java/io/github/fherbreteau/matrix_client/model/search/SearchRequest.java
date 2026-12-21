@@ -1,5 +1,8 @@
 package io.github.fherbreteau.matrix_client.model.search;
 
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
+
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
@@ -63,6 +66,8 @@ public record SearchRequest(Categories searchCategories) {
          * @throws NullPointerException if {@code searchTerm} is {@code null}
          */
         public RoomEventsCriteria {
+            keys = ModelValues.immutableValue(keys);
+
             requireNonNull(searchTerm);
         }
     }
@@ -72,13 +77,30 @@ public record SearchRequest(Categories searchCategories) {
      *
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3search POST /_matrix/client/v3/search
      */
-    public enum SearchKey {
+    public enum SearchKey implements ProtocolEnumValue {
         /** The {@code body} key of the event content ({@code content.body}). */
-        CONTENT_BODY,
+        CONTENT_BODY("content.body"),
         /** The {@code name} key of the event content ({@code content.name}). */
-        CONTENT_NAME,
+        CONTENT_NAME("content.name"),
         /** The {@code topic} key of the event content ({@code content.topic}). */
-        CONTENT_TOPIC
+        CONTENT_TOPIC("content.topic");
+
+        private final String wireValue;
+
+        SearchKey(String wireValue) {
+            this.wireValue = wireValue;
+        }
+
+        /**
+         * Returns the exact protocol token.
+         *
+         * @return the protocol token
+         */
+        @Override
+        public String wireValue() {
+            return wireValue;
+        }
+
     }
 
     /**
@@ -86,11 +108,28 @@ public record SearchRequest(Categories searchCategories) {
      *
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3search POST /_matrix/client/v3/search
      */
-    public enum Ordering {
+    public enum Ordering implements ProtocolEnumValue {
         /** Most recent events first ({@code recent}). */
-        RECENT,
+        RECENT("recent"),
         /** Best matching events first ({@code rank}). */
-        RANK
+        RANK("rank");
+
+        private final String wireValue;
+
+        Ordering(String wireValue) {
+            this.wireValue = wireValue;
+        }
+
+        /**
+         * Returns the exact protocol token.
+         *
+         * @return the protocol token
+         */
+        @Override
+        public String wireValue() {
+            return wireValue;
+        }
+
     }
 
     /**
@@ -116,6 +155,10 @@ public record SearchRequest(Categories searchCategories) {
      *       /_matrix/client/v3/search groupings
      */
     public record Groupings(List<Group> groupBy) {
+        public Groupings {
+            groupBy = ModelValues.immutableValue(groupBy);
+        }
+
     }
 
     /**
@@ -132,10 +175,27 @@ public record SearchRequest(Categories searchCategories) {
      *
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3search POST /_matrix/client/v3/search
      */
-    public enum GroupKey {
+    public enum GroupKey implements ProtocolEnumValue {
         /** Results grouped by room ({@code room_id}). */
-        ROOM_ID,
+        ROOM_ID("room_id"),
         /** Results grouped by sender ({@code sender}). */
-        SENDER
+        SENDER("sender");
+
+        private final String wireValue;
+
+        GroupKey(String wireValue) {
+            this.wireValue = wireValue;
+        }
+
+        /**
+         * Returns the exact protocol token.
+         *
+         * @return the protocol token
+         */
+        @Override
+        public String wireValue() {
+            return wireValue;
+        }
+
     }
 }

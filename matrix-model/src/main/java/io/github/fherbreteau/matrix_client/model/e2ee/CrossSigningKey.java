@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
@@ -35,6 +36,10 @@ public record CrossSigningKey(UserId userId, List<CrossSigningKeyUsage> usage, M
      * @throws NullPointerException if {@code userId}, {@code usage} or {@code keys} is {@code null}
      */
     public CrossSigningKey {
+        usage = ModelValues.immutableValue(usage);
+        keys = ModelValues.immutableValue(keys);
+        signatures = ModelValues.immutableValue(signatures);
+
         requireNonNull(userId);
         requireNonNull(usage);
         requireNonNull(keys);

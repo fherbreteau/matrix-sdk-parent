@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.List;
 import java.util.Map;
 
@@ -32,6 +33,11 @@ import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
  */
 public record ServerAcl(List<String> allow, Boolean allowIpLiterals, List<String> deny,
         Map<String, Object> otherProperties) implements StateEventContent {
+    public ServerAcl {
+        allow = ModelValues.immutableValue(allow);
+        deny = ModelValues.immutableValue(deny);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.server_acl";

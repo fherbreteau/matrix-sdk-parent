@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.space;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
@@ -45,6 +46,9 @@ public record SpaceParent(Boolean canonical, List<String> via, Map<String, Objec
      * @throws NullPointerException if {@code via} is {@code null}
      */
     public SpaceParent {
+        via = ModelValues.immutableValue(via);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(via);
     }
 

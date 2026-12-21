@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
+import io.github.fherbreteau.matrix_client.model.Membership;
+import io.github.fherbreteau.matrix_client.model.room.Direction;
 
 /** Reusable behavioral contract for JSON codec implementations. */
 public abstract class JsonCodecContractTest {
@@ -123,6 +125,22 @@ public abstract class JsonCodecContractTest {
 
         assertThat(codec().serializeToBytes(value, JsonSerializationMode.REQUEST)).containsExactly(
                 codec().serialize(value, JsonSerializationMode.REQUEST).getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void serializesExplicitClosedEnumWireTokens() {
+        assertThat(codec().serialize(Membership.KNOCK)).isEqualTo("\"knock\"");
+        assertThat(codec().serialize(Direction.FORWARD)).isEqualTo("\"f\"");
+    }
+
+    @Test
+    void deserializesExplicitClosedEnumWireTokensAndRejectsUnknownValues() {
+        assertThat(codec().deserialize("\"knock\"", Membership.class)).isEqualTo(Membership.KNOCK);
+        assertThat(codec().deserialize("\"f\"", Direction.class)).isEqualTo(Direction.FORWARD);
+        assertThatExceptionOfType(RuntimeException.class)
+                .isThrownBy(() -> codec().deserialize("\"mystery\"", Membership.class));
+        assertThatExceptionOfType(RuntimeException.class)
+                .isThrownBy(() -> codec().deserialize("\"forward\"", Direction.class));
     }
 
     @Test

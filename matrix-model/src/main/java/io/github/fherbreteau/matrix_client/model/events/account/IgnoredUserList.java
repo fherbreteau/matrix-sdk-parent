@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.account;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -36,6 +37,9 @@ public record IgnoredUserList(Map<UserId, Map<String, Object>> ignoredUsers, Map
      * @throws NullPointerException if {@code ignoredUsers} is {@code null}
      */
     public IgnoredUserList {
+        ignoredUsers = ModelValues.immutableValue(ignoredUsers);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(ignoredUsers);
     }
 

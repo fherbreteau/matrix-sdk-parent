@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.List;
 import java.util.Map;
 
@@ -24,6 +25,10 @@ import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
  */
 public record CanonicalAlias(RoomAlias alias, List<RoomAlias> altAliases, Map<String, Object> otherProperties)
         implements StateEventContent {
+    public CanonicalAlias {
+        altAliases = ModelValues.immutableValue(altAliases);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.canonical_alias";

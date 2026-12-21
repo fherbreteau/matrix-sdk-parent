@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
@@ -59,6 +60,10 @@ public record Create(
         // content, room version included, into an UnknownEventContent.
         Object additionalCreators, UserId creator, Boolean mFederate, PreviousRoom predecessor, String roomVersion,
         String type, Map<String, Object> otherProperties) implements StateEventContent {
+    public Create {
+        additionalCreators = ModelValues.immutableValue(additionalCreators);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.create";

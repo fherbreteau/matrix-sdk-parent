@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.room.directory;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.room.RoomSummaryFields;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
@@ -36,6 +37,8 @@ public record PublicRoomsResponse(List<PublishedRoomsChunk> chunk, String prevBa
      * @throws NullPointerException if {@code chunk} is {@code null}
      */
     public PublicRoomsResponse {
+        chunk = ModelValues.immutableValue(chunk);
+
         requireNonNull(chunk);
     }
 

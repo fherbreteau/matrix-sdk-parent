@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.auth;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.net.URI;
 import java.util.Map;
 
@@ -13,6 +14,9 @@ import java.util.Map;
  * @matrix.added v1.11
  */
 public record TermsParams(Map<String, PolicyDefinition> policies) {
+    public TermsParams {
+        policies = ModelValues.immutableValue(policies);
+    }
 
     /**
      * Current definition of a policy document, with its translations.
@@ -28,6 +32,10 @@ public record TermsParams(Map<String, PolicyDefinition> policies) {
      * @matrix.added v1.11
      */
     public record PolicyDefinition(String version, Map<String, PolicyTranslation> translations) {
+        public PolicyDefinition {
+            translations = ModelValues.immutableValue(translations);
+        }
+
     }
 
     /**

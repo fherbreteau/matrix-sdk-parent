@@ -1,5 +1,8 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
+
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
@@ -43,6 +46,9 @@ public record JoinRules(List<AllowCondition> allow, JoinRule joinRule, Map<Strin
      * @throws NullPointerException if {@code joinRule} is {@code null}
      */
     public JoinRules {
+        allow = ModelValues.immutableValue(allow);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(joinRule);
     }
 
@@ -85,9 +91,26 @@ public record JoinRules(List<AllowCondition> allow, JoinRule joinRule, Map<Strin
      *
      * @spec https://spec.matrix.org/v1.19/client-server-api/#mroomjoin_rules m.room.join_rules
      */
-    public enum AllowConditionType {
+    public enum AllowConditionType implements ProtocolEnumValue {
         /** The user satisfies the condition if they are joined to the referenced room ({@code m.room_membership}). */
-        M_ROOM_MEMBERSHIP
+        M_ROOM_MEMBERSHIP("m.room_membership");
+
+        private final String wireValue;
+
+        AllowConditionType(String wireValue) {
+            this.wireValue = wireValue;
+        }
+
+        /**
+         * Returns the exact protocol token.
+         *
+         * @return the protocol token
+         */
+        @Override
+        public String wireValue() {
+            return wireValue;
+        }
+
     }
 
     /**
@@ -98,24 +121,41 @@ public record JoinRules(List<AllowCondition> allow, JoinRule joinRule, Map<Strin
      *
      * @spec https://spec.matrix.org/v1.19/client-server-api/#mroomjoin_rules m.room.join_rules
      */
-    public enum JoinRule {
+    public enum JoinRule implements ProtocolEnumValue {
         /** Anyone can join the room without any prior action ({@code public}). */
-        PUBLIC,
+        PUBLIC("public"),
         /**
          * Users can request an invite by knocking; they can be invited, or denied by a kick or a ban; otherwise they
          * need an invite to join ({@code knock}).
          */
-        KNOCK,
+        KNOCK("knock"),
         /** Users must receive an invite from someone already in the room to join ({@code invite}). */
-        INVITE,
+        INVITE("invite"),
         /** Reserved by the specification, without implementation nor significant meaning ({@code private}). */
-        PRIVATE,
+        PRIVATE("private"),
         /**
          * Users who satisfy at least one of the allow conditions can join without prior action; the others need an
          * invite ({@code restricted}).
          */
-        RESTRICTED,
+        RESTRICTED("restricted"),
         /** Combination of {@link #KNOCK} and {@link #RESTRICTED} ({@code knock_restricted}). */
-        KNOCK_RESTRICTED
+        KNOCK_RESTRICTED("knock_restricted");
+
+        private final String wireValue;
+
+        JoinRule(String wireValue) {
+            this.wireValue = wireValue;
+        }
+
+        /**
+         * Returns the exact protocol token.
+         *
+         * @return the protocol token
+         */
+        @Override
+        public String wireValue() {
+            return wireValue;
+        }
+
     }
 }

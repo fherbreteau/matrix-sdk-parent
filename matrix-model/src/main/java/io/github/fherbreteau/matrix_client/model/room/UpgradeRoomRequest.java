@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.room;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
@@ -26,6 +27,8 @@ public record UpgradeRoomRequest(List<UserId> additionalCreators, String newVers
      * @throws NullPointerException if {@code newVersion} is {@code null}
      */
     public UpgradeRoomRequest {
+        additionalCreators = ModelValues.immutableValue(additionalCreators);
+
         requireNonNull(newVersion);
     }
 }

@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.verification;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -42,6 +43,8 @@ public record VerificationKey(String key, RelatesTo mRelatesTo, String transacti
      * @throws NullPointerException if {@code key} is {@code null}
      */
     public VerificationKey {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(key);
     }
 

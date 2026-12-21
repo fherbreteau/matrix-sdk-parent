@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -37,6 +38,8 @@ public record Name(String name, Map<String, Object> otherProperties) implements 
      * @throws NullPointerException if {@code name} is {@code null}
      */
     public Name {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(name);
     }
 

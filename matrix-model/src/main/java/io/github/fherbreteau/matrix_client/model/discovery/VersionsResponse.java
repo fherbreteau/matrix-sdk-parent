@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.discovery;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
@@ -27,6 +28,9 @@ public record VersionsResponse(Map<String, Boolean> unstableFeatures, List<Strin
      * @throws NullPointerException if {@code versions} is {@code null}
      */
     public VersionsResponse {
+        unstableFeatures = ModelValues.immutableValue(unstableFeatures);
+        versions = ModelValues.immutableValue(versions);
+
         requireNonNull(versions);
     }
 }

@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -33,6 +34,9 @@ public record KeysClaimResponse(Map<String, Map<String, Object>> failures,
      * @throws NullPointerException if {@code oneTimeKeys} is {@code null}
      */
     public KeysClaimResponse {
+        failures = ModelValues.immutableValue(failures);
+        oneTimeKeys = ModelValues.immutableValue(oneTimeKeys);
+
         requireNonNull(oneTimeKeys);
     }
 }

@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.room;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.List;
 
 import io.github.fherbreteau.matrix_client.model.UserId;
@@ -45,5 +46,10 @@ import io.github.fherbreteau.matrix_client.model.room.membership.Invite3pid;
 public record CreateRoomRequest(Create creationContent, List<StateEvent> initialState, List<UserId> invite,
         List<Invite3pid> invite3pid, Boolean isDirect, String name, PowerLevels powerLevelContentOverride,
         Preset preset, String roomAliasName, String roomVersion, String topic, Visibility visibility) {
+    public CreateRoomRequest {
+        initialState = ModelValues.immutableValue(initialState);
+        invite = ModelValues.immutableValue(invite);
+        invite3pid = ModelValues.immutableValue(invite3pid);
+    }
 
 }

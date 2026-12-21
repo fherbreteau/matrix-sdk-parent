@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.discovery;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.net.URI;
@@ -30,6 +31,8 @@ public record ServerDiscoveryInformation(HomeServerInfo homeServer, IdentityServ
      *                                  key or value
      */
     public ServerDiscoveryInformation {
+        other = ModelValues.immutableValue(other);
+
         requireNonNull(homeServer);
         other = other != null ? Map.copyOf(other) : Map.of();
     }

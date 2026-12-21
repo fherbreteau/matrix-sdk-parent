@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.net.URI;
 import java.util.Map;
 
@@ -19,4 +20,8 @@ import java.util.Map;
  */
 public record AvatarInfo(Integer h, String mimetype, Long size, ThumbnailInfo thumbnailInfo, URI thumbnailUrl,
         Integer w, Map<String, Object> otherProperties) {
+    public AvatarInfo {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
+
 }

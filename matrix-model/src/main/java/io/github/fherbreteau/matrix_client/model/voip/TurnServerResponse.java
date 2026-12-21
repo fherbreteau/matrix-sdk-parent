@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.voip;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.net.URI;
@@ -28,6 +29,8 @@ public record TurnServerResponse(String username, String password, List<URI> uri
      * @throws NullPointerException if any argument is {@code null}
      */
     public TurnServerResponse {
+        uris = ModelValues.immutableValue(uris);
+
         requireNonNull(username);
         requireNonNull(password);
         requireNonNull(uris);

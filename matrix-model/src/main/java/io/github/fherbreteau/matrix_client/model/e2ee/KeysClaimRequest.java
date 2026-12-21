@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.time.Duration;
@@ -28,6 +29,8 @@ public record KeysClaimRequest(Map<UserId, Map<DeviceId, KeyAlgorithm>> oneTimeK
      * @throws NullPointerException if {@code oneTimeKeys} is {@code null}
      */
     public KeysClaimRequest {
+        oneTimeKeys = ModelValues.immutableValue(oneTimeKeys);
+
         requireNonNull(oneTimeKeys);
     }
 }

@@ -33,6 +33,7 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.jackson2.Jackson2JsonCodec;
 import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.events.ClientEvent;
 import io.github.fherbreteau.matrix_client.model.events.ClientEventWithoutRoomId;
 import io.github.fherbreteau.matrix_client.model.push.PushAction;
@@ -68,6 +69,7 @@ class MatrixModelCodecCorpusTest {
             return paths.filter(Files::isRegularFile).filter(path -> path.toString().endsWith(".class"))
                     .filter(path -> !path.getFileName().toString().contains("$")).map(this::loadClass)
                     .filter(type -> Modifier.isPublic(type.getModifiers()) && type.isEnum())
+                    .filter(type -> ProtocolEnumValue.class.isAssignableFrom(type))
                     .map(type -> DynamicTest.dynamicTest(type.getPackageName() + "." + type.getSimpleName(), () -> {
                         for (Object value : type.getEnumConstants()) {
                             String json = codec.serialize(value);

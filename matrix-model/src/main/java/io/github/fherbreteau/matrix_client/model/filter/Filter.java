@@ -1,5 +1,8 @@
 package io.github.fherbreteau.matrix_client.model.filter;
 
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
+
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 
@@ -23,6 +26,9 @@ import java.util.List;
  */
 public record Filter(EventFilter accountData, List<String> eventFields, EventFormat eventFormat, EventFilter presence,
         RoomFilter room) {
+    public Filter {
+        eventFields = ModelValues.immutableValue(eventFields);
+    }
 
     /**
      * Filter on events that are not attached to a room, such as presence and global account data.
@@ -40,6 +46,13 @@ public record Filter(EventFilter accountData, List<String> eventFields, EventFor
      */
     public record EventFilter(Integer limit, List<UserId> notSenders, List<String> notTypes, List<UserId> senders,
             List<String> types) {
+        public EventFilter {
+            notSenders = ModelValues.immutableValue(notSenders);
+            notTypes = ModelValues.immutableValue(notTypes);
+            senders = ModelValues.immutableValue(senders);
+            types = ModelValues.immutableValue(types);
+        }
+
     }
 
     /**
@@ -47,11 +60,28 @@ public record Filter(EventFilter accountData, List<String> eventFields, EventFor
      *
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3useruseridfilter_request_filter Filter
      */
-    public enum EventFormat {
+    public enum EventFormat implements ProtocolEnumValue {
         /** Format suitable for clients ({@code client}); the default. */
-        CLIENT,
+        CLIENT("client"),
         /** Raw event as received over federation ({@code federation}). */
-        FEDERATION
+        FEDERATION("federation");
+
+        private final String wireValue;
+
+        EventFormat(String wireValue) {
+            this.wireValue = wireValue;
+        }
+
+        /**
+         * Returns the exact protocol token.
+         *
+         * @return the protocol token
+         */
+        @Override
+        public String wireValue() {
+            return wireValue;
+        }
+
     }
 
     /**
@@ -73,6 +103,11 @@ public record Filter(EventFilter accountData, List<String> eventFields, EventFor
      */
     public record RoomFilter(RoomEventFilter accountData, RoomEventFilter ephemeral, Boolean includeLeave,
             List<RoomId> notRooms, List<RoomId> rooms, RoomEventFilter state, RoomEventFilter timeline) {
+        public RoomFilter {
+            notRooms = ModelValues.immutableValue(notRooms);
+            rooms = ModelValues.immutableValue(rooms);
+        }
+
     }
 
     /**
@@ -105,5 +140,14 @@ public record Filter(EventFilter accountData, List<String> eventFields, EventFor
     public record RoomEventFilter(Boolean containsUrl, Boolean includeRedundantMembers, Boolean lazyLoadMembers,
             Integer limit, List<RoomId> notRooms, List<UserId> notSenders, List<String> notTypes, List<RoomId> rooms,
             List<UserId> senders, List<String> types, Boolean unreadThreadNotifications) {
+        public RoomEventFilter {
+            notRooms = ModelValues.immutableValue(notRooms);
+            notSenders = ModelValues.immutableValue(notSenders);
+            notTypes = ModelValues.immutableValue(notTypes);
+            rooms = ModelValues.immutableValue(rooms);
+            senders = ModelValues.immutableValue(senders);
+            types = ModelValues.immutableValue(types);
+        }
+
     }
 }

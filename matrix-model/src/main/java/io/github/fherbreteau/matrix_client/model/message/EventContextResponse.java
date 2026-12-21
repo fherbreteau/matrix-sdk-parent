@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.message;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.List;
 
 import io.github.fherbreteau.matrix_client.model.events.ClientEvent;
@@ -19,4 +20,10 @@ import io.github.fherbreteau.matrix_client.model.events.ClientEvent;
  */
 public record EventContextResponse(String end, ClientEvent event, List<ClientEvent> eventsAfter,
         List<ClientEvent> eventsBefore, String start, List<ClientEvent> state) {
+    public EventContextResponse {
+        eventsAfter = ModelValues.immutableValue(eventsAfter);
+        eventsBefore = ModelValues.immutableValue(eventsBefore);
+        state = ModelValues.immutableValue(state);
+    }
+
 }

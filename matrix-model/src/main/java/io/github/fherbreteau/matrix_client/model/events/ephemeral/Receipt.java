@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.ephemeral;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.time.Instant;
 import java.util.Map;
 
@@ -26,6 +27,10 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  */
 public record Receipt(Map<EventId, EventReceipts> receipts, Map<String, Object> otherProperties)
         implements EventContent {
+    public Receipt {
+        receipts = ModelValues.immutableValue(receipts);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.receipt";
@@ -63,6 +68,11 @@ public record Receipt(Map<EventId, EventReceipts> receipts, Map<String, Object> 
      * @spec https://spec.matrix.org/v1.19/client-server-api/#mreceipt m.receipt
      */
     public record EventReceipts(Map<UserId, UserReceipt> mRead, Map<UserId, UserReceipt> mReadPrivate) {
+        public EventReceipts {
+            mRead = ModelValues.immutableValue(mRead);
+            mReadPrivate = ModelValues.immutableValue(mReadPrivate);
+        }
+
     }
 
     /**

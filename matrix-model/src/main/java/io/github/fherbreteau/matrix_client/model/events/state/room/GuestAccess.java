@@ -1,5 +1,8 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
+
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -33,6 +36,8 @@ public record GuestAccess(Access guestAccess, Map<String, Object> otherPropertie
      * @throws NullPointerException if {@code guestAccess} is {@code null}
      */
     public GuestAccess {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(guestAccess);
     }
 
@@ -51,10 +56,27 @@ public record GuestAccess(Access guestAccess, Map<String, Object> otherPropertie
      *
      * @spec https://spec.matrix.org/v1.19/client-server-api/#mroomguest_access m.room.guest_access
      */
-    public enum Access {
+    public enum Access implements ProtocolEnumValue {
         /** Guests can join the room ({@code can_join}). */
-        CAN_JOIN,
+        CAN_JOIN("can_join"),
         /** Guests cannot join the room ({@code forbidden}). */
-        FORBIDDEN
+        FORBIDDEN("forbidden");
+
+        private final String wireValue;
+
+        Access(String wireValue) {
+            this.wireValue = wireValue;
+        }
+
+        /**
+         * Returns the exact protocol token.
+         *
+         * @return the protocol token
+         */
+        @Override
+        public String wireValue() {
+            return wireValue;
+        }
+
     }
 }

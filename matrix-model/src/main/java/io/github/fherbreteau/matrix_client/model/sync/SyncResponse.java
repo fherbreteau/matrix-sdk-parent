@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.sync;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.EventId;
@@ -55,6 +56,9 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @throws NullPointerException if {@code nextBatch} is {@code null}
      */
     public SyncResponse {
+        deviceOneTimeKeysCount = ModelValues.immutableValue(deviceOneTimeKeysCount);
+        deviceUnusedFallbackKeyTypes = ModelValues.immutableValue(deviceUnusedFallbackKeyTypes);
+
         requireNonNull(nextBatch);
     }
 
@@ -66,6 +70,10 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      *       Data
      */
     public record AccountData(List<BasicEvent> events) {
+        public AccountData {
+            events = ModelValues.immutableValue(events);
+        }
+
     }
 
     /**
@@ -78,6 +86,11 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @spec https://spec.matrix.org/v1.19/client-server-api/#extensions-to-sync Extensions to /sync
      */
     public record DeviceLists(List<UserId> changed, List<UserId> left) {
+        public DeviceLists {
+            changed = ModelValues.immutableValue(changed);
+            left = ModelValues.immutableValue(left);
+        }
+
     }
 
     /**
@@ -87,6 +100,10 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync_response-200_presence Presence
      */
     public record Presence(List<PresenceEvent> events) {
+        public Presence {
+            events = ModelValues.immutableValue(events);
+        }
+
     }
 
     /**
@@ -100,6 +117,13 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      */
     public record Rooms(Map<RoomId, InvitedRoom> invite, Map<RoomId, JoinedRoom> join, Map<RoomId, KnockedRoom> knock,
             Map<RoomId, LeftRoom> leave) {
+        public Rooms {
+            invite = ModelValues.immutableValue(invite);
+            join = ModelValues.immutableValue(join);
+            knock = ModelValues.immutableValue(knock);
+            leave = ModelValues.immutableValue(leave);
+        }
+
     }
 
     /**
@@ -120,6 +144,10 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      *       InviteState
      */
     public record InviteState(List<StrippedStateEvent> events) {
+        public InviteState {
+            events = ModelValues.immutableValue(events);
+        }
+
     }
 
     /**
@@ -148,6 +176,10 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
     public record JoinedRoom(AccountData accountData, Ephemeral ephemeral, State state, State stateAfter,
             RoomSummary roomSummary, Timeline timeline, UnreadNotificationCounts unreadNotifications,
             Map<EventId, ThreadNotificationCounts> unreadThreadNotifications) {
+        public JoinedRoom {
+            unreadThreadNotifications = ModelValues.immutableValue(unreadThreadNotifications);
+        }
+
     }
 
     /**
@@ -157,6 +189,10 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync_response-200_ephemeral Ephemeral
      */
     public record Ephemeral(List<BasicEvent> events) {
+        public Ephemeral {
+            events = ModelValues.immutableValue(events);
+        }
+
     }
 
     /**
@@ -166,6 +202,10 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync_response-200_state State
      */
     public record State(List<ClientEventWithoutRoomId> events) {
+        public State {
+            events = ModelValues.immutableValue(events);
+        }
+
     }
 
     /**
@@ -179,6 +219,10 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      *       RoomSummary
      */
     public record RoomSummary(List<UserId> heroes, Integer invitedMemberCount, Integer joinedMemberCount) {
+        public RoomSummary {
+            heroes = ModelValues.immutableValue(heroes);
+        }
+
     }
 
     /**
@@ -191,6 +235,10 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync_response-200_timeline Timeline
      */
     public record Timeline(List<ClientEventWithoutRoomId> events, Boolean limited, String prevBatch) {
+        public Timeline {
+            events = ModelValues.immutableValue(events);
+        }
+
     }
 
     /**
@@ -232,6 +280,10 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3sync_response-200_knockstate KnockState
      */
     public record KnockState(List<StrippedStateEvent> events) {
+        public KnockState {
+            events = ModelValues.immutableValue(events);
+        }
+
     }
 
     /**
@@ -258,5 +310,9 @@ public record SyncResponse(AccountData accountData, DeviceLists deviceLists,
      * @spec https://spec.matrix.org/v1.19/client-server-api/#extensions-to-sync Extensions to /sync
      */
     public record ToDevice(List<ToDeviceEvent> events) {
+        public ToDevice {
+            events = ModelValues.immutableValue(events);
+        }
+
     }
 }

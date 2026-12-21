@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.policy;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -40,6 +41,8 @@ public record PolicyRuleServer(String entity, String reason, String recommendati
      * @throws NullPointerException if {@code entity}, {@code reason} or {@code recommendation} is {@code null}
      */
     public PolicyRuleServer {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(entity);
         requireNonNull(reason);
         requireNonNull(recommendation);

@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
@@ -58,6 +59,9 @@ public record ForwardedRoomKey(String algorithm, List<String> forwardingCurve255
      *                                  {@code null}
      */
     public ForwardedRoomKey {
+        forwardingCurve25519KeyChain = ModelValues.immutableValue(forwardingCurve25519KeyChain);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(algorithm);
         requireNonNull(forwardingCurve25519KeyChain);
         requireNonNull(roomId);
@@ -91,5 +95,9 @@ public record ForwardedRoomKey(String algorithm, List<String> forwardingCurve255
      *       decryption keys are withheld
      */
     public record Withheld(String code, String reason, Map<String, Object> otherProperties) {
+        public Withheld {
+            otherProperties = ModelValues.immutableValue(otherProperties);
+        }
+
     }
 }

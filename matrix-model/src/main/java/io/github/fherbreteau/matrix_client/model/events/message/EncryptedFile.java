@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.net.URI;
@@ -31,6 +32,8 @@ public record EncryptedFile(Map<String, String> hashes, String iv, Jwk key, URI 
      * @throws NullPointerException if any component is {@code null}
      */
     public EncryptedFile {
+        hashes = ModelValues.immutableValue(hashes);
+
         requireNonNull(hashes);
         requireNonNull(iv);
         requireNonNull(key);
@@ -62,6 +65,8 @@ public record EncryptedFile(Map<String, String> hashes, String iv, Jwk key, URI 
          * @throws NullPointerException if {@code alg}, {@code k}, {@code keyOps} or {@code kty} is {@code null}
          */
         public Jwk {
+            keyOps = ModelValues.immutableValue(keyOps);
+
             requireNonNull(alg);
             requireNonNull(k);
             requireNonNull(keyOps);

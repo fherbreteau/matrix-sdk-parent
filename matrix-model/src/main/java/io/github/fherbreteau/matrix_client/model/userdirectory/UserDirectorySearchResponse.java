@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.userdirectory;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.net.URI;
@@ -25,6 +26,8 @@ public record UserDirectorySearchResponse(List<User> results, boolean limited) {
      * @throws NullPointerException if {@code results} is {@code null}
      */
     public UserDirectorySearchResponse {
+        results = ModelValues.immutableValue(results);
+
         requireNonNull(results);
     }
 

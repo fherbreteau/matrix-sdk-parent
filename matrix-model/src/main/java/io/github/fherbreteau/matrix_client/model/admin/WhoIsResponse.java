@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.admin;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,9 @@ import io.github.fherbreteau.matrix_client.model.UserId;
  *       /_matrix/client/v3/admin/whois/{userId}
  */
 public record WhoIsResponse(Map<String, DeviceInfo> devices, UserId userId) {
+    public WhoIsResponse {
+        devices = ModelValues.immutableValue(devices);
+    }
 
     /**
      * Sessions of one device of the user.
@@ -25,6 +29,10 @@ public record WhoIsResponse(Map<String, DeviceInfo> devices, UserId userId) {
      *       whois DeviceInfo
      */
     public record DeviceInfo(List<SessionInfo> sessions) {
+        public DeviceInfo {
+            sessions = ModelValues.immutableValue(sessions);
+        }
+
     }
 
     /**
@@ -35,6 +43,10 @@ public record WhoIsResponse(Map<String, DeviceInfo> devices, UserId userId) {
      *       whois SessionInfo
      */
     public record SessionInfo(List<ConnectionInfo> connections) {
+        public SessionInfo {
+            connections = ModelValues.immutableValue(connections);
+        }
+
     }
 
     /**

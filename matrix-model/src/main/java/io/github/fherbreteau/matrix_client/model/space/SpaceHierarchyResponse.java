@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.space;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.net.URI;
@@ -29,6 +30,8 @@ public record SpaceHierarchyResponse(String nextBatch, List<SpaceHierarchyRoomsC
      * @throws NullPointerException if {@code rooms} is {@code null}
      */
     public SpaceHierarchyResponse {
+        rooms = ModelValues.immutableValue(rooms);
+
         requireNonNull(rooms);
     }
 
@@ -83,6 +86,9 @@ public record SpaceHierarchyResponse(String nextBatch, List<SpaceHierarchyRoomsC
          * @throws NullPointerException if {@code childrenState} or {@code roomId} is {@code null}
          */
         public SpaceHierarchyRoomsChunk {
+            allowedRoomIds = ModelValues.immutableValue(allowedRoomIds);
+            childrenState = ModelValues.immutableValue(childrenState);
+
             requireNonNull(childrenState);
             requireNonNull(roomId);
         }

@@ -19,6 +19,7 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.presence.Presence;
 
 class JsonbJsonCodecTest {
@@ -28,12 +29,23 @@ class JsonbJsonCodecTest {
     private record Fixture(String displayName, Map<String, Object> otherProperties) {
     }
 
-    private enum WireState {
-        READY {
-            @Override
-            public String toString() {
-                return "ready";
-            }
+    private enum WireState implements ProtocolEnumValue {
+        READY("ready");
+
+        private final String wireValue;
+
+        WireState(String wireValue) {
+            this.wireValue = wireValue;
+        }
+
+        @Override
+        public String wireValue() {
+            return wireValue;
+        }
+
+        @Override
+        public String toString() {
+            return wireValue;
         }
     }
 
@@ -51,7 +63,7 @@ class JsonbJsonCodecTest {
     void serializesRecordsAndFlattensExtraProperties() {
         assertThat(codec.serialize(new Fixture("A room", Map.of("custom", true))))
                 .isEqualTo("{\"custom\":true,\"display_name\":\"A room\"}");
-        assertThat(codec.serialize(Presence.ONLINE)).isEqualTo("\"ONLINE\"");
+        assertThat(codec.serialize(Presence.ONLINE)).isEqualTo("\"online\"");
     }
 
     @Test
