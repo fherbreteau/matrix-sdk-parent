@@ -28,6 +28,7 @@ import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.room.Direction;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
+import io.github.fherbreteau.matrix_client.model.events.message.UnknownRoomMessage;
 import io.github.fherbreteau.matrix_client.model.events.space.SpaceChild;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
 
@@ -560,10 +561,8 @@ class ModelJsonMapperTest {
         Map<String, Object> unknownMessage = new LinkedHashMap<>();
         unknownMessage.put("msgtype", "com.example.unknown");
         unknownMessage.put("body", "hi");
-        Object converted = ModelJsonMapper.fromJsonValue(unknownMessage,
-                io.github.fherbreteau.matrix_client.model.events.message.UnknownRoomMessage.class,
+        Object converted = ModelJsonMapper.fromJsonValue(unknownMessage, UnknownRoomMessage.class,
                 (value, type) -> value);
-        assertThat(converted)
-                .isInstanceOf(io.github.fherbreteau.matrix_client.model.events.message.UnknownRoomMessage.class);
+        assertThat(converted).isInstanceOf(UnknownRoomMessage.class);
     }
 }

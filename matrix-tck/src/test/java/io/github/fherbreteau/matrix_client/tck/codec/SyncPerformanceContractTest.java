@@ -7,6 +7,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.model.events.BasicEvent;
 
 /**
@@ -31,9 +32,8 @@ public abstract class SyncPerformanceContractTest extends EventContentContractTe
         json.append(']');
 
         long start = System.nanoTime();
-        List<BasicEvent> events = codec().deserialize(json.toString(),
-                new io.github.fherbreteau.matrix_client.core.codec.TypeRef<List<BasicEvent>>() {
-                });
+        List<BasicEvent> events = codec().deserialize(json.toString(), new TypeRef<List<BasicEvent>>() {
+        });
         long elapsedMillis = (System.nanoTime() - start) / 1_000_000;
 
         assertThat(events).hasSize(EVENT_COUNT);
@@ -54,12 +54,10 @@ public abstract class SyncPerformanceContractTest extends EventContentContractTe
         }
         json.append(']');
 
-        List<BasicEvent> first = codec().deserialize(json.toString(),
-                new io.github.fherbreteau.matrix_client.core.codec.TypeRef<List<BasicEvent>>() {
-                });
-        List<BasicEvent> second = codec().deserialize(json.toString(),
-                new io.github.fherbreteau.matrix_client.core.codec.TypeRef<List<BasicEvent>>() {
-                });
+        List<BasicEvent> first = codec().deserialize(json.toString(), new TypeRef<List<BasicEvent>>() {
+        });
+        List<BasicEvent> second = codec().deserialize(json.toString(), new TypeRef<List<BasicEvent>>() {
+        });
 
         assertThat(first).hasSize(500);
         assertThat(second).hasSize(500);

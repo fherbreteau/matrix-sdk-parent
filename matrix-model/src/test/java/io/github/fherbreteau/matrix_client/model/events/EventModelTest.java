@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -13,7 +16,9 @@ import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.model.events.space.SpaceChild;
 import io.github.fherbreteau.matrix_client.model.events.state.room.Member;
+import io.github.fherbreteau.matrix_client.model.events.state.room.PinnedEvents;
 
 class EventModelTest {
 
@@ -92,13 +97,13 @@ class EventModelTest {
 
     @Test
     void rawEventContentIsRecursivelyImmutableAndPreservesOrderAndNulls() {
-        Map<String, Object> nested = new java.util.LinkedHashMap<>();
+        Map<String, Object> nested = new LinkedHashMap<>();
         nested.put("z", 1);
         nested.put("a", null);
-        Map<String, Object> mutable = new java.util.LinkedHashMap<>();
+        Map<String, Object> mutable = new LinkedHashMap<>();
         mutable.put("body", "hello");
         mutable.put("nested", nested);
-        java.util.List<Object> rawList = new java.util.ArrayList<>();
+        List<Object> rawList = new ArrayList<>();
         rawList.add("x");
         rawList.add(null);
         mutable.put("list", rawList);
@@ -118,7 +123,7 @@ class EventModelTest {
                 () -> nestedFrozen.put("new", "value"));
         assertThat(nestedPut).isNotNull();
         @SuppressWarnings("unchecked")
-        java.util.List<Object> listFrozen = (java.util.List<Object>) unknown.content().get("list");
+        List<Object> listFrozen = (List<Object>) unknown.content().get("list");
         UnsupportedOperationException listAdd = catchThrowableOfType(UnsupportedOperationException.class,
                 () -> listFrozen.add("y"));
         assertThat(listAdd).isNotNull();
@@ -126,12 +131,11 @@ class EventModelTest {
 
     @Test
     void typedEventContentCollectionsAreDefensivelyCopiedAndImmutable() {
-        java.util.List<String> via = new java.util.ArrayList<>(java.util.List.of("a.example.org", "b.example.org"));
-        java.util.Map<String, Object> extras = new java.util.LinkedHashMap<>();
+        List<String> via = new ArrayList<>(List.of("a.example.org", "b.example.org"));
+        Map<String, Object> extras = new LinkedHashMap<>();
         extras.put("custom", "value");
 
-        io.github.fherbreteau.matrix_client.model.events.space.SpaceChild child = new io.github.fherbreteau.matrix_client.model.events.space.SpaceChild(
-                null, true, via, extras);
+        SpaceChild child = new SpaceChild(null, true, via, extras);
 
         // Mutating the source collections after construction must not affect the record
         via.add("c.example.org");
@@ -149,13 +153,12 @@ class EventModelTest {
 
     @Test
     void typedEventContentPreservesNullAndOrderInCollections() {
-        java.util.List<io.github.fherbreteau.matrix_client.model.EventId> pinned = new java.util.ArrayList<>();
+        List<EventId> pinned = new ArrayList<>();
         pinned.add(new EventId("$b"));
         pinned.add(null);
         pinned.add(new EventId("$a"));
 
-        io.github.fherbreteau.matrix_client.model.events.state.room.PinnedEvents event = new io.github.fherbreteau.matrix_client.model.events.state.room.PinnedEvents(
-                pinned, Map.of());
+        PinnedEvents event = new PinnedEvents(pinned, Map.of());
 
         assertThat(event.pinned()).containsExactly(new EventId("$b"), null, new EventId("$a"));
     }

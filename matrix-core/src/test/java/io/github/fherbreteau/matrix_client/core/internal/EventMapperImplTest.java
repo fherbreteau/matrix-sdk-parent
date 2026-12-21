@@ -15,12 +15,15 @@ import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.util.CustomizedClassLoader;
+import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.EventRegister;
 import io.github.fherbreteau.matrix_client.model.events.EventTypeProvider;
 import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
 import io.github.fherbreteau.matrix_client.model.events.e2ee.SecretStorageKeyDescription;
 import io.github.fherbreteau.matrix_client.model.events.message.RoomMessage;
 import io.github.fherbreteau.matrix_client.model.events.message.TextMessage;
+import io.github.fherbreteau.matrix_client.model.events.state.room.Member;
 
 class EventMapperImplTest {
 
@@ -139,7 +142,7 @@ class EventMapperImplTest {
     /** Contributes a unique custom event type for ServiceLoader tests. */
     public static final class CustomEventTypeProvider implements EventTypeProvider {
         @Override
-        public void register(io.github.fherbreteau.matrix_client.model.events.EventRegister register) {
+        public void register(EventRegister register) {
             register.registerEvent("com.example.loaded", RoomMessage.class);
             register.registerMessage("com.example.loaded", "m.text", TextMessage.class);
         }
@@ -148,7 +151,7 @@ class EventMapperImplTest {
     /** Contributes a duplicate of an SDK event type, which must be rejected. */
     public static final class DuplicateEventTypeProvider implements EventTypeProvider {
         @Override
-        public void register(io.github.fherbreteau.matrix_client.model.events.EventRegister register) {
+        public void register(EventRegister register) {
             register.registerEvent("com.example.loaded", RoomMessage.class);
         }
     }
@@ -168,9 +171,8 @@ class EventMapperImplTest {
 
         EventContent result = mapper.map("m.room.member", content);
 
-        assertThat(result).isInstanceOf(io.github.fherbreteau.matrix_client.model.events.state.room.Member.class);
-        assertThat(((io.github.fherbreteau.matrix_client.model.events.state.room.Member) result).membership())
-                .isEqualTo(io.github.fherbreteau.matrix_client.model.Membership.JOIN);
+        assertThat(result).isInstanceOf(Member.class);
+        assertThat(((Member) result).membership()).isEqualTo(Membership.JOIN);
     }
 
     @Test
