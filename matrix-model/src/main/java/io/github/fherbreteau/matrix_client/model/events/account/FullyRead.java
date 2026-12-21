@@ -1,11 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.account;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.EventId;
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
@@ -38,9 +38,8 @@ public record FullyRead(EventId eventId, Map<String, Object> otherProperties) im
      * @throws NullPointerException if {@code eventId} is {@code null}
      */
     public FullyRead {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(eventId);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

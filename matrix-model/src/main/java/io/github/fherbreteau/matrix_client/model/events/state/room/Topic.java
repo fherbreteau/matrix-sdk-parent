@@ -1,11 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
@@ -46,9 +46,8 @@ public record Topic(TopicContentBlock mTopic, String topic, Map<String, Object> 
      * @throws NullPointerException if {@code topic} is {@code null}
      */
     public Topic {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(topic);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

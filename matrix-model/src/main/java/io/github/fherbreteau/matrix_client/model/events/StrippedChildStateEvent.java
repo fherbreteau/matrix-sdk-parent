@@ -42,5 +42,6 @@ public record StrippedChildStateEvent(Map<String, Object> content, Instant origi
         requireNonNull(sender);
         requireNonNull(stateKey);
         requireNonNull(type);
+        content = ModelValues.immutableValue(content);
     }
 }

@@ -1,12 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
-import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
-
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
@@ -36,9 +35,8 @@ public record GuestAccess(Access guestAccess, Map<String, Object> otherPropertie
      * @throws NullPointerException if {@code guestAccess} is {@code null}
      */
     public GuestAccess {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(guestAccess);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

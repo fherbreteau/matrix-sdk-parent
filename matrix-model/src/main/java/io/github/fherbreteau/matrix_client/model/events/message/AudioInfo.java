@@ -1,8 +1,9 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.time.Duration;
 import java.util.Map;
+
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 
 /**
  * Metadata about an audio clip, the {@code info} of an {@code m.audio} message.

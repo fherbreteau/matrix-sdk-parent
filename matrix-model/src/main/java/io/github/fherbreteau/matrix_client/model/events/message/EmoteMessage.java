@@ -1,10 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.Mentions;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
@@ -54,13 +54,12 @@ public record EmoteMessage(String body, String format, String formattedBody, Men
      * @throws IllegalArgumentException if {@code msgtype} is not {@value #MSGTYPE}
      */
     public EmoteMessage {
-        mNewContent = ModelValues.immutableValue(mNewContent);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(body);
         if (!MSGTYPE.equals(msgtype)) {
             throw new IllegalArgumentException("msgtype must be " + MSGTYPE + ": " + msgtype);
         }
+        mNewContent = ModelValues.immutableValue(mNewContent);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

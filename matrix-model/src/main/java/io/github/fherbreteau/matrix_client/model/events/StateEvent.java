@@ -28,5 +28,6 @@ public record StateEvent(Map<String, Object> content, String stateKey, String ty
 
         requireNonNull(content);
         requireNonNull(type);
+        content = ModelValues.immutableValue(content);
     }
 }

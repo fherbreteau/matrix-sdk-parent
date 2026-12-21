@@ -1,11 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -54,13 +54,12 @@ public record MegolmV1Encrypted(String algorithm, String ciphertext, DeviceId de
      * @throws IllegalArgumentException if {@code algorithm} is not {@value #ALGORITHM_NAME}
      */
     public MegolmV1Encrypted {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         if (!ALGORITHM_NAME.equals(algorithm)) {
             throw new IllegalArgumentException("algorithm must be " + ALGORITHM_NAME + ": " + algorithm);
         }
         requireNonNull(ciphertext);
         requireNonNull(sessionId);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

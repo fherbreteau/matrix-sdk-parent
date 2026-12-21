@@ -26,5 +26,6 @@ public record BasicEvent(Map<String, Object> content, String type) implements Ev
 
         requireNonNull(content);
         requireNonNull(type);
+        content = ModelValues.immutableValue(content);
     }
 }

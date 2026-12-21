@@ -1,8 +1,8 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 

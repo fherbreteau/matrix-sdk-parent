@@ -1,10 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
@@ -49,12 +49,11 @@ public record RoomKey(RoomKeyAlgorithm algorithm, RoomId roomId, String sessionI
      *                                  {@code null}
      */
     public RoomKey {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(algorithm);
         requireNonNull(roomId);
         requireNonNull(sessionId);
         requireNonNull(sessionKey);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

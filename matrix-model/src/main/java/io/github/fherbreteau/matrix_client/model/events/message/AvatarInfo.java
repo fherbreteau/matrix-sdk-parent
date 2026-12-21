@@ -1,8 +1,9 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.net.URI;
 import java.util.Map;
+
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 
 /**
  * Metadata about an avatar image, the {@code info} of an {@code m.room.avatar} event.

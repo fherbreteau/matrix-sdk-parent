@@ -1,10 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events.policy;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
@@ -41,11 +41,10 @@ public record PolicyRuleUser(String entity, String reason, String recommendation
      * @throws NullPointerException if {@code entity}, {@code reason} or {@code recommendation} is {@code null}
      */
     public PolicyRuleUser {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(entity);
         requireNonNull(reason);
         requireNonNull(recommendation);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

@@ -1,13 +1,12 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
-import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
-
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
@@ -47,9 +46,8 @@ public record JoinRules(List<AllowCondition> allow, JoinRule joinRule, Map<Strin
      */
     public JoinRules {
         allow = ModelValues.immutableValue(allow);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(joinRule);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

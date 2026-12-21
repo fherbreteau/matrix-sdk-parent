@@ -1,11 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.space;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
@@ -46,10 +46,8 @@ public record SpaceParent(Boolean canonical, List<String> via, Map<String, Objec
      * @throws NullPointerException if {@code via} is {@code null}
      */
     public SpaceParent {
-        via = ModelValues.immutableValue(via);
+        via = ModelValues.immutableValue(requireNonNull(via));
         otherProperties = ModelValues.immutableValue(otherProperties);
-
-        requireNonNull(via);
     }
 
     /**

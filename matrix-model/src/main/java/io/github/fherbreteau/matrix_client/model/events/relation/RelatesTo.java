@@ -1,9 +1,9 @@
 package io.github.fherbreteau.matrix_client.model.events.relation;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.EventId;
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 
 /**
  * Relationship of an event to another event, the {@code m.relates_to} object of its content.

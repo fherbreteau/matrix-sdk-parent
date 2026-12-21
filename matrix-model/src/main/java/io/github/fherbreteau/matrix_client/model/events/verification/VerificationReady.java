@@ -1,12 +1,12 @@
 package io.github.fherbreteau.matrix_client.model.events.verification;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
@@ -48,11 +48,9 @@ public record VerificationReady(DeviceId fromDevice, RelatesTo mRelatesTo, List<
      * @throws NullPointerException if {@code fromDevice} or {@code methods} is {@code null}
      */
     public VerificationReady {
-        methods = ModelValues.immutableValue(methods);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(fromDevice);
-        requireNonNull(methods);
+        methods = ModelValues.immutableValue(requireNonNull(methods));
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

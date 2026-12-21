@@ -1,6 +1,6 @@
 # Shared JSON model mapping across codec providers
 
-Status: **partially implemented; completed work is in PR #29, with Sonar duplication reduction still open**
+Status: **partially implemented; Jackson 2 and Jackson 3 use `ModelJsonMapper`, Gson and JSON-B adoption and Sonar duplication reduction remain open**
 Scope: `matrix-core` model-to-neutral-JSON mapping and Jackson provider deduplication; follow-up adoption by Gson and JSON-B
 
 ## Context

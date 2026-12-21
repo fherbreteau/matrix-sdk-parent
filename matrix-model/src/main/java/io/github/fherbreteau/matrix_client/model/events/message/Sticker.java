@@ -1,11 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.net.URI;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
@@ -57,12 +57,11 @@ public record Sticker(String body, ImageInfo info, Mentions mMentions, Map<Strin
      * @throws NullPointerException if {@code body}, {@code info} or {@code url} is {@code null}
      */
     public Sticker {
-        mNewContent = ModelValues.immutableValue(mNewContent);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(body);
         requireNonNull(info);
         requireNonNull(url);
+        mNewContent = ModelValues.immutableValue(mNewContent);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

@@ -1,10 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -39,8 +39,7 @@ public record UnknownEncrypted(String algorithm, RelatesTo mRelatesTo, Map<Strin
      * @throws NullPointerException if {@code algorithm} is {@code null}
      */
     public UnknownEncrypted {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(algorithm);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 }

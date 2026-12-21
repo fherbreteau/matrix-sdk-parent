@@ -1,12 +1,12 @@
 package io.github.fherbreteau.matrix_client.model.events.presence;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.presence.Presence;
@@ -48,9 +48,8 @@ public record PresenceContent(URI avatarUrl, Boolean currentlyActive, String dis
      * @throws NullPointerException if {@code presence} is {@code null}
      */
     public PresenceContent {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(presence);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

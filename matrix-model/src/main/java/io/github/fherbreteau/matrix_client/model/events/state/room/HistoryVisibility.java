@@ -1,12 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
-import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
-
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
@@ -39,9 +38,8 @@ public record HistoryVisibility(Visibility historyVisibility, Map<String, Object
      * @throws NullPointerException if {@code historyVisibility} is {@code null}
      */
     public HistoryVisibility {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(historyVisibility);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

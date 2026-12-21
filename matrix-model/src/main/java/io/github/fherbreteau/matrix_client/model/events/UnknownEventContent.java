@@ -29,6 +29,7 @@ public record UnknownEventContent(String type, Map<String, Object> content) impl
 
         requireNonNull(type);
         requireNonNull(content);
+        content = ModelValues.immutableValue(content);
     }
 
     /**

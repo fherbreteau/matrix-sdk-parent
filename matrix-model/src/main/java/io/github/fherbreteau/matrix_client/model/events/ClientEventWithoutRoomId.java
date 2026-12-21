@@ -56,6 +56,7 @@ public record ClientEventWithoutRoomId(Map<String, Object> content, EventId even
         requireNonNull(originServerTs);
         requireNonNull(sender);
         requireNonNull(type);
+        content = ModelValues.immutableValue(content);
     }
 
     /**

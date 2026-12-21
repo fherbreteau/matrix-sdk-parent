@@ -1,10 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events.call;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
@@ -42,12 +42,11 @@ public record CallSelectAnswer(String callId, String partyId, String selectedPar
      *                                  {@code null}
      */
     public CallSelectAnswer {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(callId);
         requireNonNull(partyId);
         requireNonNull(selectedPartyId);
         requireNonNull(version);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

@@ -1,11 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.ephemeral;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
@@ -36,10 +36,8 @@ public record Typing(List<UserId> userIds, Map<String, Object> otherProperties) 
      * @throws NullPointerException if {@code userIds} is {@code null}
      */
     public Typing {
-        userIds = ModelValues.immutableValue(userIds);
+        userIds = ModelValues.immutableValue(requireNonNull(userIds));
         otherProperties = ModelValues.immutableValue(otherProperties);
-
-        requireNonNull(userIds);
     }
 
     /**

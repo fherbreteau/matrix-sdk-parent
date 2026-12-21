@@ -1,10 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
@@ -41,10 +41,9 @@ public record Tombstone(String body, RoomId replacementRoom, Map<String, Object>
      * @throws NullPointerException if {@code body} or {@code replacementRoom} is {@code null}
      */
     public Tombstone {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(body);
         requireNonNull(replacementRoom);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

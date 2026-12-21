@@ -1,10 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
@@ -37,10 +37,8 @@ public record MegolmBackupV1(Map<String, SecretEncryptedData> encrypted, Map<Str
      * @throws NullPointerException if {@code encrypted} is {@code null}
      */
     public MegolmBackupV1 {
-        encrypted = ModelValues.immutableValue(encrypted);
+        encrypted = ModelValues.immutableValue(requireNonNull(encrypted));
         otherProperties = ModelValues.immutableValue(otherProperties);
-
-        requireNonNull(encrypted);
     }
 
     /**

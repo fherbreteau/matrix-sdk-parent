@@ -1,10 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
 /**
@@ -42,14 +42,12 @@ public record OlmV1Encrypted(String algorithm, Map<String, CiphertextInfo> ciphe
      * @throws IllegalArgumentException if {@code algorithm} is not {@value #ALGORITHM_NAME}
      */
     public OlmV1Encrypted {
-        ciphertext = ModelValues.immutableValue(ciphertext);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         if (!ALGORITHM_NAME.equals(algorithm)) {
             throw new IllegalArgumentException("algorithm must be " + ALGORITHM_NAME + ": " + algorithm);
         }
-        requireNonNull(ciphertext);
+        ciphertext = ModelValues.immutableValue(requireNonNull(ciphertext));
         requireNonNull(senderKey);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

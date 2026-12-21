@@ -35,5 +35,6 @@ public record StrippedStateEvent(Map<String, Object> content, UserId sender, Str
         requireNonNull(sender);
         requireNonNull(stateKey);
         requireNonNull(type);
+        content = ModelValues.immutableValue(content);
     }
 }

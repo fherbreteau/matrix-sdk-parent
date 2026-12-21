@@ -1,10 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.e2ee.DeviceKeys;
 import io.github.fherbreteau.matrix_client.model.events.EventMapper;
@@ -48,9 +48,7 @@ public record OlmPayload(Map<String, Object> content, SigningKeys keys, UserId r
      * @throws NullPointerException if any component other than {@code senderDeviceKeys} is {@code null}
      */
     public OlmPayload {
-        content = ModelValues.immutableValue(content);
-
-        requireNonNull(content);
+        content = ModelValues.immutableValue(requireNonNull(content));
         requireNonNull(keys);
         requireNonNull(recipient);
         requireNonNull(recipientKeys);

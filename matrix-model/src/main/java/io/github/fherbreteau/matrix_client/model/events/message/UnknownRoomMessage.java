@@ -1,10 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.Mentions;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
@@ -47,10 +47,9 @@ public record UnknownRoomMessage(String body, Mentions mMentions, Map<String, Ob
      * @throws NullPointerException if {@code body} or {@code msgtype} is {@code null}
      */
     public UnknownRoomMessage {
-        mNewContent = ModelValues.immutableValue(mNewContent);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(body);
         requireNonNull(msgtype);
+        mNewContent = ModelValues.immutableValue(mNewContent);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 }

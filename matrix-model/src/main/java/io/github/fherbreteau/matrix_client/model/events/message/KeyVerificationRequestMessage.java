@@ -1,12 +1,12 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.Mentions;
@@ -73,16 +73,14 @@ public record KeyVerificationRequestMessage(String body, String format, String f
      * @throws IllegalArgumentException if {@code msgtype} is not {@value #MSGTYPE}
      */
     public KeyVerificationRequestMessage {
-        methods = ModelValues.immutableValue(methods);
-        mNewContent = ModelValues.immutableValue(mNewContent);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(fromDevice);
-        requireNonNull(methods);
+        methods = ModelValues.immutableValue(requireNonNull(methods));
         requireNonNull(to);
         if (!MSGTYPE.equals(msgtype)) {
             throw new IllegalArgumentException("msgtype must be " + MSGTYPE + ": " + msgtype);
         }
+        mNewContent = ModelValues.immutableValue(mNewContent);
+        otherProperties = ModelValues.immutableValue(otherProperties);
     }
 
     /**

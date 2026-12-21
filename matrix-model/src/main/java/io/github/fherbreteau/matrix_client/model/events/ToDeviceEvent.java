@@ -32,5 +32,6 @@ public record ToDeviceEvent(Map<String, Object> content, UserId sender, String t
         requireNonNull(content);
         requireNonNull(sender);
         requireNonNull(type);
+        content = ModelValues.immutableValue(content);
     }
 }
