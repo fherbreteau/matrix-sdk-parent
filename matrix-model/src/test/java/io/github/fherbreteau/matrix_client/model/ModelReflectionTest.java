@@ -183,6 +183,29 @@ class ModelReflectionTest {
             Object eventType = type.getMethod("eventType").invoke(instance);
             assertThat(eventType).isInstanceOf(String.class).isNotNull();
         }
+        // Exercise both branches of null-defaulting compact constructors:
+        // build a second instance with null collection components
+        Object[] nullArgs = new Object[components.length];
+        boolean hasNullableCollection = false;
+        for (int index = 0; index < components.length; index++) {
+            Class<?> raw = components[index].getType();
+            if (Map.class.isAssignableFrom(raw) || List.class.isAssignableFrom(raw)) {
+                nullArgs[index] = null;
+                hasNullableCollection = true;
+            } else {
+                nullArgs[index] = arguments[index];
+            }
+        }
+        if (hasNullableCollection) {
+            try {
+                Object nullInstance = constructor.newInstance(nullArgs);
+                for (RecordComponent component : components) {
+                    component.getAccessor().invoke(nullInstance);
+                }
+            } catch (ReflectiveOperationException | IllegalArgumentException ignored) {
+                // some records require non-null components; that path is covered elsewhere
+            }
+        }
         assertThat(instance.toString()).isNotNull();
         instance.hashCode();
         Object equal = constructor.newInstance(arguments);
