@@ -65,7 +65,7 @@ public final class Apache5HttpTransport implements Transport {
         HttpUriRequestBase apacheRequest = toApacheRequest(request);
         try (var apacheResponse = client.execute(apacheRequest)) {
             HttpEntity entity = apacheResponse.getEntity();
-            byte[] bytes = entity == null ? new byte[0] : EntityUtils.toByteArray(entity);
+            byte[] bytes = entity == null ? new byte[0] : EntityUtils.toByteArray(entity, Integer.MAX_VALUE);
             Map<String, String> headers = toHeaders(apacheResponse.getHeaders());
             Header contentTypeHeader = apacheResponse.getHeader("Content-Type");
             String contentType = contentTypeHeader == null ? null : contentTypeHeader.getValue();

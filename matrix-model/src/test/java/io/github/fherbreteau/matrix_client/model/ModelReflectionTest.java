@@ -135,6 +135,7 @@ class ModelReflectionTest {
         }
     }
 
+    @SuppressWarnings("unchecked")
     private static void exercise(Class<?> type) throws Exception {
         if (!Modifier.isPublic(type.getModifiers())) {
             return;
