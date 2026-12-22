@@ -71,12 +71,12 @@ public class EventRegistrationTest {
         TestEventRegister register = new TestEventRegister();
         new SdkEventTypeProvider().register(register);
 
-        assertThat(register.events).containsKeys("m.room.message", "m.room.encrypted", "m.room.member",
+        assertThat(TestEventRegister.events).containsKeys("m.room.message", "m.room.encrypted", "m.room.member",
                 "m.room.power_levels", "m.secret_storage.default_key", "m.key.verification.start");
-        assertThat(register.messages).containsKeys("m.room.message:m.text", "m.room.message:<fallback>");
-        assertThat(register.encrypted).containsKeys("m.room.encrypted:m.megolm.v1.aes-sha2",
+        assertThat(TestEventRegister.messages).containsKeys("m.room.message:m.text", "m.room.message:<fallback>");
+        assertThat(TestEventRegister.encrypted).containsKeys("m.room.encrypted:m.megolm.v1.aes-sha2",
                 "m.room.encrypted:<fallback>");
-        assertThat(register.verification).containsKeys("m.key.verification.start:m.sas.v1",
+        assertThat(TestEventRegister.verification).containsKeys("m.key.verification.start:m.sas.v1",
                 "m.key.verification.start:<fallback>");
     }
 

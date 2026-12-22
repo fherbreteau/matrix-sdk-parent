@@ -174,7 +174,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
             return toJavaValue(node);
         if (targetClass == String.class)
             return node.stringValue();
-        if (targetClass.isRecord() && node.isTextual())
+        if (targetClass.isRecord() && node.isString())
             return convertScalarRecord(node, targetClass);
         if (targetClass == double.class || targetClass == Double.class)
             return node.doubleValue();
@@ -197,7 +197,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
             return convertIdentityServerBaseUrl(node);
         if (targetClass == PushValue.class)
             return convertPushValue(node);
-        if (targetClass == RoomAlias.class && node.isTextual() && node.textValue().isEmpty())
+        if (targetClass == RoomAlias.class && node.isString() && node.stringValue().isEmpty())
             return null;
         if (targetClass.isArray() && node.isArray())
             return mapper.treeToValue(node, targetClass);
@@ -211,27 +211,27 @@ public final class Jackson3JsonCodec implements JsonCodec {
     }
 
     private URI convertUri(JsonNode node) {
-        if (!node.isTextual())
+        if (!node.isString())
             throw new IllegalArgumentException("Expected a URI string");
-        return URI.create(node.textValue());
+        return URI.create(node.stringValue());
     }
 
     private Instant convertInstant(JsonNode node) {
         return node.isNumber() ? Instant.ofEpochMilli(
                 ModelJsonMapper.exactInteger(toJavaValue(node), Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
-                : Instant.parse(node.asText());
+                : Instant.parse(node.asString());
     }
 
     private Duration convertDuration(JsonNode node) {
         return node.isNumber() ? Duration.ofMillis(
                 ModelJsonMapper.exactInteger(toJavaValue(node), Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
-                : ModelJsonMapper.parseDuration(node.asText());
+                : ModelJsonMapper.parseDuration(node.asString());
     }
 
     private Object convertEnum(JsonNode node, Class<?> targetClass) {
-        if (!node.isTextual())
+        if (!node.isString())
             throw new IllegalArgumentException("Expected an enum identifier string");
-        String value = node.textValue();
+        String value = node.stringValue();
         for (Object constant : targetClass.getEnumConstants()) {
             if (((ProtocolEnumValue) constant).wireValue().equals(value))
                 return constant;
@@ -243,8 +243,8 @@ public final class Jackson3JsonCodec implements JsonCodec {
         if (node.isIntegralNumber())
             return new CallVersion.IntegerVersion(
                     ModelJsonMapper.exactInteger(toJavaValue(node), null, null).longValueExact());
-        if (node.isTextual())
-            return new CallVersion.StringVersion(node.textValue());
+        if (node.isString())
+            return new CallVersion.StringVersion(node.stringValue());
         throw new IllegalArgumentException("Expected a call version string or integer");
     }
 
@@ -255,7 +255,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
             Constructor<?> constructor = targetClass.getDeclaredConstructor(String.class);
             if (!constructor.canAccess(null))
                 constructor.setAccessible(true);
-            return constructor.newInstance(node.asText());
+            return constructor.newInstance(node.asString());
         }
         return mapper.treeToValue(node, targetClass);
     }
@@ -270,7 +270,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
     private Object convertIdentityServerBaseUrl(JsonNode node) throws ReflectiveOperationException, IOException {
         if (node.isNull())
             return IdentityServer.BaseUrl.NoIdentityServer.class.getDeclaredConstructor().newInstance();
-        if (!node.isTextual())
+        if (!node.isString())
             throw new IllegalArgumentException("Expected an identity server URL string");
         return convert(node, Class.forName(HIDDEN_IDENTITY_SERVER_URL));
     }
@@ -287,7 +287,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
     }
 
     private Class<?> pushValueClass(JsonNode node) throws ClassNotFoundException {
-        if (node.isTextual())
+        if (node.isString())
             return Class.forName(HIDDEN_PUSH_STRING_VALUE);
         if (node.isBoolean())
             return Class.forName(HIDDEN_PUSH_BOOLEAN_VALUE);
@@ -332,7 +332,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
 
     private static final ModelJsonMapper.JsonTreeAdapter<JsonNode> JACKSON_TREE_ADAPTER = ModelJsonMapper
             .jsonTreeAdapter(node -> node == null || node.isNull(), JsonNode::isObject, JsonNode::isArray,
-                    JsonNode::isTextual, JsonNode::isBoolean, JsonNode::isIntegralNumber,
+                    JsonNode::isString, JsonNode::isBoolean, JsonNode::isIntegralNumber,
                     JsonNode::isFloatingPointNumber, JsonNode::stringValue, JsonNode::booleanValue,
                     JsonNode::numberValue, JsonNode::decimalValue, JsonNode::properties,
                     Jackson3JsonCodec::arrayElements);
