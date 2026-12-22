@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.model.events;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -19,6 +20,19 @@ import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.space.SpaceChild;
 import io.github.fherbreteau.matrix_client.model.events.state.room.Member;
 import io.github.fherbreteau.matrix_client.model.events.state.room.PinnedEvents;
+import io.github.fherbreteau.matrix_client.model.events.message.FileMessage;
+import io.github.fherbreteau.matrix_client.model.events.message.TextMessage;
+import io.github.fherbreteau.matrix_client.model.events.message.EmoteMessage;
+import io.github.fherbreteau.matrix_client.model.events.e2ee.MegolmV1Encrypted;
+import io.github.fherbreteau.matrix_client.model.events.e2ee.OlmV1Encrypted;
+import io.github.fherbreteau.matrix_client.model.events.message.AudioMessage;
+import io.github.fherbreteau.matrix_client.model.events.message.AudioInfo;
+import io.github.fherbreteau.matrix_client.model.events.verification.SasV1VerificationStart;
+import io.github.fherbreteau.matrix_client.model.DeviceId;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 
 class EventModelTest {
 
@@ -161,6 +175,80 @@ class EventModelTest {
         PinnedEvents event = new PinnedEvents(pinned, Map.of());
 
         assertThat(event.pinned()).containsExactly(new EventId("$b"), null, new EventId("$a"));
+    }
+
+    @Test
+    void messageRecordsValidateMsgtypeAndFreezeRawMaps() {
+        // Wrong msgtype rejected
+        assertThatThrownBy(() -> new TextMessage("hi", null, null, null, null, null, "m.wrong", Map.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new EmoteMessage("hi", null, null, null, null, null, "m.wrong", Map.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        // Convenience constructor sets MSGTYPE
+        TextMessage text = new TextMessage("hi", null, null, null, null, null, Map.of());
+        assertThat(text.msgtype()).isEqualTo(TextMessage.MSGTYPE);
+
+        // Null raw maps default to empty immutable maps
+        FileMessage file = new FileMessage("doc.pdf", null, null, null, null, null, null, null, null, "m.file",
+                URI.create("mxc://example.org/abc"), null);
+        assertThat(file.mNewContent()).isEmpty();
+        assertThat(file.otherProperties()).isEmpty();
+        assertThatThrownBy(() -> file.otherProperties().put("x", "y"))
+                .isInstanceOf(UnsupportedOperationException.class);
+
+        // Non-null raw maps are frozen
+        Map<String, Object> extras = new LinkedHashMap<>();
+        extras.put("k", "v");
+        FileMessage file2 = new FileMessage("doc.pdf", null, null, null, null, null, null, null, null, "m.file",
+                URI.create("mxc://example.org/abc"), extras);
+        extras.put("later", "mutation");
+        assertThat(file2.otherProperties()).containsOnly(Map.entry("k", "v"));
+    }
+
+    @Test
+    void mediaMessageDefaultMethodsComputeCaptionAndFilename() {
+        FileMessage withFilename = new FileMessage("caption", null, "original.pdf", null, null, null, null, null, null,
+                "m.file", URI.create("mxc://example.org/abc"), Map.of());
+        assertThat(withFilename.caption()).isEqualTo("caption");
+        assertThat(withFilename.effectiveFilename()).isEqualTo("original.pdf");
+
+        FileMessage noFilename = new FileMessage("doc.pdf", null, null, null, null, null, null, null, null, "m.file",
+                URI.create("mxc://example.org/abc"), Map.of());
+        assertThat(noFilename.caption()).isNull();
+        assertThat(noFilename.effectiveFilename()).isEqualTo("doc.pdf");
+    }
+
+    @Test
+    void sealedInterfaceDefaultEventTypeReturnsConstant() {
+        MegolmV1Encrypted encrypted = new MegolmV1Encrypted("m.megolm.v1.aes-sha2", "cipher", null, null, "sender",
+                "session", Map.of());
+        assertThat(encrypted.eventType()).isEqualTo("m.room.encrypted");
+
+        SasV1VerificationStart sas = new SasV1VerificationStart(new DeviceId("dev"), List.of(), List.of(), null,
+                List.of(), List.of(), null, Map.of());
+        assertThat(sas.eventType()).isEqualTo("m.key.verification.start");
+    }
+
+    @Test
+    void convenienceConstructorsAndValidationCoverAllMessageTypes() {
+        // Convenience constructors delegate to the canonical one with MSGTYPE
+        AudioMessage audio = new AudioMessage("voice", null, null, null, null, null, null, null, null,
+                URI.create("mxc://example.org/audio"), Map.of());
+        assertThat(audio.msgtype()).isEqualTo(AudioMessage.MSGTYPE);
+
+        // Wrong algorithm rejected for OlmV1Encrypted
+        assertThatThrownBy(() -> new OlmV1Encrypted("m.wrong", Map.of(), "sender", Map.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+        // null ciphertext rejected
+        assertThatThrownBy(() -> new OlmV1Encrypted(OlmV1Encrypted.ALGORITHM_NAME, null, "sender", Map.of()))
+                .isInstanceOf(NullPointerException.class);
+
+        // Convenience constructor for OlmV1Encrypted sets ALGORITHM_NAME
+        OlmV1Encrypted olm = new OlmV1Encrypted(Map.of(), "sender", Map.of());
+        assertThat(olm.algorithm()).isEqualTo(OlmV1Encrypted.ALGORITHM_NAME);
+
+        // Null ciphertext rejected (already tested above)
     }
 
     private static ClientEvent event(String stateKey, ClientEvent.UnsignedData unsigned) {

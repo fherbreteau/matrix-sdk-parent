@@ -166,7 +166,17 @@ class ModelReflectionTest {
             return;
         }
         for (RecordComponent component : components) {
-            component.getAccessor().invoke(instance);
+            Object value = component.getAccessor().invoke(instance);
+            if (value instanceof Map<?, ?> map) {
+                assertThatThrownBy(() -> ((Map<Object, Object>) map).clear())
+                        .as("%s.%s should be immutable", type.getSimpleName(), component.getName())
+                        .isInstanceOf(UnsupportedOperationException.class);
+            }
+            if (value instanceof List<?> list) {
+                assertThatThrownBy(() -> ((List<Object>) list).add(null))
+                        .as("%s.%s should be immutable", type.getSimpleName(), component.getName())
+                        .isInstanceOf(UnsupportedOperationException.class);
+            }
         }
         assertThat(instance.toString()).isNotNull();
         instance.hashCode();

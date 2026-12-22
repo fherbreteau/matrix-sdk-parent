@@ -18,6 +18,10 @@ import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.events.state.room.Member;
 import io.github.fherbreteau.matrix_client.model.events.verification.VerificationStart;
+import io.github.fherbreteau.matrix_client.model.events.SdkEventTypeProvider;
+import io.github.fherbreteau.matrix_client.model.events.EventTypeProvider;
+import io.github.fherbreteau.matrix_client.model.events.BasicEvent;
+import io.github.fherbreteau.matrix_client.model.events.EventMapper;
 import java.util.List;
 
 public class EventRegistrationTest {
@@ -64,6 +68,48 @@ public class EventRegistrationTest {
         TextMessage text = new TextMessage("hello", null, null, null, null, null, Map.of());
         assertThat(text.msgtype()).isEqualTo(TextMessage.MSGTYPE);
         assertThat(text.body()).isEqualTo("hello");
+    }
+
+    @Test
+    void sdkEventTypeProviderRegistersAllBuiltInMappings() {
+        TestEventRegister register = new TestEventRegister();
+        new SdkEventTypeProvider().register(register);
+
+        assertThat(register.events).containsKeys("m.room.message", "m.room.encrypted", "m.room.member",
+                "m.room.power_levels", "m.secret_storage.default_key", "m.key.verification.start");
+        assertThat(register.messages).containsKey("m.room.message:m.text");
+        assertThat(register.messages).containsKey("m.room.message:<fallback>");
+        assertThat(register.encrypted).containsKey("m.room.encrypted:m.megolm.v1.aes-sha2");
+        assertThat(register.encrypted).containsKey("m.room.encrypted:<fallback>");
+        assertThat(register.verification).containsKey("m.key.verification.start:m.sas.v1");
+        assertThat(register.verification).containsKey("m.key.verification.start:<fallback>");
+    }
+
+    @Test
+    void eventContentDefaultMethodConvertsThroughMapper() {
+        EventMapper mapper = (type, content) -> new UnknownEventContent(type, content);
+        BasicEvent event = new BasicEvent(Map.of("body", "hi"), "com.example.custom");
+
+        EventContent converted = event.content(mapper);
+
+        assertThat(converted).isInstanceOf(UnknownEventContent.class);
+        assertThat(converted.eventType()).isEqualTo("com.example.custom");
+    }
+
+    @Test
+    void eventRegistrarDelegatesAllRegisterMethods() {
+        EventRegister register = EventRegistrar.getInstance();
+        assertThat(register).isInstanceOf(EventRegistrar.class);
+
+        // The default methods on EventRegister delegate to the 3-arg variants
+        EventRegister capturing = new TestEventRegister();
+        capturing.registerMessage("m.custom", TextMessage.class);
+        capturing.registerEncrypted("m.custom", MegolmV1Encrypted.class);
+        capturing.registerVerification("m.custom", UnknownVerificationStart.class);
+
+        assertThat(TestEventRegister.messages).containsKey("m.room.message:m.text");
+        assertThat(TestEventRegister.encrypted).containsKey("m.room.encrypted:m.megolm.v1.aes-sha2");
+        assertThat(TestEventRegister.verification).containsKey("m.key.verification.start:m.sas.v1");
     }
 
     public static final class TestEventRegister implements EventRegister {
