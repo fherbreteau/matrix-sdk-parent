@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.List;
 
 import io.github.fherbreteau.matrix_client.model.UserId;
@@ -15,4 +16,10 @@ import io.github.fherbreteau.matrix_client.model.UserId;
  *       /_matrix/client/v3/keys/changes
  */
 public record KeysChangesResponse(List<UserId> changed, List<UserId> left) {
+    /** Creates a KeysChangesResponse value. */
+    public KeysChangesResponse {
+        changed = ModelValues.immutableValue(changed);
+        left = ModelValues.immutableValue(left);
+    }
+
 }

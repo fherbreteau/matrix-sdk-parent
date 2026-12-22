@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.push;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
@@ -26,6 +27,9 @@ public record SetPushRuleRequest(List<PushAction> actions, List<PushCondition> c
      * @throws NullPointerException if {@code actions} is {@code null}
      */
     public SetPushRuleRequest {
+        actions = ModelValues.immutableValue(actions);
+        conditions = ModelValues.immutableValue(conditions);
+
         requireNonNull(actions);
     }
 }

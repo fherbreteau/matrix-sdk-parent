@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.push;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.List;
 
 /**
@@ -18,4 +19,13 @@ import java.util.List;
  */
 public record PushRuleset(List<PushRule> content, List<PushRule> override, List<PushRule> room, List<PushRule> sender,
         List<PushRule> underride) {
+    /** Creates a PushRuleset value. */
+    public PushRuleset {
+        content = ModelValues.immutableValue(content);
+        override = ModelValues.immutableValue(override);
+        room = ModelValues.immutableValue(room);
+        sender = ModelValues.immutableValue(sender);
+        underride = ModelValues.immutableValue(underride);
+    }
+
 }

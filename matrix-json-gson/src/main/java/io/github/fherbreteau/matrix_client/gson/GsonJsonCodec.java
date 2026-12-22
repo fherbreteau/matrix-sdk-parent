@@ -32,6 +32,7 @@ import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.EventId;
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.RoomIdOrAlias;
@@ -231,9 +232,11 @@ public final class GsonJsonCodec implements JsonCodec {
     }
 
     private Object convertEnum(JsonElement node, Class<?> type) {
+        if (!node.isJsonPrimitive() || !node.getAsJsonPrimitive().isString())
+            throw new IllegalArgumentException("Expected an enum identifier string");
         String value = node.getAsString();
         for (Object constant : type.getEnumConstants()) {
-            if (((Enum<?>) constant).toString().equals(value))
+            if (((ProtocolEnumValue) constant).wireValue().equals(value))
                 return constant;
         }
         throw new IllegalArgumentException("Unknown enum value");
@@ -361,6 +364,8 @@ public final class GsonJsonCodec implements JsonCodec {
             return v.toString();
         if (v instanceof Duration duration)
             return duration.toMillis();
+        if (v instanceof ProtocolEnumValue enumValue)
+            return enumValue.wireValue();
         if (v instanceof Enum<?> enumValue)
             return enumValue.toString();
         if (v instanceof Map<?, ?> map)

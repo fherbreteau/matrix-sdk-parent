@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.message;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
@@ -33,6 +34,9 @@ public record MessagesResponse(List<ClientEvent> chunk, String end, String start
      * @throws NullPointerException if {@code chunk} or {@code start} is {@code null}
      */
     public MessagesResponse {
+        chunk = ModelValues.immutableValue(chunk);
+        state = ModelValues.immutableValue(state);
+
         requireNonNull(chunk);
         requireNonNull(start);
     }

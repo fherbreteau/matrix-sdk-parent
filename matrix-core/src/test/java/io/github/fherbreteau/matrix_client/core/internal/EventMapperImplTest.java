@@ -1,7 +1,12 @@
 package io.github.fherbreteau.matrix_client.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -24,6 +29,27 @@ class EventMapperImplTest {
         EventContent result = mapper.map("com.example.unknown", content);
 
         assertThat(result).isEqualTo(new UnknownEventContent("com.example.unknown", content));
+    }
+
+    @Test
+    void unknownContentRecursivelyFreezesNestedJsonValues() {
+        LinkedHashMap<String, Object> nested = new LinkedHashMap<>();
+        nested.put("nullable", null);
+        nested.put("items", new ArrayList<>(Arrays.asList("first", null)));
+        Map<String, Object> content = new LinkedHashMap<>();
+        content.put("nested", nested);
+
+        UnknownEventContent result = (UnknownEventContent) mapper.map("com.example.unknown", content);
+        nested.put("late", "mutation");
+
+        assertThat(result.content()).containsOnlyKeys("nested");
+        Map<?, ?> frozenNested = (Map<?, ?>) result.content().get("nested");
+        assertThat(frozenNested.get("nullable")).isNull();
+        List<?> copiedItems = (List<?>) frozenNested.get("items");
+        assertThat(copiedItems).hasSize(2);
+        assertThat(copiedItems.get(0)).isEqualTo("first");
+        assertThat(copiedItems.get(1)).isNull();
+        assertThatThrownBy(frozenNested::clear).isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test

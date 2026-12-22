@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.RoomId;
@@ -26,6 +27,10 @@ import io.github.fherbreteau.matrix_client.model.events.message.EncryptedFile;
  */
 public record RoomKeyBundle(EncryptedFile file, RoomId roomId, Map<String, Object> otherProperties)
         implements EventContent {
+    /** Creates a RoomKeyBundle value. */
+    public RoomKeyBundle {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room_key_bundle";

@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.push;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.net.URI;
 import java.util.Map;
 
@@ -19,4 +20,9 @@ import java.util.Map;
  *       PusherData
  */
 public record PusherData(URI url, PushFormat format, Map<String, Object> otherProperties) {
+    /** Creates a PusherData value. */
+    public PusherData {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
+
 }

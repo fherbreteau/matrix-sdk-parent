@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -44,6 +45,8 @@ public record SecretRequest(RequestAction action, String name, String requestId,
      * @throws NullPointerException if {@code action}, {@code requestId} or {@code requestingDeviceId} is {@code null}
      */
     public SecretRequest {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(action);
         requireNonNull(requestId);
         requireNonNull(requestingDeviceId);

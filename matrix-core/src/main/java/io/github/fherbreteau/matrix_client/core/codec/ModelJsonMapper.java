@@ -12,7 +12,10 @@ import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -23,6 +26,7 @@ import java.util.HashSet;
 import java.util.function.BiFunction;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.RoomId;
@@ -131,6 +135,9 @@ public final class ModelJsonMapper {
         }
         if (value instanceof Duration duration) {
             return duration.toMillis();
+        }
+        if (value instanceof ProtocolEnumValue enumValue) {
+            return enumValue.wireValue();
         }
         if (value instanceof Enum<?> enumValue) {
             return enumValue.toString();
@@ -267,6 +274,8 @@ public final class ModelJsonMapper {
                         || (source.containsKey(component.getName()) && source.get(component.getName()) == null);
                 arguments[index] = explicitNull ? fallback.apply(ExplicitNull.INSTANCE, component.getGenericType())
                         : fallback.apply(raw, component.getGenericType());
+                if (!explicitNull && requiresImmutableCopy(component.getGenericType()))
+                    arguments[index] = immutableCopy(arguments[index]);
             }
         }
         assignExtras(source, components, arguments, extrasIndexes, consumed, fallback);
@@ -295,15 +304,59 @@ public final class ModelJsonMapper {
         return fallback.apply(value, type);
     }
 
+    private static boolean requiresImmutableCopy(Type type) {
+        if (type instanceof ParameterizedType parameterized) {
+            Type rawType = parameterized.getRawType();
+            return rawType == Map.class || rawType == List.class || rawType == Set.class || rawType == Collection.class
+                    || rawType == Iterable.class;
+        }
+        return type == Object.class || type instanceof Class<?> typeClass && typeClass.isArray();
+    }
+
+    private static Object immutableCopy(Object value) {
+        if (value == null)
+            return null;
+        if (value instanceof Map<?, ?> map) {
+            Map<Object, Object> copy = new LinkedHashMap<>();
+            map.forEach((key, item) -> copy.put(immutableCopy(key), immutableCopy(item)));
+            return Collections.unmodifiableMap(copy);
+        }
+        if (value instanceof List<?> list) {
+            List<Object> copy = new ArrayList<>(list.size());
+            list.forEach(item -> copy.add(immutableCopy(item)));
+            return Collections.unmodifiableList(copy);
+        }
+        if (value instanceof Set<?> set) {
+            Set<Object> copy = new LinkedHashSet<>();
+            set.forEach(item -> copy.add(immutableCopy(item)));
+            return Collections.unmodifiableSet(copy);
+        }
+        if (value.getClass().isArray()) {
+            List<Object> copy = new ArrayList<>();
+            for (int index = 0; index < Array.getLength(value); index++) {
+                copy.add(immutableCopy(Array.get(value, index)));
+            }
+            return Collections.unmodifiableList(copy);
+        }
+        return value;
+    }
+
     private static Object fromJsonClass(Object value, Class<?> targetClass, BiFunction<Object, Type, Object> fallback) {
         if (targetClass == Object.class)
-            return value;
+            return immutableCopy(value);
+        if (targetClass == Set.class && value instanceof Iterable<?> iterable) {
+            Set<Object> copy = new LinkedHashSet<>();
+            iterable.forEach(item -> copy.add(immutableCopy(item)));
+            return Collections.unmodifiableSet(copy);
+        }
         if (targetClass.isRecord() && isStringRecord(targetClass) && value instanceof String text)
             return constructScalarRecord(targetClass, text);
         if (targetClass == PushValue.class && isPushValueScalar(value))
             return pushValue(value);
         if (targetClass.isInstance(value))
-            return value;
+            return targetClass == Map.class || targetClass == List.class || targetClass == Set.class
+                    ? immutableCopy(value)
+                    : value;
         if (targetClass.isRecord() && value instanceof Map<?, ?> map)
             return fromJsonRecord(map, targetClass, fallback);
         if (targetClass.isArray() && value instanceof List<?> list)
@@ -353,8 +406,10 @@ public final class ModelJsonMapper {
             BiFunction<Object, Type, Object> fallback) {
         Type raw = parameterized.getRawType();
         Type[] arguments = parameterized.getActualTypeArguments();
-        if (raw == List.class || raw == java.util.Collection.class)
+        if (raw == List.class || raw == Collection.class)
             return fromJsonList(value, arguments[0], fallback);
+        if (raw == Set.class)
+            return fromJsonSet(value, arguments[0], fallback);
         if (raw == Map.class)
             return fromJsonMap(value, arguments, fallback);
         return fallback.apply(value, parameterized);
@@ -364,7 +419,17 @@ public final class ModelJsonMapper {
             BiFunction<Object, Type, Object> fallback) {
         if (!(value instanceof List<?> values))
             throw new IllegalArgumentException("Expected a JSON array");
-        return List.copyOf(values.stream().map(item -> fromJsonValue(item, elementType, fallback)).toList());
+        List<Object> result = new ArrayList<>(values.size());
+        values.forEach(item -> result.add(fromJsonValue(item, elementType, fallback)));
+        return Collections.unmodifiableList(result);
+    }
+
+    private static Set<Object> fromJsonSet(Object value, Type elementType, BiFunction<Object, Type, Object> fallback) {
+        if (!(value instanceof Iterable<?> values))
+            throw new IllegalArgumentException("Expected a JSON array");
+        Set<Object> result = new LinkedHashSet<>();
+        values.forEach(item -> result.add(fromJsonValue(item, elementType, fallback)));
+        return Collections.unmodifiableSet(result);
     }
 
     private static Map<Object, Object> fromJsonMap(Object value, Type[] arguments,
@@ -374,7 +439,7 @@ public final class ModelJsonMapper {
         Map<Object, Object> converted = new LinkedHashMap<>();
         values.forEach((key, item) -> converted.put(fromJsonValue(key, arguments[0], fallback),
                 fromJsonValue(item, arguments[1], fallback)));
-        return converted;
+        return Collections.unmodifiableMap(converted);
     }
 
     @SuppressWarnings("java:S3011")
@@ -487,13 +552,13 @@ public final class ModelJsonMapper {
             Map<String, Object> result = new LinkedHashMap<>();
             for (Map.Entry<String, N> entry : adapter.objectEntries().apply(node))
                 result.put(entry.getKey(), toNeutralJsonValue(entry.getValue(), adapter));
-            return result;
+            return immutableCopy(result);
         }
         if (adapter.arrayNode().test(node)) {
             List<Object> result = new ArrayList<>();
             for (N item : adapter.arrayElements().apply(node))
                 result.add(toNeutralJsonValue(item, adapter));
-            return result;
+            return immutableCopy(result);
         }
         if (adapter.textNode().test(node))
             return adapter.textValue().apply(node);
@@ -530,7 +595,11 @@ public final class ModelJsonMapper {
             if (parameterized.getRawType() == Map.class)
                 return Map.of();
         }
-        return fromJsonValue(raw, type, fallback);
+        Object converted = fromJsonValue(raw, type, fallback);
+        if (type instanceof Class<?> targetClass && targetClass.isRecord()) {
+            return converted;
+        }
+        return converted == null ? null : immutableCopy(converted);
     }
 
     private static Object normalizeField(String name, Object value) {
@@ -568,7 +637,7 @@ public final class ModelJsonMapper {
                             toTypedValue(entry.getValue(), parameterized.getActualTypeArguments()[1], fallback));
                 extras.putAll(typedExtras);
             }
-            arguments[index] = extras;
+            arguments[index] = immutableCopy(extras);
         }
     }
 

@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
@@ -20,6 +21,10 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#key-backup-enabled-preference Key backup enabled preference
  */
 public record KeyBackup(Boolean enabled, Map<String, Object> otherProperties) implements EventContent {
+    /** Creates a KeyBackup value. */
+    public KeyBackup {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.key_backup";

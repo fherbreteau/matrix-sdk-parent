@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.discovery;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
 /**
@@ -13,4 +14,9 @@ import java.util.Map;
  * @matrix.added v1.18
  */
 public record PolicyServerInformation(Map<String, String> publicKeys) {
+    /** Creates a PolicyServerInformation value. */
+    public PolicyServerInformation {
+        publicKeys = ModelValues.immutableValue(publicKeys);
+    }
+
 }

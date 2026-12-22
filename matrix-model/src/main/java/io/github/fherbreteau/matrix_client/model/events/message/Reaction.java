@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
@@ -25,6 +26,10 @@ import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
  *       reactions
  */
 public record Reaction(RelatesTo mRelatesTo, Map<String, Object> otherProperties) implements EventContent {
+    /** Creates a Reaction value. */
+    public Reaction {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** Event type of a reaction. */
     public static final String TYPE = "m.reaction";

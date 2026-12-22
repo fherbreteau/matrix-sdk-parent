@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.auth;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
 /**
@@ -23,4 +24,9 @@ import java.util.Map;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#authentication-types Authentication types
  */
 public record AuthenticationData(String type, String session, Map<String, Object> otherProperties) {
+    /** Creates a AuthenticationData value. */
+    public AuthenticationData {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
+
 }

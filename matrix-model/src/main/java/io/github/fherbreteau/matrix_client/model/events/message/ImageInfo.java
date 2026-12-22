@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.net.URI;
 import java.util.Map;
 
@@ -27,4 +28,9 @@ import java.util.Map;
  */
 public record ImageInfo(Integer h, Boolean isAnimated, String mimetype, Long size, EncryptedFile thumbnailFile,
         ThumbnailInfo thumbnailInfo, URI thumbnailUrl, Integer w, Map<String, Object> otherProperties) {
+    /** Creates a ImageInfo value. */
+    public ImageInfo {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
+
 }

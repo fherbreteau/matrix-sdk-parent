@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.core.codec;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -11,14 +12,20 @@ import java.math.BigInteger;
 import java.time.Duration;
 import java.net.URI;
 import java.time.Instant;
+import java.util.AbstractMap;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiFunction;
 
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.model.RoomId;
+import io.github.fherbreteau.matrix_client.model.Membership;
+import io.github.fherbreteau.matrix_client.model.room.Direction;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.space.SpaceChild;
@@ -32,13 +39,14 @@ class ModelJsonMapperTest {
     }
 
     private static ModelJsonMapper.JsonTreeAdapter<Object> testTreeAdapter() {
-        return ModelJsonMapper.jsonTreeAdapter(value -> value == null, value -> value instanceof TreeObject,
-                value -> value instanceof List<?>, value -> value instanceof String, value -> value instanceof Boolean,
-                value -> value instanceof Integer, value -> value instanceof BigDecimal, value -> (String) value,
-                value -> (Boolean) value, value -> (Integer) value, value -> (BigDecimal) value,
-                value -> ((TreeObject) value).values().entrySet().stream()
-                        .map(entry -> Map.entry(entry.getKey(), (Object) entry.getValue())).toList(),
-                value -> ((List<?>) value).stream().map(item -> (Object) item).toList());
+        return ModelJsonMapper.jsonTreeAdapter(Objects::isNull, TreeObject.class::isInstance,
+                value -> value instanceof List<?>, String.class::isInstance, Boolean.class::isInstance,
+                Integer.class::isInstance, BigDecimal.class::isInstance, String.class::cast, Boolean.class::cast,
+                Integer.class::cast, BigDecimal.class::cast,
+                value -> ((TreeObject) value).values().entrySet().stream().<Map.Entry<String, Object>>map(
+                        entry -> new AbstractMap.SimpleImmutableEntry<>(entry.getKey(), (Object) entry.getValue()))
+                        .toList(),
+                value -> ((List<?>) value).stream().map(Object.class::cast).toList());
     }
 
     private record SinglePropertyFixture(String name) {
@@ -127,6 +135,38 @@ class ModelJsonMapperTest {
                 .isEqualTo(Map.of("key", "value"));
         assertThat(ModelJsonMapper.toNeutralJsonValue(List.of("one", "two"), testTreeAdapter()))
                 .isEqualTo(List.of("one", "two"));
+    }
+
+    @Test
+    void recursivelyFreezesAddOnRecordAndNeutralTreeCollections() {
+        Map<String, Object> nested = new LinkedHashMap<>();
+        nested.put("nullable", null);
+        List<Object> items = new ArrayList<>();
+        items.add(null);
+        items.add(new LinkedHashMap<>(Map.of("name", "value")));
+        nested.put("items", items);
+        Map<String, Object> source = new LinkedHashMap<>();
+        source.put("values", nested);
+
+        TreeObject converted = (TreeObject) ModelJsonMapper.fromJsonRecord(source, TreeObject.class,
+                ModelJsonMapperTest::convertValue);
+        assertThat(converted.values().keySet()).containsExactly("nullable", "items");
+        nested.put("late", "change");
+        assertThat(converted.values().keySet()).containsExactly("nullable", "items");
+        assertThat(converted.values()).containsEntry("nullable", null);
+        assertThat((List<?>) converted.values().get("items")).hasSize(2);
+        Map<String, Object> values = converted.values();
+        assertThatThrownBy(() -> values.put("late", "value")).isInstanceOf(UnsupportedOperationException.class);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> neutral = (Map<String, Object>) ModelJsonMapper
+                .toNeutralJsonValue(new TreeObject(Map.of("nullable", "value")), testTreeAdapter());
+        assertThatThrownBy(() -> neutral.put("later", "value")).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void serializesProtocolEnumsUsingTheirWireValue() {
+        assertThat(ModelJsonMapper.toJsonValue(Membership.KNOCK)).isEqualTo("knock");
+        assertThat(ModelJsonMapper.toJsonValue(Direction.FORWARD)).isEqualTo("f");
     }
 
     @Test
@@ -327,7 +367,7 @@ class ModelJsonMapperTest {
                 .isEqualTo(Map.of("rooms", List.of(new RoomId("!one:example.org"), new RoomId("!two:example.org"))));
         Map<String, Object> eventContent = new LinkedHashMap<>();
         Map<String, Object> nestedEventContent = new LinkedHashMap<>();
-        nestedEventContent.put("nested", java.util.Arrays.asList(1, true, null));
+        nestedEventContent.put("nested", Arrays.asList(1, true, null));
         eventContent.put("later", nestedEventContent);
         Object convertedEvent = ModelJsonMapper.fromJsonValue(Map.of("content", eventContent),
                 EventContentFixture.class, fallback);

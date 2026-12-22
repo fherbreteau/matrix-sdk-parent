@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
 /**
@@ -15,4 +16,9 @@ import java.util.Map;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#mimage m.image
  */
 public record ThumbnailInfo(Integer h, String mimetype, Long size, Integer w, Map<String, Object> otherProperties) {
+    /** Creates a ThumbnailInfo value. */
+    public ThumbnailInfo {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
+
 }

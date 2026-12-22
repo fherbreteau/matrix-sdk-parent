@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.time.Duration;
@@ -29,6 +30,8 @@ public record KeysQueryRequest(Map<UserId, List<DeviceId>> deviceKeys, Duration 
      * @throws NullPointerException if {@code deviceKeys} is {@code null}
      */
     public KeysQueryRequest {
+        deviceKeys = ModelValues.immutableValue(deviceKeys);
+
         requireNonNull(deviceKeys);
     }
 }

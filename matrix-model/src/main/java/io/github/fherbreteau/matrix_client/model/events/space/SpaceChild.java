@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.space;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.List;
 import java.util.Map;
 
@@ -50,6 +51,9 @@ public record SpaceChild(String order, Boolean suggested, List<String> via, Map<
      * @throws NullPointerException if {@code via} is {@code null}
      */
     public SpaceChild {
+        via = ModelValues.immutableValue(via);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         via = via == null ? List.of() : List.copyOf(via);
     }
 

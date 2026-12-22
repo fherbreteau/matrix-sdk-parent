@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -53,6 +54,9 @@ public record NoticeMessage(String body, String format, String formattedBody, Me
      * @throws IllegalArgumentException if {@code msgtype} is not {@value #MSGTYPE}
      */
     public NoticeMessage {
+        mNewContent = ModelValues.immutableValue(mNewContent);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(body);
         if (!MSGTYPE.equals(msgtype)) {
             throw new IllegalArgumentException("msgtype must be " + MSGTYPE + ": " + msgtype);

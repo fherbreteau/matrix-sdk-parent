@@ -25,6 +25,7 @@ import io.github.fherbreteau.matrix_client.core.codec.ModelJsonMapper;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
@@ -232,7 +233,7 @@ public final class Jackson3JsonCodec implements JsonCodec {
             throw new IllegalArgumentException("Expected an enum identifier string");
         String value = node.textValue();
         for (Object constant : targetClass.getEnumConstants()) {
-            if (((Enum<?>) constant).toString().equals(value))
+            if (((ProtocolEnumValue) constant).wireValue().equals(value))
                 return constant;
         }
         throw new IllegalArgumentException(UNKNOWN_ENUM_VALUE);

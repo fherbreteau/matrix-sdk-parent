@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.thirdparty;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -29,6 +30,8 @@ public record ThirdPartyLocation(RoomAlias alias, String protocol, Map<String, O
      * @throws NullPointerException if any argument is {@code null}
      */
     public ThirdPartyLocation {
+        fields = ModelValues.immutableValue(fields);
+
         requireNonNull(alias);
         requireNonNull(protocol);
         requireNonNull(fields);

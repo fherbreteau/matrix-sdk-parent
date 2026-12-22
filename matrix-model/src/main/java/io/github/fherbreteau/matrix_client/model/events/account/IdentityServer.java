@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.account;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.net.URI;
@@ -24,6 +25,10 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#notes-on-identity-servers Notes on identity servers
  */
 public record IdentityServer(BaseUrl baseUrl, Map<String, Object> otherProperties) implements EventContent {
+    /** Creates a IdentityServer value. */
+    public IdentityServer {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.identity_server";

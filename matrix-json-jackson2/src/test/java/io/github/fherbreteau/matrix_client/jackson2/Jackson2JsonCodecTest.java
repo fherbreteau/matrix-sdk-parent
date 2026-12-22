@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.ServiceLoader;
 import java.util.UUID;
 
@@ -24,6 +25,7 @@ import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.Membership;
+import io.github.fherbreteau.matrix_client.model.presence.Presence;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.call.CallCandidates;
 import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
@@ -294,6 +296,19 @@ class Jackson2JsonCodecTest {
                 .isThrownBy(() -> codec.deserialize("{\"a\":1,\"a\":2}", mapTypeRef));
     }
 
+    @Test
+    void serializesAndDeserializesProtocolEnumWireTokens() {
+        assertThat(codec.serialize(Membership.KNOCK)).isEqualTo("\"knock\"");
+        assertThat(codec.serialize(Direction.FORWARD)).isEqualTo("\"f\"");
+        assertThat(codec.deserialize("\"knock\"", Membership.class)).isEqualTo(Membership.KNOCK);
+        assertThat(codec.deserialize("\"f\"", Direction.class)).isEqualTo(Direction.FORWARD);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"KNOCK\"", Membership.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"forward\"", Direction.class));
+        assertThat(codec.deserialize("\"offline\"", Presence.class)).isEqualTo(Presence.OFFLINE);
+    }
+
     @SuppressWarnings("unchecked")
     @Test
     void convertsNestedArraysAndParameterizedCollections() {
@@ -303,7 +318,7 @@ class Jackson2JsonCodecTest {
         })).containsExactly(1, 2);
         TypeRef<List<Integer>> type = new TypeRef<>() {
         };
-        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[null]", type));
+        assertThat(codec.deserialize("[null]", type)).containsExactly((Integer) null);
         assertThat(codec.deserialize("{\"one\":2}", new TypeRef<Map<String, Integer>>() {
         })).containsEntry("one", 2);
         assertThat(codec.deserialize("{}", new TypeRef<Map<String, String>>() {
@@ -312,16 +327,16 @@ class Jackson2JsonCodecTest {
         })).containsEntry("1", "one");
         assertThat(codec.deserialize("{\"1\":1}", new TypeRef<Map<String, Integer>>() {
         })).containsEntry("1", 1);
-        assertThat(codec.deserialize("[1,2]", new TypeRef<java.util.Collection<Integer>>() {
+        assertThat(codec.deserialize("[1,2]", new TypeRef<Collection<Integer>>() {
         })).containsExactly(1, 2);
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<List<Integer>>() {
-                }));
+        TypeRef<List<Integer>> listType = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", listType));
         assertThat(codec.deserialize("[]", new TypeRef<java.util.Collection<Integer>>() {
         })).isEmpty();
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.Collection<Integer>>() {
-                }));
+        TypeRef<Collection<Integer>> collectionType = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", collectionType));
         assertThat(codec.deserialize("[1,2]", List.class)).containsExactly(1, 2);
         Map<String, Object> nested = codec.deserialize("{\"nested\":[1,true,null]}", Map.class);
         assertThat(nested.get("nested")).isInstanceOf(List.class);

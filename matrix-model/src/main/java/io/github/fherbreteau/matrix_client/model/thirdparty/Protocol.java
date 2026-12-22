@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.thirdparty;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.net.URI;
@@ -38,6 +39,11 @@ public record Protocol(List<String> userFields, List<String> locationFields, URI
      * @throws NullPointerException if any argument is {@code null}
      */
     public Protocol {
+        userFields = ModelValues.immutableValue(userFields);
+        locationFields = ModelValues.immutableValue(locationFields);
+        fieldTypes = ModelValues.immutableValue(fieldTypes);
+        instances = ModelValues.immutableValue(instances);
+
         requireNonNull(userFields);
         requireNonNull(locationFields);
         requireNonNull(icon);
@@ -96,6 +102,8 @@ public record Protocol(List<String> userFields, List<String> locationFields, URI
          * @throws NullPointerException if {@code desc}, {@code fields} or {@code networkId} is {@code null}
          */
         public ProtocolInstance {
+            fields = ModelValues.immutableValue(fields);
+
             requireNonNull(desc);
             requireNonNull(fields);
             requireNonNull(networkId);

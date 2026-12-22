@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -37,6 +38,9 @@ public record CrossSigningSelfSigning(Map<String, SecretEncryptedData> encrypted
      * @throws NullPointerException if {@code encrypted} is {@code null}
      */
     public CrossSigningSelfSigning {
+        encrypted = ModelValues.immutableValue(encrypted);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(encrypted);
     }
 

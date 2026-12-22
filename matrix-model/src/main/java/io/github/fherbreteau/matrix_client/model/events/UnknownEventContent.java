@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -24,6 +25,8 @@ public record UnknownEventContent(String type, Map<String, Object> content) impl
      * @throws NullPointerException if {@code type} or {@code content} is {@code null}
      */
     public UnknownEventContent {
+        content = ModelValues.immutableValue(content);
+
         requireNonNull(type);
         requireNonNull(content);
     }

@@ -1,5 +1,8 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
+
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -36,6 +39,8 @@ public record HistoryVisibility(Visibility historyVisibility, Map<String, Object
      * @throws NullPointerException if {@code historyVisibility} is {@code null}
      */
     public HistoryVisibility {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(historyVisibility);
     }
 
@@ -55,23 +60,40 @@ public record HistoryVisibility(Visibility historyVisibility, Map<String, Object
      *
      * @spec https://spec.matrix.org/v1.19/client-server-api/#mroomhistory_visibility m.room.history_visibility
      */
-    public enum Visibility {
+    public enum Visibility implements ProtocolEnumValue {
         /**
          * Joined members see the events from the point they were invited onwards, until their membership becomes
          * something other than {@code invite} or {@code join} ({@code invited}).
          */
-        INVITED,
+        INVITED("invited"),
         /**
          * Joined members see the events from the point they joined onwards, until their membership becomes something
          * other than {@code join} ({@code joined}).
          */
-        JOINED,
+        JOINED("joined"),
         /** Joined members see every event, including those sent before they joined ({@code shared}). */
-        SHARED,
+        SHARED("shared"),
         /**
          * Any authenticated user, including guests and users who never joined the room, can see the events
          * ({@code world_readable}).
          */
-        WORLD_READABLE
+        WORLD_READABLE("world_readable");
+
+        private final String wireValue;
+
+        Visibility(String wireValue) {
+            this.wireValue = wireValue;
+        }
+
+        /**
+         * Returns the exact protocol token.
+         *
+         * @return the protocol token
+         */
+        @Override
+        public String wireValue() {
+            return wireValue;
+        }
+
     }
 }

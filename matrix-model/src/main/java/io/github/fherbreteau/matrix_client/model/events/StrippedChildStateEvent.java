@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -34,6 +35,8 @@ public record StrippedChildStateEvent(Map<String, Object> content, Instant origi
      *                                  {@code type} is {@code null}
      */
     public StrippedChildStateEvent {
+        content = ModelValues.immutableValue(content);
+
         requireNonNull(content);
         requireNonNull(originServerTs);
         requireNonNull(sender);

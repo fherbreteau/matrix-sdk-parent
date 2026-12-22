@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.call;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.time.Duration;
@@ -57,6 +58,9 @@ public record CallInvite(String callId, UserId invitee, Duration lifetime, Sessi
      *                                  {@code null}
      */
     public CallInvite {
+        sdpStreamMetadata = ModelValues.immutableValue(sdpStreamMetadata);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(callId);
         requireNonNull(lifetime);
         requireNonNull(offer);

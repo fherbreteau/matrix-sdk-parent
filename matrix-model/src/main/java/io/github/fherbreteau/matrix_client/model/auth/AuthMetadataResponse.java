@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.auth;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.net.URI;
 import java.util.List;
 
@@ -38,4 +39,14 @@ public record AuthMetadataResponse(List<String> accountManagementActionsSupporte
         List<String> grantTypesSupported, URI issuer, List<String> promptValuesSupported, URI registrationEndpoint,
         List<String> responseModesSupported, List<String> responseTypesSupported, URI revocationEndpoint,
         URI tokenEndpoint) {
+    /** Creates a AuthMetadataResponse value. */
+    public AuthMetadataResponse {
+        accountManagementActionsSupported = ModelValues.immutableValue(accountManagementActionsSupported);
+        codeChallengeMethodsSupported = ModelValues.immutableValue(codeChallengeMethodsSupported);
+        grantTypesSupported = ModelValues.immutableValue(grantTypesSupported);
+        promptValuesSupported = ModelValues.immutableValue(promptValuesSupported);
+        responseModesSupported = ModelValues.immutableValue(responseModesSupported);
+        responseTypesSupported = ModelValues.immutableValue(responseTypesSupported);
+    }
+
 }

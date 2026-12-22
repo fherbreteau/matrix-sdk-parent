@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.room.alias;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.List;
 
 import io.github.fherbreteau.matrix_client.model.RoomId;
@@ -14,4 +15,9 @@ import io.github.fherbreteau.matrix_client.model.RoomId;
  *       /_matrix/client/v3/directory/room/{roomAlias}
  */
 public record ResolveRoomAliasResponse(RoomId roomId, List<String> servers) {
+    /** Creates a ResolveRoomAliasResponse value. */
+    public ResolveRoomAliasResponse {
+        servers = ModelValues.immutableValue(servers);
+    }
+
 }

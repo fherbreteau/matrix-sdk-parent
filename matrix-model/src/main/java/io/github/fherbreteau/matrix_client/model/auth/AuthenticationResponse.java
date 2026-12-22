@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.auth;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
@@ -42,6 +43,10 @@ public record AuthenticationResponse(List<String> completed, String errcode, Str
      * @throws NullPointerException if {@code flows} is {@code null}
      */
     public AuthenticationResponse {
+        completed = ModelValues.immutableValue(completed);
+        flows = ModelValues.immutableValue(flows);
+        params = ModelValues.immutableValue(params);
+
         requireNonNull(flows);
     }
 
@@ -63,6 +68,8 @@ public record AuthenticationResponse(List<String> completed, String errcode, Str
          * @throws NullPointerException if {@code stages} is {@code null}
          */
         public FlowInformation {
+            stages = ModelValues.immutableValue(stages);
+
             requireNonNull(stages);
         }
     }

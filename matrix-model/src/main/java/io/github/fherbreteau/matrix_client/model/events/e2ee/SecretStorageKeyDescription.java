@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -60,6 +61,8 @@ public record SecretStorageKeyDescription(String algorithm, String iv, String ma
      * @throws NullPointerException if {@code algorithm} is {@code null}
      */
     public SecretStorageKeyDescription {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(algorithm);
     }
 
@@ -106,6 +109,8 @@ public record SecretStorageKeyDescription(String algorithm, String iv, String ma
          * @throws NullPointerException if {@code algorithm} is {@code null}
          */
         public Passphrase {
+            otherProperties = ModelValues.immutableValue(otherProperties);
+
             requireNonNull(algorithm);
         }
     }

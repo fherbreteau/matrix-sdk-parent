@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.push;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.time.Instant;
@@ -27,6 +28,8 @@ public record NotificationsResponse(String nextToken, List<Notification> notific
      * @throws NullPointerException if {@code notifications} is {@code null}
      */
     public NotificationsResponse {
+        notifications = ModelValues.immutableValue(notifications);
+
         requireNonNull(notifications);
     }
 
@@ -57,6 +60,8 @@ public record NotificationsResponse(String nextToken, List<Notification> notific
          * @throws NullPointerException if {@code actions}, {@code event}, {@code roomId} or {@code ts} is {@code null}
          */
         public Notification {
+            actions = ModelValues.immutableValue(actions);
+
             requireNonNull(actions);
             requireNonNull(event);
             requireNonNull(roomId);

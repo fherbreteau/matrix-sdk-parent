@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.relation;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.EventId;
@@ -32,6 +33,10 @@ import io.github.fherbreteau.matrix_client.model.EventId;
  */
 public record RelatesTo(EventId eventId, Boolean isFallingBack, String key, InReplyTo mInReplyTo, String relType,
         Map<String, Object> otherProperties) {
+    /** Creates a RelatesTo value. */
+    public RelatesTo {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** Relationship type of an annotation, such as a reaction. */
     public static final String ANNOTATION = "m.annotation";

@@ -82,6 +82,10 @@ class GsonJsonCodecTest {
                 .isInstanceOf(IdentityServer.BaseUrl.NoIdentityServer.class);
         assertThat(codec.deserialize("null", PushValue.class)).isInstanceOf(PushValue.NullValue.class);
         assertThat(codec.deserialize("\"join\"", Membership.class)).isEqualTo(Membership.JOIN);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("1", Membership.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("true", Membership.class));
         assertThat(codec.deserialize("1", CallVersion.class)).isEqualTo(new CallVersion.IntegerVersion(1));
         assertThat(codec.deserialize("[\"a\",\"b\"]", String[].class)).containsExactly("a", "b");
         assertThat(codec.deserialize("{\"a\":[1,2]}", new TypeRef<Map<String, List<Integer>>>() {

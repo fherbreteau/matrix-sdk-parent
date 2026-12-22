@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.verification;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.time.Instant;
@@ -79,6 +80,9 @@ public record VerificationRequest(DeviceId fromDevice, List<String> methods, Ins
      * @throws NullPointerException if {@code fromDevice} or {@code methods} is {@code null}
      */
     public VerificationRequest {
+        methods = ModelValues.immutableValue(methods);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(fromDevice);
         requireNonNull(methods);
     }

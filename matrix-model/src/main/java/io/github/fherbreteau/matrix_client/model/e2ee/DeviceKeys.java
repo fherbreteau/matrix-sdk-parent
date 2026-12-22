@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
@@ -37,6 +38,10 @@ public record DeviceKeys(UserId userId, DeviceId deviceId, List<String> algorith
      * @throws NullPointerException if any component is {@code null}
      */
     public DeviceKeys {
+        algorithms = ModelValues.immutableValue(algorithms);
+        keys = ModelValues.immutableValue(keys);
+        signatures = ModelValues.immutableValue(signatures);
+
         requireNonNull(userId);
         requireNonNull(deviceId);
         requireNonNull(algorithms);

@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.verification;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -92,6 +93,8 @@ public record VerificationCancel(String code, RelatesTo mRelatesTo, String reaso
      * @throws NullPointerException if {@code code} or {@code reason} is {@code null}
      */
     public VerificationCancel {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(code);
         requireNonNull(reason);
     }

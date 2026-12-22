@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.net.URI;
@@ -51,6 +52,9 @@ public record LocationMessage(String body, URI geoUri, LocationInfo info, Mentio
      * @throws IllegalArgumentException if {@code msgtype} is not {@value #MSGTYPE}
      */
     public LocationMessage {
+        mNewContent = ModelValues.immutableValue(mNewContent);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(body);
         requireNonNull(geoUri);
         if (!MSGTYPE.equals(msgtype)) {

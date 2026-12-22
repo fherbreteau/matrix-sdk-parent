@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
 /**
@@ -22,4 +23,9 @@ import java.util.Map;
  *       m.secret_storage.v1.aes-hmac-sha2 encrypted data
  */
 public record SecretEncryptedData(String ciphertext, String iv, String mac, Map<String, Object> otherProperties) {
+    /** Creates a SecretEncryptedData value. */
+    public SecretEncryptedData {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
+
 }

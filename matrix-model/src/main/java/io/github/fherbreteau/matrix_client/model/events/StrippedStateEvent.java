@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -28,6 +29,8 @@ public record StrippedStateEvent(Map<String, Object> content, UserId sender, Str
      * @throws NullPointerException if {@code content}, {@code sender}, {@code stateKey} or {@code type} is {@code null}
      */
     public StrippedStateEvent {
+        content = ModelValues.immutableValue(content);
+
         requireNonNull(content);
         requireNonNull(sender);
         requireNonNull(stateKey);

@@ -27,7 +27,7 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
-import io.github.fherbreteau.matrix_client.model.presence.Presence;
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 
 /** JSON-B implementation of the SDK JSON codec SPI. */
 public final class JsonbJsonCodec implements JsonCodec {
@@ -114,6 +114,8 @@ public final class JsonbJsonCodec implements JsonCodec {
             return value;
         if (value instanceof java.net.URI || value instanceof java.time.Instant)
             return value.toString();
+        if (value instanceof ProtocolEnumValue enumeration)
+            return enumeration.wireValue();
         if (value instanceof Enum<?> enumeration)
             return enumeration.toString();
         if (value.getClass().isRecord()) {
@@ -206,16 +208,12 @@ public final class JsonbJsonCodec implements JsonCodec {
     }
 
     private Object convertEnum(JsonValue node, Class<?> target) {
-        String text = ((JsonString) node).getString();
+        if (!(node instanceof JsonString string))
+            throw new IllegalArgumentException("Expected an enum identifier string");
+        String text = string.getString();
         for (Object constant : target.getEnumConstants()) {
-            if (constant.toString().equals(text))
+            if (((ProtocolEnumValue) constant).wireValue().equals(text))
                 return constant;
-        }
-        if (target == Presence.class) {
-            for (Presence presence : Presence.values()) {
-                if (presence.name().equalsIgnoreCase(text))
-                    return presence;
-            }
         }
         throw new IllegalArgumentException("Unknown enum value");
     }

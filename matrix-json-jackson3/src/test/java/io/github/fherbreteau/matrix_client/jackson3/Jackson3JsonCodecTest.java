@@ -276,7 +276,7 @@ class Jackson3Jackson3JsonCodecTest {
         })).containsExactly(1, 2);
         TypeRef<List<Integer>> type = new TypeRef<>() {
         };
-        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[null]", type));
+        assertThat(codec.deserialize("[null]", type)).containsExactly((Integer) null);
         assertThat(codec.deserialize("{\"one\":2}", new TypeRef<Map<String, Integer>>() {
         })).containsEntry("one", 2);
         Map<String, Object> nested = codec.deserialize("{\"nested\":[1,true,null]}", Map.class);

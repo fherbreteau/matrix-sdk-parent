@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.room;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.List;
 
 import io.github.fherbreteau.matrix_client.model.RoomId;
@@ -16,4 +17,9 @@ import io.github.fherbreteau.matrix_client.model.RoomId;
  * @matrix.added v1.19
  */
 public record MutualRoomsResponse(int count, List<RoomId> joined, String nextBatch) {
+    /** Creates a MutualRoomsResponse value. */
+    public MutualRoomsResponse {
+        joined = ModelValues.immutableValue(joined);
+    }
+
 }

@@ -15,7 +15,11 @@ import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
+import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
+import io.github.fherbreteau.matrix_client.model.Membership;
+import io.github.fherbreteau.matrix_client.model.room.Direction;
+import io.github.fherbreteau.matrix_client.model.account.RequestTokenResponse;
 
 /** Reusable behavioral contract for JSON codec implementations. */
 public abstract class JsonCodecContractTest {
@@ -123,6 +127,41 @@ public abstract class JsonCodecContractTest {
 
         assertThat(codec().serializeToBytes(value, JsonSerializationMode.REQUEST)).containsExactly(
                 codec().serialize(value, JsonSerializationMode.REQUEST).getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void serializesExplicitClosedEnumWireTokens() {
+        assertThat(codec().serialize(Membership.KNOCK)).isEqualTo("\"knock\"");
+        assertThat(codec().serialize(Direction.FORWARD)).isEqualTo("\"f\"");
+    }
+
+    @Test
+    void deserializesExplicitClosedEnumWireTokensAndRejectsUnknownValues() {
+        JsonCodec codec = codec();
+        assertThat(codec.deserialize("\"knock\"", Membership.class)).isEqualTo(Membership.KNOCK);
+        assertThat(codec.deserialize("\"f\"", Direction.class)).isEqualTo(Direction.FORWARD);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"mystery\"", Membership.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"forward\"", Direction.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("1", Membership.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("true", Direction.class));
+    }
+
+    @Test
+    void publicRecordComponentsAndSerializedShapeRequireExplicitReview() {
+        assertThat(RequestTokenResponse.class.getRecordComponents()).extracting("name").containsExactly("sid",
+                "submitUrl");
+        assertThat(RequestTokenResponse.class.getDeclaredConstructors())
+                .anyMatch(constructor -> constructor.getParameterTypes().length == 2);
+
+        RequestTokenResponse response = new RequestTokenResponse("session", null);
+        String json = codec().serialize(response);
+
+        assertThat(json).isEqualTo("{\"sid\":\"session\",\"submit_url\":null}");
+        assertThat(codec().deserialize(json, RequestTokenResponse.class)).isEqualTo(response);
     }
 
     @Test

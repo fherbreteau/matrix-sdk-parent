@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
@@ -36,6 +37,8 @@ public record SecretSend(String requestId, String secret, Map<String, Object> ot
      * @throws NullPointerException if {@code requestId} or {@code secret} is {@code null}
      */
     public SecretSend {
+        otherProperties = ModelValues.immutableValue(otherProperties);
+
         requireNonNull(requestId);
         requireNonNull(secret);
     }

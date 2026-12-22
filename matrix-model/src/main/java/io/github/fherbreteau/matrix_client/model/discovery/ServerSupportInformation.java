@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.discovery;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.net.URI;
@@ -17,6 +18,10 @@ import io.github.fherbreteau.matrix_client.model.UserId;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#getwell-knownmatrixsupport GET /.well-known/matrix/support
  */
 public record ServerSupportInformation(List<Contact> contacts, URI supportPage) {
+    /** Creates a ServerSupportInformation value. */
+    public ServerSupportInformation {
+        contacts = ModelValues.immutableValue(contacts);
+    }
 
     /**
      * Way to contact an administrator of the homeserver. At least one of {@code emailAddress} and {@code matrixId} is

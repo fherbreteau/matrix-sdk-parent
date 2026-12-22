@@ -1,5 +1,8 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
+
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +31,11 @@ import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
  */
 public record ImagePack(Map<String, ImagePackImage> images, ImagePackMeta pack, Map<String, Object> otherProperties)
         implements StateEventContent {
+    /** Creates a ImagePack value. */
+    public ImagePack {
+        images = ModelValues.immutableValue(images);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.image_pack";
@@ -77,6 +85,11 @@ public record ImagePack(Map<String, ImagePackImage> images, ImagePackMeta pack, 
      * @matrix.added v1.19
      */
     public record ImagePackMeta(String attribution, URI avatarUrl, String displayName, List<Usage> usage) {
+        /** Creates a ImagePackMeta value. */
+        public ImagePackMeta {
+            usage = ModelValues.immutableValue(usage);
+        }
+
     }
 
     /**
@@ -85,10 +98,27 @@ public record ImagePack(Map<String, ImagePackImage> images, ImagePackMeta pack, 
      * @spec https://spec.matrix.org/v1.19/client-server-api/#mroomimage_pack m.room.image_pack
      * @matrix.added v1.19
      */
-    public enum Usage {
+    public enum Usage implements ProtocolEnumValue {
         /** Images intended to be sent inline in messages ({@code emoticon}). */
-        EMOTICON,
+        EMOTICON("emoticon"),
         /** Images intended to be sent as standalone {@code m.sticker} events ({@code sticker}). */
-        STICKER
+        STICKER("sticker");
+
+        private final String wireValue;
+
+        Usage(String wireValue) {
+            this.wireValue = wireValue;
+        }
+
+        /**
+         * Returns the exact protocol token.
+         *
+         * @return the protocol token
+         */
+        @Override
+        public String wireValue() {
+            return wireValue;
+        }
+
     }
 }

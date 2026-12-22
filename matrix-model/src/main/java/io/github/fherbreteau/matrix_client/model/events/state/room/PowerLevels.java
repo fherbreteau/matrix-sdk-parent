@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.UserId;
@@ -51,6 +52,12 @@ import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 public record PowerLevels(Long ban, Map<String, Long> events, Long eventsDefault, Long invite, Long kick,
         Notifications notifications, Long redact, Long stateDefault, Map<UserId, Long> users, Long usersDefault,
         Map<String, Object> otherProperties) implements StateEventContent {
+    /** Creates a PowerLevels value. */
+    public PowerLevels {
+        events = ModelValues.immutableValue(events);
+        users = ModelValues.immutableValue(users);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.room.power_levels";
@@ -80,5 +87,10 @@ public record PowerLevels(Long ban, Map<String, Long> events, Long eventsDefault
      * @spec https://spec.matrix.org/v1.19/client-server-api/#mroompower_levels m.room.power_levels
      */
     public record Notifications(Integer room, Map<String, Integer> otherProperties) {
+        /** Creates a Notifications value. */
+        public Notifications {
+            otherProperties = ModelValues.immutableValue(otherProperties);
+        }
+
     }
 }

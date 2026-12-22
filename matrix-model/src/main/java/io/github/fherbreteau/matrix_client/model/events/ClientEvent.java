@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.time.Duration;
@@ -49,6 +50,8 @@ public record ClientEvent(Map<String, Object> content, EventId eventId, Instant 
      *                                  {@code sender} or {@code type} is {@code null}
      */
     public ClientEvent {
+        content = ModelValues.immutableValue(content);
+
         requireNonNull(content);
         requireNonNull(eventId);
         requireNonNull(originServerTs);
@@ -106,5 +109,11 @@ public record ClientEvent(Map<String, Object> content, EventId eventId, Instant 
     public record UnsignedData(Duration age, Membership membership, Map<String, Object> prevContent,
             ClientEvent redactedBecause, EventId replacesState, String transactionId,
             Map<String, Object> otherProperties) {
+        /** Creates a UnsignedData value. */
+        public UnsignedData {
+            prevContent = ModelValues.immutableValue(prevContent);
+            otherProperties = ModelValues.immutableValue(otherProperties);
+        }
+
     }
 }

@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.capabilities;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.List;
 import java.util.Map;
 
@@ -44,6 +45,10 @@ public record CapabilitiesResponse(Capabilities capabilities) {
             BooleanCapability changePassword, BooleanCapability forgetForcedUponLeave, BooleanCapability getLoginToken,
             ProfileFieldsCapability profileFields, RoomVersionsCapability roomVersions, BooleanCapability setAvatarUrl,
             BooleanCapability setDisplayname, Map<String, Object> otherProperties) {
+        /** Creates a Capabilities value. */
+        public Capabilities {
+            otherProperties = ModelValues.immutableValue(otherProperties);
+        }
 
         /**
          * Capability that is either enabled or disabled.
@@ -78,6 +83,12 @@ public record CapabilitiesResponse(Capabilities capabilities) {
          * @matrix.added v1.16
          */
         public record ProfileFieldsCapability(List<String> allowed, List<String> disallowed, boolean enabled) {
+            /** Creates a ProfileFieldsCapability value. */
+            public ProfileFieldsCapability {
+                allowed = ModelValues.immutableValue(allowed);
+                disallowed = ModelValues.immutableValue(disallowed);
+            }
+
         }
 
         /**
@@ -89,6 +100,11 @@ public record CapabilitiesResponse(Capabilities capabilities) {
          * @spec https://spec.matrix.org/v1.19/client-server-api/#mroom_versions-capability m.room_versions capability
          */
         public record RoomVersionsCapability(Map<String, String> available, String defaultVersion) {
+            /** Creates a RoomVersionsCapability value. */
+            public RoomVersionsCapability {
+                available = ModelValues.immutableValue(available);
+            }
+
         }
     }
 

@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.e2ee;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
@@ -29,6 +30,14 @@ import io.github.fherbreteau.matrix_client.model.UserId;
 public record KeysQueryResponse(Map<String, Map<String, Object>> failures,
         Map<UserId, Map<DeviceId, DeviceInformation>> deviceKeys, Map<UserId, CrossSigningKey> masterKeys,
         Map<UserId, CrossSigningKey> selfSigningKeys, Map<UserId, CrossSigningKey> userSigningKeys) {
+    /** Creates a KeysQueryResponse value. */
+    public KeysQueryResponse {
+        failures = ModelValues.immutableValue(failures);
+        deviceKeys = ModelValues.immutableValue(deviceKeys);
+        masterKeys = ModelValues.immutableValue(masterKeys);
+        selfSigningKeys = ModelValues.immutableValue(selfSigningKeys);
+        userSigningKeys = ModelValues.immutableValue(userSigningKeys);
+    }
 
     /**
      * Identity keys of a device, as uploaded by the device, with the unsigned data added by the servers.
@@ -58,6 +67,10 @@ public record KeysQueryResponse(Map<String, Map<String, Object>> failures,
          * @throws NullPointerException if any component other than {@code unsigned} is {@code null}
          */
         public DeviceInformation {
+            algorithms = ModelValues.immutableValue(algorithms);
+            keys = ModelValues.immutableValue(keys);
+            signatures = ModelValues.immutableValue(signatures);
+
             requireNonNull(userId);
             requireNonNull(deviceId);
             requireNonNull(algorithms);

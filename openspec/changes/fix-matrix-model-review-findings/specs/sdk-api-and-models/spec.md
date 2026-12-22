@@ -3,11 +3,11 @@
 ## ADDED Requirements
 
 ### Requirement: Recognized model records expose recursively immutable collection values
-The SDK MUST defensively copy and recursively expose collection-valued components of recognized model records as immutable lists, sets, and maps. Copies MUST preserve map iteration order and JSON null elements/values. This applies to SDK records and registered add-on event-content records.
+The SDK MUST defensively copy and recursively expose collection-valued components of SDK model records as immutable lists, sets, and maps at SDK decoding and conversion boundaries. Copies MUST preserve map iteration order and JSON null elements/values. For registered add-on event-content records, the SDK MUST defensively copy and expose the collections through SDK conversions; it does not require add-on authors' record constructors to enforce immutability for instances they construct directly. Add-on authors SHOULD follow the same defensive-copy convention where practical.
 
-#### Scenario: Model receives mutable nested collection input
-- **WHEN** a recognized model record is constructed with mutable nested collections
-- **THEN** its exposed collection graph is immutable and later input mutation does not change the record
+#### Scenario: SDK decodes a model with mutable nested collection input
+- **WHEN** the SDK decodes a recognized SDK or registered add-on model record with mutable nested collections
+- **THEN** the returned model exposes an immutable collection graph and later input mutation does not change the returned value
 
 #### Scenario: Model collection contains null values
 - **WHEN** a recognized model collection contains null elements or values

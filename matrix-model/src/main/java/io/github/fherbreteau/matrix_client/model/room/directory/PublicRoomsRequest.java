@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.room.directory;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.List;
 
 /**
@@ -31,5 +32,10 @@ public record PublicRoomsRequest(Filter filter, Boolean includeAllNetworks, Inte
      *       Filter
      */
     public record Filter(String genericSearchTerm, List<String> roomTypes) {
+        /** Creates a Filter value. */
+        public Filter {
+            roomTypes = ModelValues.immutableValue(roomTypes);
+        }
+
     }
 }

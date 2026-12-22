@@ -13,11 +13,15 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.ModelValues;
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.state.room.ServerAcl;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
@@ -69,6 +73,16 @@ public final class RawEventContentConverter {
                 }
                 return Collections.unmodifiableList(result);
             }
+            if (raw == Set.class) {
+                if (!(value instanceof Collection<?> input)) {
+                    throw new IllegalArgumentException("Expected a collection");
+                }
+                Set<Object> result = new LinkedHashSet<>();
+                for (Object item : input) {
+                    result.add(convertValue(item, arguments[0]));
+                }
+                return Collections.unmodifiableSet(result);
+            }
             if (raw == Map.class) {
                 if (!(value instanceof Map<?, ?> input)) {
                     throw new IllegalArgumentException("Expected a map");
@@ -78,7 +92,7 @@ public final class RawEventContentConverter {
                     result.put(convertValue(entry.getKey(), arguments[0]),
                             convertValue(entry.getValue(), arguments[1]));
                 }
-                return result;
+                return ModelValues.immutableMap(result);
             }
         }
         if (!(target instanceof Class<?> type)) {
@@ -92,7 +106,16 @@ public final class RawEventContentConverter {
             return null;
         }
         if (type == Object.class) {
-            return value;
+            return ModelValues.immutableCopy(value);
+        }
+        if (type == Map.class && value instanceof Map<?, ?> map) {
+            return ModelValues.immutableCopy(map);
+        }
+        if (type == List.class && value instanceof List<?> list) {
+            return ModelValues.immutableCopy(list);
+        }
+        if (type == Set.class && value instanceof Collection<?> collection) {
+            return ModelValues.immutableCopy(new LinkedHashSet<>(collection));
         }
         if (type == IdentityServer.BaseUrl.class && value instanceof String string) {
             return nested(type, "Url", URI.create(string));
@@ -130,7 +153,7 @@ public final class RawEventContentConverter {
         }
         if (type.isInstance(value) && !type.isRecord() && !type.isEnum() && !type.isSealed() && type != URI.class
                 && type != Instant.class && type != Duration.class) {
-            return value;
+            return ModelValues.immutableCopy(value);
         }
         if (type == String.class) {
             if (!(value instanceof String))
@@ -179,14 +202,8 @@ public final class RawEventContentConverter {
         if (type.isEnum()) {
             String identifier = asString(value);
             for (Object constant : type.getEnumConstants()) {
-                try {
-                    if (type.getMethod("toJsonValue").invoke(constant).equals(identifier)) {
-                        return constant;
-                    }
-                } catch (ReflectiveOperationException ignored) {
-                    if (constant.toString().equals(identifier)) {
-                        return constant;
-                    }
+                if (constant instanceof ProtocolEnumValue protocolEnum && protocolEnum.wireValue().equals(identifier)) {
+                    return constant;
                 }
             }
             throw new IllegalArgumentException("Unknown enum identifier");
@@ -256,7 +273,7 @@ public final class RawEventContentConverter {
         }
         values.forEach((key, value) -> {
             if (key instanceof String stringKey && !knownNames.containsKey(stringKey))
-                extras.put(stringKey, value);
+                extras.put(stringKey, ModelValues.immutableCopy(value));
         });
         for (RecordComponent component : components) {
             if (component.getName().equals(OTHER_PROPERTIES) || component.getName().equals(OTHER)) {

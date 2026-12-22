@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.events.account;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.List;
 import java.util.Map;
 
@@ -23,6 +24,11 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#direct-messaging Direct Messaging
  */
 public record Direct(Map<UserId, List<RoomId>> rooms, Map<String, Object> otherProperties) implements EventContent {
+    /** Creates a Direct value. */
+    public Direct {
+        rooms = ModelValues.immutableValue(rooms);
+        otherProperties = ModelValues.immutableValue(otherProperties);
+    }
 
     /** The event type of this content: {@value}. */
     public static final String TYPE = "m.direct";

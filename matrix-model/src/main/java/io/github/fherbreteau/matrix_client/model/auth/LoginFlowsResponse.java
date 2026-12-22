@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.model.auth;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.net.URI;
@@ -12,6 +13,10 @@ import java.util.List;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3login GET /_matrix/client/v3/login
  */
 public record LoginFlowsResponse(List<LoginFlow> flows) {
+    /** Creates a LoginFlowsResponse value. */
+    public LoginFlowsResponse {
+        flows = ModelValues.immutableValue(flows);
+    }
 
     /**
      * Login type supported by the homeserver. The fields specific to one login type are {@code null} for the others.
@@ -44,6 +49,8 @@ public record LoginFlowsResponse(List<LoginFlow> flows) {
          * @throws NullPointerException if {@code type} is {@code null}
          */
         public LoginFlow {
+            identityProviders = ModelValues.immutableValue(identityProviders);
+
             requireNonNull(type);
         }
     }

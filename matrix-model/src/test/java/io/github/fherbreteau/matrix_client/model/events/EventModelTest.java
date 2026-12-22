@@ -85,7 +85,8 @@ class EventModelTest {
     void unknownEventContentRetainsItsType() {
         UnknownEventContent unknown = new UnknownEventContent("com.example.custom", CONTENT);
         assertThat(unknown.eventType()).isEqualTo("com.example.custom");
-        assertThat(unknown.content()).isSameAs(CONTENT);
+        assertThat(unknown.content()).isEqualTo(CONTENT);
+        assertThat(unknown.content()).isNotSameAs(CONTENT);
     }
 
     private static ClientEvent event(String stateKey, ClientEvent.UnsignedData unsigned) {
