@@ -1,6 +1,6 @@
 # Shared JSON model mapping across codec providers
 
-Status: **partially implemented; Jackson 2 and Jackson 3 use `ModelJsonMapper`, Gson and JSON-B adoption and Sonar duplication reduction remain open**
+Status: **implemented for all four providers (Jackson 2/3, Gson, JSON-B); Sonar duplication reduction remains open**
 Scope: `matrix-core` model-to-neutral-JSON mapping and Jackson provider deduplication; follow-up adoption by Gson and JSON-B
 
 ## Context
@@ -55,9 +55,9 @@ This is a common SDK mapping utility, not a codec SPI and not an extension point
 5. Re-run the PR Sonar analysis. The target is to remove Jackson2/Jackson3 clone blocks without excluding files or suppressing duplication rules; other quality-gate conditions must continue to pass. **Still open:** PR #29 previously measured new-code coverage at 83.4%, while duplicate-line density remained 10.2% (threshold below 3%). The shared conversion refactor has not yet been validated against the updated quality gate.
 5. After #29 lands, consider separate follow-up PRs for Gson and JSON-B to adopt the utility. Their providers should not change merely because the helper exists; adoption must be covered by each provider's own tests and TCK and must preserve each library's current behavior.
 
-## Why Gson and JSON-B adoption is follow-up work
+## Gson and JSON-B adoption status
 
-PR #29 only changes `matrix-core`, Jackson 2, and Jackson 3. The shared helper is intended to be available to the other providers, but **Gson and JSON-B are not using it yet**. Their current parsing trees, union handling, and value coercion have provider-specific behavior that needs independent compatibility work.
+PR #29 changed `matrix-core`, Jackson 2, and Jackson 3. **Gson and JSON-B now also use `ModelJsonMapper`** for wire-name mapping and model-to-neutral-tree serialization (PR #54), while retaining their native parsing, tree traversal, and scalar conversion.
 
 When those providers are updated, each should delegate only the shared model conventions and retain its native parsing/conversion adapter. Do not make #30 or #31 depend on this helper before #29 has merged into their base branch; after merge, create follow-up changes that run the provider's module verification, shared TCK, and coverage gate. No behavior change should be inferred merely from the helper being present in `matrix-core`.
 
@@ -79,4 +79,4 @@ For the Jackson change series, run:
 ./mvnw -pl matrix-json-jackson2 -am verify
 ```
 
-The implementation is complete for the Jackson providers only when these checks pass and the PR quality gate confirms the duplication density is below its configured threshold. Gson and JSON-B adoption is follow-up work, not part of the Jackson completion claim.
+The implementation is complete for all four providers when these checks pass and the PR quality gate confirms the duplication density is below its configured threshold.
