@@ -80,3 +80,54 @@ Before a public model record's components change, the SDK MUST assess source, bi
 #### Scenario: Optional field is added to a public record
 - **WHEN** a new optional protocol field is considered for an existing public record
 - **THEN** the change documents its constructor, accessor, equality, binary, and wire-shape impact and selects a compatible extension strategy
+
+### Requirement: Event models preserve raw ordered content for lazy conversion
+Event models MUST retain raw event content as ordered JSON-compatible maps and provide typed content conversion on demand without making response decoding fail for unknown or invalid content.
+
+#### Scenario: Application requests typed content for a registered valid event
+- **WHEN** an application requests content conversion for a registered event type with valid content
+- **THEN** the event mapper returns the registered model type
+
+#### Scenario: Application requests typed content for unknown or invalid event content
+- **WHEN** the event type is unknown or content cannot be mapped to the registered type
+- **THEN** the mapper returns an unknown-content value containing the original type and raw content
+
+### Requirement: Event content and raw event trees are recursively immutable
+Typed SDK and registered add-on `EventContent` values MUST expose collection components as recursively immutable defensive copies. Raw event trees and `UnknownEventContent` MUST also expose recursively immutable maps/lists while preserving map insertion order and JSON nulls.
+
+#### Scenario: Typed event content includes nested collections
+- **WHEN** a registered event is converted from raw content containing nested lists or maps
+- **THEN** its typed collection graph is immutable, preserves order and nulls, and is independent from later mutation of source data
+
+#### Scenario: Unknown event content contains nested collections
+- **WHEN** content cannot be mapped and is returned as `UnknownEventContent`
+- **THEN** the raw map and nested collections are immutable while preserving insertion order and null values
+
+### Requirement: Event type extensions reject duplicate registrations
+The SDK MUST allow event type contributions through the documented extension mechanism and MUST reject duplicate event type registrations deterministically.
+
+#### Scenario: Add-on contributes a unique event type
+- **WHEN** an add-on registers an event type not already registered
+- **THEN** the mapper makes the type available for on-demand conversion
+
+#### Scenario: Add-on contributes a duplicate event type
+- **WHEN** a contribution duplicates a built-in or previously registered event type
+- **THEN** client construction fails deterministically with the documented SDK error
+
+### Requirement: SDK exceptions expose stable codes and response status at the correct hierarchy level
+Every SDK failure MUST be catchable as a `MatrixException` with a code and message; only exceptions representing homeserver HTTP error responses expose an HTTP status through `ResponseMatrixException`.
+
+#### Scenario: Application handles a local SDK failure
+- **WHEN** a transport, codec, or locally detected SDK failure is thrown
+- **THEN** it is a `MatrixException` with an SDK code and no HTTP status
+
+#### Scenario: Application handles a homeserver error response
+- **WHEN** the homeserver returns an error response
+- **THEN** core throws a `ResponseMatrixException` subtype carrying the HTTP status and response Matrix code when present
+
+### Requirement: Exception names use the MatrixException suffix
+Public SDK exceptions MUST use names ending in `MatrixException`.
+
+#### Scenario: Application references a UIA exception
+- **WHEN** a public UIA-required exception is exposed
+- **THEN** its name follows the `*MatrixException` convention and retains the response status through the response exception hierarchy

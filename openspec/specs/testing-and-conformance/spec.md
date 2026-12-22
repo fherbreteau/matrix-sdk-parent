@@ -52,3 +52,10 @@ The project MUST include compatibility checks for public model record constructo
 #### Scenario: Public record component changes
 - **WHEN** a public record component is added, removed, or changed
 - **THEN** compatibility tests expose the source/binary and serialized-shape impact for review
+
+### Requirement: Codec TCK verifies cross-provider event mapping parity
+The shared codec TCK MUST validate event raw-map ordering, null preservation, raw-tree immutability, model wire-name mapping, extra-property behavior, and consistent event conversion outcomes across all supported providers. Model record immutability MUST be validated by model and event-mapper contract tests.
+
+#### Scenario: Providers run shared event-content contracts
+- **WHEN** each supported codec runs the shared event-content TCK
+- **THEN** all providers satisfy the same ordered raw-content and conversion behavior for shared fixtures

@@ -59,3 +59,32 @@ JSON codecs MUST fail explicitly and consistently when decoding an unknown value
 #### Scenario: Server returns a value not in the SDK enum
 - **WHEN** a codec decodes a token not defined by the closed enum
 - **THEN** decoding fails through the documented codec error contract
+
+### Requirement: JSON providers share model wire-name, extra-property, and immutable raw-tree behavior
+All supported JSON providers MUST exhibit the same model wire-name mapping and `otherProperties` flattening/capture behavior. Raw event trees exposed by the SDK MUST be recursively immutable while preserving map order and JSON null values.
+
+#### Scenario: Model contains an exceptional wire name and extra properties
+- **WHEN** a model's JSON key differs from the default naming convention and contains extra properties
+- **THEN** every supported codec reads and writes the same wire names and preserves the extra properties
+
+### Requirement: Event content conversion has consistent known and unknown outcomes
+JSON providers and the core event mapper MUST preserve raw event content and produce consistent typed conversion outcomes for known, unknown, invalid, redacted, and discriminator-based content.
+
+#### Scenario: Known event content is valid
+- **WHEN** registered event content matches its model
+- **THEN** on-demand conversion returns the registered model
+
+#### Scenario: Event type is unknown or known content is invalid
+- **WHEN** content has an unknown event type or cannot satisfy its registered model
+- **THEN** the mapper retains the type and raw content as unknown content without failing response decoding
+
+### Requirement: JSON codec failures use the shared codec exception contract
+A JSON codec MUST report blocking serialization and parsing failures as `CodecMatrixException`, using an appropriate SDK or Matrix error code and preserving the cause without including sensitive payload contents in the message.
+
+#### Scenario: Serialization cannot represent a value
+- **WHEN** a value cannot be serialized under the selected mode
+- **THEN** the codec throws `CodecMatrixException` with the applicable code and original cause
+
+#### Scenario: Response JSON cannot be parsed or mapped
+- **WHEN** JSON is malformed or cannot be mapped to the requested model
+- **THEN** the codec throws `CodecMatrixException` with an SDK bad-response code and original cause
