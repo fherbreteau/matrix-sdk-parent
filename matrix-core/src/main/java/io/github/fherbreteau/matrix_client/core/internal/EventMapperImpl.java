@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.logging.Logger;
 
-import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventMapper;
@@ -35,15 +34,19 @@ public class EventMapperImpl implements EventMapper, EventRegister {
 
     private final RawEventContentConverter converter = new RawEventContentConverter();
 
-    EventMapperImpl(JsonCodec codec) {
-        this(codec, true);
+    EventMapperImpl() {
+        this(true);
     }
 
-    EventMapperImpl(JsonCodec codec, boolean registerSdkMappings) {
+    EventMapperImpl(boolean registerSdkMappings) {
+        this(registerSdkMappings, Thread.currentThread().getContextClassLoader());
+    }
+
+    EventMapperImpl(boolean registerSdkMappings, ClassLoader classLoader) {
         if (registerSdkMappings) {
             SdkEventTypeProvider.registerMappings(this);
         }
-        ServiceLoader.load(EventTypeProvider.class).stream().map(ServiceLoader.Provider::get)
+        ServiceLoader.load(EventTypeProvider.class, classLoader).stream().map(ServiceLoader.Provider::get)
                 .filter(provider -> !(provider instanceof SdkEventTypeProvider))
                 .forEach(provider -> provider.register(this));
     }
@@ -98,7 +101,8 @@ public class EventMapperImpl implements EventMapper, EventRegister {
     public EventContent map(String type, Map<String, Object> content) {
         if (type.startsWith(SecretStorageKeyDescription.TYPE_PREFIX)) {
             try {
-                return new UnknownEventContent(type, content);
+                SecretStorageKeyDescription description = converter.convert(content, SecretStorageKeyDescription.class);
+                return new PrefixedEventContent(type, description);
             } catch (RuntimeException exception) {
                 return unknown(type, content, exception);
             }
@@ -140,5 +144,14 @@ public class EventMapperImpl implements EventMapper, EventRegister {
             LOGGER.warning("Could not map event content for type '" + type + "': " + exception.getMessage());
         }
         return new UnknownEventContent(type, content);
+    }
+
+    /**
+     * Returns an unmodifiable view of the registry for inspection.
+     *
+     * @return the registered event types
+     */
+    Map<String, Class<? extends EventContent>> registeredEventTypes() {
+        return java.util.Collections.unmodifiableMap(typeToEventMap);
     }
 }

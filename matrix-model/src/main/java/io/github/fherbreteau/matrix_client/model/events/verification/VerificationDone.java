@@ -1,8 +1,8 @@
 package io.github.fherbreteau.matrix_client.model.events.verification;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
@@ -23,7 +23,7 @@ public record VerificationDone(RelatesTo mRelatesTo, String transactionId, Map<S
         implements EventContent {
     /** Creates a VerificationDone value. */
     public VerificationDone {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

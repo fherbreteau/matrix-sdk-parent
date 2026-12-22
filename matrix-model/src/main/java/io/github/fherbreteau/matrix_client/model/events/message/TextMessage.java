@@ -1,10 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.Mentions;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
@@ -53,13 +53,12 @@ public record TextMessage(String body, String format, String formattedBody, Ment
      * @throws IllegalArgumentException if {@code msgtype} is not {@value #MSGTYPE}
      */
     public TextMessage {
-        mNewContent = ModelValues.immutableValue(mNewContent);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(body);
         if (!MSGTYPE.equals(msgtype)) {
             throw new IllegalArgumentException("msgtype must be " + MSGTYPE + ": " + msgtype);
         }
+        mNewContent = mNewContent == null ? Map.of() : ModelValues.immutableValue(mNewContent);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

@@ -1,8 +1,9 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.net.URI;
 import java.util.Map;
+
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 
 /**
  * Metadata about a generic file, the {@code info} of an {@code m.file} message.
@@ -24,7 +25,7 @@ public record FileInfo(String mimetype, Long size, EncryptedFile thumbnailFile, 
         URI thumbnailUrl, Map<String, Object> otherProperties) {
     /** Creates a FileInfo value. */
     public FileInfo {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
 }

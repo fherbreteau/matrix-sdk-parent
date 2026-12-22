@@ -27,9 +27,7 @@ public record ToDeviceEvent(Map<String, Object> content, UserId sender, String t
      * @throws NullPointerException if {@code content}, {@code sender} or {@code type} is {@code null}
      */
     public ToDeviceEvent {
-        content = ModelValues.immutableValue(content);
-
-        requireNonNull(content);
+        content = ModelValues.immutableValue(requireNonNull(content));
         requireNonNull(sender);
         requireNonNull(type);
     }

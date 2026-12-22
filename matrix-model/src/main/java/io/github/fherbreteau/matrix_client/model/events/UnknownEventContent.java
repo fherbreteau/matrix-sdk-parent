@@ -25,10 +25,8 @@ public record UnknownEventContent(String type, Map<String, Object> content) impl
      * @throws NullPointerException if {@code type} or {@code content} is {@code null}
      */
     public UnknownEventContent {
-        content = ModelValues.immutableValue(content);
-
         requireNonNull(type);
-        requireNonNull(content);
+        content = ModelValues.immutableValue(requireNonNull(content));
     }
 
     /**

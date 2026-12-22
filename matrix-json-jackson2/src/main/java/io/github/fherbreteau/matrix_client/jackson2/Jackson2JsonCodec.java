@@ -1,9 +1,13 @@
 package io.github.fherbreteau.matrix_client.jackson2;
 
 import java.io.IOException;
+import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -22,8 +26,8 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 
 import io.github.fherbreteau.matrix_client.core.codec.CanonicalJsonWriter;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.codec.ModelJsonMapper;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
+import io.github.fherbreteau.matrix_client.core.codec.ModelJsonMapper;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
@@ -31,10 +35,6 @@ import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
-import java.lang.reflect.Array;
-import java.lang.reflect.InvocationTargetException;
-import java.math.BigDecimal;
-import java.math.BigInteger;
 
 /**
  * Jackson 2 implementation of the SDK's JSON codec SPI.

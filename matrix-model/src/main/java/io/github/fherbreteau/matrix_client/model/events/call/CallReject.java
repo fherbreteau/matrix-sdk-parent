@@ -1,10 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events.call;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
@@ -40,11 +40,10 @@ public record CallReject(String callId, String partyId, CallVersion version, Map
      * @throws NullPointerException if {@code callId}, {@code partyId} or {@code version} is {@code null}
      */
     public CallReject {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(callId);
         requireNonNull(partyId);
         requireNonNull(version);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

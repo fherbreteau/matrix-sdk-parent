@@ -1,10 +1,9 @@
 package io.github.fherbreteau.matrix_client.jsonb;
 
 import java.io.StringReader;
-import java.lang.reflect.Type;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
-import java.lang.reflect.Array;
+import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -12,6 +11,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import io.github.fherbreteau.matrix_client.core.codec.CanonicalJsonWriter;
+import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
+import io.github.fherbreteau.matrix_client.core.codec.ModelJsonMapper;
+import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
+import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonNumber;
@@ -21,13 +27,6 @@ import jakarta.json.JsonValue;
 import jakarta.json.bind.Jsonb;
 import jakarta.json.bind.JsonbBuilder;
 import jakarta.json.bind.JsonbConfig;
-
-import io.github.fherbreteau.matrix_client.core.codec.CanonicalJsonWriter;
-import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
-import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
-import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
-import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 
 /** JSON-B implementation of the SDK JSON codec SPI. */
 public final class JsonbJsonCodec implements JsonCodec {
@@ -110,50 +109,7 @@ public final class JsonbJsonCodec implements JsonCodec {
     }
 
     private Object normalize(Object value) {
-        if (value == null || value instanceof String || value instanceof Number || value instanceof Boolean)
-            return value;
-        if (value instanceof java.net.URI || value instanceof java.time.Instant)
-            return value.toString();
-        if (value instanceof ProtocolEnumValue enumeration)
-            return enumeration.wireValue();
-        if (value instanceof Enum<?> enumeration)
-            return enumeration.toString();
-        if (value.getClass().isRecord()) {
-            Map<String, Object> result = new LinkedHashMap<>();
-            Map<?, ?> extraProperties = Map.of();
-            for (var component : value.getClass().getRecordComponents()) {
-                try {
-                    Object fieldValue = component.getAccessor().invoke(value);
-                    if (component.getName().equals(OTHER_PROPERTIES) || component.getName().equals(OTHER)) {
-                        if (fieldValue instanceof Map<?, ?> map)
-                            extraProperties = map;
-                    } else {
-                        result.put(wireName(component.getName()), normalize(fieldValue));
-                    }
-                } catch (ReflectiveOperationException exception) {
-                    throw new IllegalArgumentException(exception);
-                }
-            }
-            extraProperties.forEach((key, item) -> result.put((String) key, normalize(item)));
-            return result;
-        }
-        if (value instanceof Map<?, ?> map) {
-            Map<String, Object> result = new LinkedHashMap<>();
-            map.forEach((key, item) -> result.put((String) key, normalize(item)));
-            return result;
-        }
-        if (value instanceof Iterable<?> iterable) {
-            List<Object> result = new ArrayList<>();
-            iterable.forEach(item -> result.add(normalize(item)));
-            return result;
-        }
-        if (value.getClass().isArray()) {
-            List<Object> result = new ArrayList<>();
-            for (int index = 0; index < Array.getLength(value); index++)
-                result.add(normalize(Array.get(value, index)));
-            return result;
-        }
-        throw new IllegalArgumentException("Unsupported JSON value type: " + value.getClass().getName());
+        return ModelJsonMapper.toJsonValue(value);
     }
 
     private Object convert(JsonValue node, Type type) throws ReflectiveOperationException {
@@ -225,6 +181,7 @@ public final class JsonbJsonCodec implements JsonCodec {
         return jsonb.fromJson(node.toString(), target);
     }
 
+    @SuppressWarnings("java:S3011")
     private Object convertRecord(JsonObject object, Class<?> target) throws ReflectiveOperationException {
         var components = target.getRecordComponents();
         Class<?>[] parameterTypes = new Class<?>[components.length];
@@ -235,7 +192,9 @@ public final class JsonbJsonCodec implements JsonCodec {
             parameterTypes[index] = component.getType();
             if (isExtras(component.getName()))
                 continue;
-            String wire = wireName(component.getName());
+            String wire = ModelJsonMapper.explicitWireName(component.getName());
+            if (wire == null)
+                wire = ModelJsonMapper.toWireName(component.getName());
             JsonValue field = object.get(wire);
             if (field == null)
                 field = object.get(component.getName());
@@ -262,14 +221,13 @@ public final class JsonbJsonCodec implements JsonCodec {
 
     private boolean isKnownProperty(String key, RecordComponent[] components) {
         for (var component : components) {
-            if (key.equals(wireName(component.getName())) || key.equals(component.getName()))
+            String wire = ModelJsonMapper.explicitWireName(component.getName());
+            if (wire == null)
+                wire = ModelJsonMapper.toWireName(component.getName());
+            if (key.equals(wire) || key.equals(component.getName()))
                 return true;
         }
         return false;
-    }
-
-    private static String wireName(String name) {
-        return name.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(java.util.Locale.ROOT);
     }
 
     private Object toJavaValue(JsonValue value) {

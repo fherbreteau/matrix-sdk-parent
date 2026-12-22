@@ -1,7 +1,8 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
+
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 
 /**
  * Metadata about a thumbnail image.
@@ -18,7 +19,7 @@ import java.util.Map;
 public record ThumbnailInfo(Integer h, String mimetype, Long size, Integer w, Map<String, Object> otherProperties) {
     /** Creates a ThumbnailInfo value. */
     public ThumbnailInfo {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
 }

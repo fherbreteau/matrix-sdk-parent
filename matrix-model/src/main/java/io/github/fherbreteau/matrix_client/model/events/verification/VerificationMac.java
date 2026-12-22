@@ -1,10 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events.verification;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.e2ee.KeyId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
@@ -49,11 +49,9 @@ public record VerificationMac(String keys, RelatesTo mRelatesTo, Map<KeyId, Stri
      * @throws NullPointerException if {@code keys} or {@code mac} is {@code null}
      */
     public VerificationMac {
-        mac = ModelValues.immutableValue(mac);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(keys);
-        requireNonNull(mac);
+        mac = ModelValues.immutableValue(requireNonNull(mac));
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

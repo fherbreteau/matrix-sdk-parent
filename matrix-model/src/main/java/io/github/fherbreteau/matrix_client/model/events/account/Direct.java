@@ -27,7 +27,7 @@ public record Direct(Map<UserId, List<RoomId>> rooms, Map<String, Object> otherP
     /** Creates a Direct value. */
     public Direct {
         rooms = ModelValues.immutableValue(rooms);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

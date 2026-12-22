@@ -1,8 +1,8 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
@@ -56,7 +56,7 @@ public record PowerLevels(Long ban, Map<String, Long> events, Long eventsDefault
     public PowerLevels {
         events = ModelValues.immutableValue(events);
         users = ModelValues.immutableValue(users);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

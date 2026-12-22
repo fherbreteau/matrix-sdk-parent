@@ -29,9 +29,7 @@ public record StrippedStateEvent(Map<String, Object> content, UserId sender, Str
      * @throws NullPointerException if {@code content}, {@code sender}, {@code stateKey} or {@code type} is {@code null}
      */
     public StrippedStateEvent {
-        content = ModelValues.immutableValue(content);
-
-        requireNonNull(content);
+        content = ModelValues.immutableValue(requireNonNull(content));
         requireNonNull(sender);
         requireNonNull(stateKey);
         requireNonNull(type);

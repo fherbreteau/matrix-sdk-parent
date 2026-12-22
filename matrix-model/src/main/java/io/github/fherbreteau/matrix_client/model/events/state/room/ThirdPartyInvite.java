@@ -1,12 +1,12 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
@@ -50,12 +50,11 @@ public record ThirdPartyInvite(String displayName, URI keyValidityUrl, String pu
      * @throws NullPointerException if {@code displayName}, {@code keyValidityUrl} or {@code publicKey} is {@code null}
      */
     public ThirdPartyInvite {
-        publicKeys = ModelValues.immutableValue(publicKeys);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(displayName);
         requireNonNull(keyValidityUrl);
         requireNonNull(publicKey);
+        publicKeys = ModelValues.immutableValue(publicKeys);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

@@ -1,11 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.verification;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -47,9 +47,8 @@ public record UnknownVerificationStart(DeviceId fromDevice, RelatesTo mRelatesTo
      * @throws NullPointerException if {@code fromDevice} or {@code method} is {@code null}
      */
     public UnknownVerificationStart {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(fromDevice);
         requireNonNull(method);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 }

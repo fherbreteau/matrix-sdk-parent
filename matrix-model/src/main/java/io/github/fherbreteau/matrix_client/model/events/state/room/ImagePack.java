@@ -1,12 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
-import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
-
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.message.ImageInfo;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
@@ -34,7 +33,7 @@ public record ImagePack(Map<String, ImagePackImage> images, ImagePackMeta pack, 
     /** Creates a ImagePack value. */
     public ImagePack {
         images = ModelValues.immutableValue(images);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

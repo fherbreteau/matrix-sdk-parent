@@ -30,7 +30,7 @@ public record Receipt(Map<EventId, EventReceipts> receipts, Map<String, Object> 
     /** Creates a Receipt value. */
     public Receipt {
         receipts = ModelValues.immutableValue(receipts);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

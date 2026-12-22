@@ -28,6 +28,7 @@ import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.room.Direction;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
+import io.github.fherbreteau.matrix_client.model.events.message.UnknownRoomMessage;
 import io.github.fherbreteau.matrix_client.model.events.space.SpaceChild;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
 
@@ -530,5 +531,38 @@ class ModelJsonMapperTest {
         assertThat(ModelJsonMapper.explicitWireName("mReadPrivate")).isEqualTo("m.read.private");
         assertThat(ModelJsonMapper.explicitWireName("_default")).isEqualTo("default");
         assertThat(ModelJsonMapper.explicitWireName("other")).isNull();
+    }
+
+    @Test
+    void coversCompleteWireNameMappingChecklist() {
+        // camelCase to snake_case
+        assertThat(ModelJsonMapper.toWireName("displayName")).isEqualTo("display_name");
+        assertThat(ModelJsonMapper.toWireName("avatarUrl")).isEqualTo("avatar_url");
+        assertThat(ModelJsonMapper.toWireName("originServerTs")).isEqualTo("origin_server_ts");
+        // punctuated and prefixed names kept as-is
+        assertThat(ModelJsonMapper.toWireName("m_room")).isEqualTo("m_room");
+        assertThat(ModelJsonMapper.toWireName("userid")).isEqualTo("userid");
+        assertThat(ModelJsonMapper.toWireName("sdpMLineIndex")).isEqualTo("sdpMLineIndex");
+        // explicit exceptions
+        assertThat(ModelJsonMapper.explicitWireName("homeServer")).isEqualTo("m.homeserver");
+        assertThat(ModelJsonMapper.explicitWireName("identityServer")).isEqualTo("m.identity_server");
+        assertThat(ModelJsonMapper.explicitWireName("matrixImageSize")).isEqualTo("matrix:image:size");
+        assertThat(ModelJsonMapper.explicitWireName("ogImage")).isEqualTo("og:image");
+        assertThat(ModelJsonMapper.explicitWireName("mFullyRead")).isEqualTo("m.fully_read");
+        assertThat(ModelJsonMapper.explicitWireName("mRead")).isEqualTo("m.read");
+        assertThat(ModelJsonMapper.explicitWireName("mReadPrivate")).isEqualTo("m.read.private");
+        assertThat(ModelJsonMapper.explicitWireName("_default")).isEqualTo("default");
+    }
+
+    @Test
+    void handlesDiscriminatorAndPrefixEventTypeCases() {
+        // Discriminator-based dispatch is handled by EventMapperImpl; here we verify the mapper
+        // converts the fallback records used for unknown discriminator values.
+        Map<String, Object> unknownMessage = new LinkedHashMap<>();
+        unknownMessage.put("msgtype", "com.example.unknown");
+        unknownMessage.put("body", "hi");
+        Object converted = ModelJsonMapper.fromJsonValue(unknownMessage, UnknownRoomMessage.class,
+                (value, type) -> value);
+        assertThat(converted).isInstanceOf(UnknownRoomMessage.class);
     }
 }

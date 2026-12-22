@@ -1,8 +1,9 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.net.URI;
 import java.util.Map;
+
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 
 /**
  * Metadata about an avatar image, the {@code info} of an {@code m.room.avatar} event.
@@ -22,7 +23,7 @@ public record AvatarInfo(Integer h, String mimetype, Long size, ThumbnailInfo th
         Integer w, Map<String, Object> otherProperties) {
     /** Creates a AvatarInfo value. */
     public AvatarInfo {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
 }

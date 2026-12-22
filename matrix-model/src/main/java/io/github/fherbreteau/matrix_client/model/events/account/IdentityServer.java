@@ -27,7 +27,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 public record IdentityServer(BaseUrl baseUrl, Map<String, Object> otherProperties) implements EventContent {
     /** Creates a IdentityServer value. */
     public IdentityServer {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

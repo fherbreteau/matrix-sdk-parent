@@ -1,11 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.time.Duration;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 import io.github.fherbreteau.matrix_client.model.room.RoomEncryptionAlgorithm;
@@ -48,9 +48,8 @@ public record Encryption(RoomEncryptionAlgorithm algorithm, Duration rotationPer
      * @throws NullPointerException if {@code algorithm} is {@code null}
      */
     public Encryption {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(algorithm);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

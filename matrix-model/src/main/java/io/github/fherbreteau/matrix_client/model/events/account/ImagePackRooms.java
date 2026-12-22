@@ -29,7 +29,7 @@ public record ImagePackRooms(Map<RoomId, Map<String, Map<String, Object>>> rooms
     /** Creates a ImagePackRooms value. */
     public ImagePackRooms {
         rooms = ModelValues.immutableValue(rooms);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

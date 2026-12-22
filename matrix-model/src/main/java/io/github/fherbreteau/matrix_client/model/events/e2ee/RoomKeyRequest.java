@@ -1,11 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
@@ -45,11 +45,10 @@ public record RoomKeyRequest(RequestAction action, RequestedKeyInfo body, String
      * @throws NullPointerException if {@code action}, {@code requestId} or {@code requestingDeviceId} is {@code null}
      */
     public RoomKeyRequest {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(action);
         requireNonNull(requestId);
         requireNonNull(requestingDeviceId);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

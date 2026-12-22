@@ -28,7 +28,7 @@ public record RecentEmoji(List<EmojiUsage> recentEmoji, Map<String, Object> othe
     /** Creates a RecentEmoji value. */
     public RecentEmoji {
         recentEmoji = ModelValues.immutableValue(recentEmoji);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */
@@ -64,7 +64,7 @@ public record RecentEmoji(List<EmojiUsage> recentEmoji, Map<String, Object> othe
     public record EmojiUsage(String emoji, Long total, Map<String, Object> otherProperties) {
         /** Creates a EmojiUsage value. */
         public EmojiUsage {
-            otherProperties = ModelValues.immutableValue(otherProperties);
+            otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
         }
 
     }

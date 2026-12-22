@@ -1,12 +1,12 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.EventId;
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
 
@@ -39,10 +39,8 @@ public record PinnedEvents(List<EventId> pinned, Map<String, Object> otherProper
      * @throws NullPointerException if {@code pinned} is {@code null}
      */
     public PinnedEvents {
-        pinned = ModelValues.immutableValue(pinned);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
-        requireNonNull(pinned);
+        pinned = ModelValues.immutableValue(requireNonNull(pinned));
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

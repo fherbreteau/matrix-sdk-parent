@@ -1,11 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.e2ee;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
@@ -59,16 +59,14 @@ public record ForwardedRoomKey(String algorithm, List<String> forwardingCurve255
      *                                  {@code null}
      */
     public ForwardedRoomKey {
-        forwardingCurve25519KeyChain = ModelValues.immutableValue(forwardingCurve25519KeyChain);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(algorithm);
-        requireNonNull(forwardingCurve25519KeyChain);
+        forwardingCurve25519KeyChain = ModelValues.immutableValue(requireNonNull(forwardingCurve25519KeyChain));
         requireNonNull(roomId);
         requireNonNull(senderClaimedEd25519Key);
         requireNonNull(senderKey);
         requireNonNull(sessionId);
         requireNonNull(sessionKey);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**
@@ -97,7 +95,7 @@ public record ForwardedRoomKey(String algorithm, List<String> forwardingCurve255
     public record Withheld(String code, String reason, Map<String, Object> otherProperties) {
         /** Creates a Withheld value. */
         public Withheld {
-            otherProperties = ModelValues.immutableValue(otherProperties);
+            otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
         }
 
     }

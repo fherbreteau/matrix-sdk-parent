@@ -31,7 +31,7 @@ public record CallSdpStreamMetadataChanged(String callId, String partyId, Map<St
     /** Creates a CallSdpStreamMetadataChanged value. */
     public CallSdpStreamMetadataChanged {
         sdpStreamMetadata = ModelValues.immutableValue(sdpStreamMetadata);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

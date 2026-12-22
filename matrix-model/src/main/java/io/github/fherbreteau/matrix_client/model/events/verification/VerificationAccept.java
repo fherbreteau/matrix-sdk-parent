@@ -1,11 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.verification;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
@@ -64,15 +64,13 @@ public record VerificationAccept(String commitment, String hash, String keyAgree
      *                                  {@code shortAuthenticationString} is {@code null}
      */
     public VerificationAccept {
-        shortAuthenticationString = ModelValues.immutableValue(shortAuthenticationString);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(commitment);
         requireNonNull(hash);
         requireNonNull(keyAgreementProtocol);
         requireNonNull(messageAuthenticationCode);
         requireNonNull(method);
-        requireNonNull(shortAuthenticationString);
+        shortAuthenticationString = ModelValues.immutableValue(requireNonNull(shortAuthenticationString));
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

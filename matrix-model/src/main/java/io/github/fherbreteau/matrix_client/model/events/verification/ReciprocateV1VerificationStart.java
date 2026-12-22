@@ -1,11 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.verification;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -48,13 +48,12 @@ public record ReciprocateV1VerificationStart(DeviceId fromDevice, RelatesTo mRel
      * @throws IllegalArgumentException if {@code method} is not {@value #METHOD_NAME}
      */
     public ReciprocateV1VerificationStart {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(fromDevice);
         if (!METHOD_NAME.equals(method)) {
             throw new IllegalArgumentException("method must be " + METHOD_NAME + ": " + method);
         }
         requireNonNull(secret);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

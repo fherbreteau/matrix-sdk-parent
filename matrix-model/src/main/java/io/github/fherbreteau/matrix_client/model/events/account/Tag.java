@@ -24,7 +24,7 @@ public record Tag(Map<String, TagInfo> tags, Map<String, Object> otherProperties
     /** Creates a Tag value. */
     public Tag {
         tags = ModelValues.immutableValue(tags);
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */
@@ -71,7 +71,7 @@ public record Tag(Map<String, TagInfo> tags, Map<String, Object> otherProperties
     public record TagInfo(Double order, Map<String, Object> otherProperties) {
         /** Creates a TagInfo value. */
         public TagInfo {
-            otherProperties = ModelValues.immutableValue(otherProperties);
+            otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
         }
 
     }

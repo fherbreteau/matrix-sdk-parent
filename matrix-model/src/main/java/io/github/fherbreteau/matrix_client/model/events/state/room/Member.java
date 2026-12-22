@@ -1,12 +1,12 @@
 package io.github.fherbreteau.matrix_client.model.events.state.room;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.net.URI;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.Membership;
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.e2ee.KeyId;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
@@ -69,9 +69,8 @@ public record Member(URI avatarUrl, String displayname, Boolean isDirect, UserId
      * @throws NullPointerException if {@code membership} is {@code null}
      */
     public Member {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(membership);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

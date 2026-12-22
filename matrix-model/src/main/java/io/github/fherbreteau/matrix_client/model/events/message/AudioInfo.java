@@ -1,8 +1,9 @@
 package io.github.fherbreteau.matrix_client.model.events.message;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.time.Duration;
 import java.util.Map;
+
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 
 /**
  * Metadata about an audio clip, the {@code info} of an {@code m.audio} message.
@@ -17,7 +18,7 @@ import java.util.Map;
 public record AudioInfo(Duration duration, String mimetype, Long size, Map<String, Object> otherProperties) {
     /** Creates a AudioInfo value. */
     public AudioInfo {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
 }

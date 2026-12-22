@@ -1,12 +1,12 @@
 package io.github.fherbreteau.matrix_client.model.events.verification;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 import io.github.fherbreteau.matrix_client.model.events.relation.RelatesTo;
 
@@ -66,20 +66,15 @@ public record SasV1VerificationStart(DeviceId fromDevice, List<String> hashes, L
      * @throws IllegalArgumentException if {@code method} is not {@value #METHOD_NAME}
      */
     public SasV1VerificationStart {
-        hashes = ModelValues.immutableValue(hashes);
-        keyAgreementProtocols = ModelValues.immutableValue(keyAgreementProtocols);
-        messageAuthenticationCodes = ModelValues.immutableValue(messageAuthenticationCodes);
-        shortAuthenticationString = ModelValues.immutableValue(shortAuthenticationString);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(fromDevice);
-        requireNonNull(hashes);
-        requireNonNull(keyAgreementProtocols);
-        requireNonNull(messageAuthenticationCodes);
+        hashes = ModelValues.immutableValue(requireNonNull(hashes));
+        keyAgreementProtocols = ModelValues.immutableValue(requireNonNull(keyAgreementProtocols));
+        messageAuthenticationCodes = ModelValues.immutableValue(requireNonNull(messageAuthenticationCodes));
         if (!METHOD_NAME.equals(method)) {
             throw new IllegalArgumentException("method must be " + METHOD_NAME + ": " + method);
         }
-        requireNonNull(shortAuthenticationString);
+        shortAuthenticationString = ModelValues.immutableValue(requireNonNull(shortAuthenticationString));
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

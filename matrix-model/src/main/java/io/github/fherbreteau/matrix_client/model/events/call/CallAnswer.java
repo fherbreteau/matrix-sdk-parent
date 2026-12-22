@@ -1,10 +1,10 @@
 package io.github.fherbreteau.matrix_client.model.events.call;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
@@ -48,12 +48,11 @@ public record CallAnswer(SessionDescription answer, String callId, String partyI
      * @throws NullPointerException if {@code answer}, {@code callId} or {@code version} is {@code null}
      */
     public CallAnswer {
-        sdpStreamMetadata = ModelValues.immutableValue(sdpStreamMetadata);
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(answer);
         requireNonNull(callId);
         requireNonNull(version);
+        sdpStreamMetadata = ModelValues.immutableValue(sdpStreamMetadata);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

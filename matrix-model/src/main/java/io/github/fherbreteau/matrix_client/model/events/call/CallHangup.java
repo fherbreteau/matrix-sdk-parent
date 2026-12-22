@@ -1,12 +1,11 @@
 package io.github.fherbreteau.matrix_client.model.events.call;
 
-import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
-
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import static java.util.Objects.requireNonNull;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.model.ModelValues;
+import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
@@ -47,10 +46,9 @@ public record CallHangup(String callId, String partyId, Reason reason, CallVersi
      * @throws NullPointerException if {@code callId} or {@code version} is {@code null}
      */
     public CallHangup {
-        otherProperties = ModelValues.immutableValue(otherProperties);
-
         requireNonNull(callId);
         requireNonNull(version);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /**

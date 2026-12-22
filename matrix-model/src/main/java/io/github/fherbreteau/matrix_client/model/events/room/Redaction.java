@@ -1,9 +1,9 @@
 package io.github.fherbreteau.matrix_client.model.events.room;
 
-import io.github.fherbreteau.matrix_client.model.ModelValues;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.model.EventId;
+import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 
@@ -34,7 +34,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventRegistrar;
 public record Redaction(String reason, EventId redacts, Map<String, Object> otherProperties) implements EventContent {
     /** Creates a Redaction value. */
     public Redaction {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */

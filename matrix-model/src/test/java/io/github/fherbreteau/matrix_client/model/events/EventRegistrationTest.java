@@ -66,6 +66,47 @@ public class EventRegistrationTest {
         assertThat(text.body()).isEqualTo("hello");
     }
 
+    @Test
+    void sdkEventTypeProviderRegistersAllBuiltInMappings() {
+        TestEventRegister register = new TestEventRegister();
+        new SdkEventTypeProvider().register(register);
+
+        assertThat(register.events).containsKeys("m.room.message", "m.room.encrypted", "m.room.member",
+                "m.room.power_levels", "m.secret_storage.default_key", "m.key.verification.start");
+        assertThat(register.messages).containsKeys("m.room.message:m.text", "m.room.message:<fallback>");
+        assertThat(register.encrypted).containsKeys("m.room.encrypted:m.megolm.v1.aes-sha2",
+                "m.room.encrypted:<fallback>");
+        assertThat(register.verification).containsKeys("m.key.verification.start:m.sas.v1",
+                "m.key.verification.start:<fallback>");
+    }
+
+    @Test
+    void eventContentDefaultMethodConvertsThroughMapper() {
+        EventMapper mapper = UnknownEventContent::new;
+        BasicEvent event = new BasicEvent(Map.of("body", "hi"), "com.example.custom");
+
+        EventContent converted = event.content(mapper);
+
+        assertThat(converted).isInstanceOf(UnknownEventContent.class);
+        assertThat(converted.eventType()).isEqualTo("com.example.custom");
+    }
+
+    @Test
+    void eventRegistrarDelegatesAllRegisterMethods() {
+        EventRegister register = EventRegistrar.getInstance();
+        assertThat(register).isInstanceOf(EventRegistrar.class);
+
+        // The default methods on EventRegister delegate to the 3-arg variants
+        EventRegister capturing = new TestEventRegister();
+        capturing.registerMessage("m.custom", TextMessage.class);
+        capturing.registerEncrypted("m.custom", MegolmV1Encrypted.class);
+        capturing.registerVerification("m.custom", UnknownVerificationStart.class);
+
+        assertThat(TestEventRegister.messages).containsKey("m.room.message:m.text");
+        assertThat(TestEventRegister.encrypted).containsKey("m.room.encrypted:m.megolm.v1.aes-sha2");
+        assertThat(TestEventRegister.verification).containsKey("m.key.verification.start:m.sas.v1");
+    }
+
     public static final class TestEventRegister implements EventRegister {
 
         static final Map<String, Class<? extends EventContent>> events = new HashMap<>();

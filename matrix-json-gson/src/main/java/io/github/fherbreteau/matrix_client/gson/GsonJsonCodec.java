@@ -28,15 +28,11 @@ import com.google.gson.JsonParser;
 import io.github.fherbreteau.matrix_client.core.codec.CanonicalJsonWriter;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
+import io.github.fherbreteau.matrix_client.core.codec.ModelJsonMapper;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
-import io.github.fherbreteau.matrix_client.model.DeviceId;
-import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
-import io.github.fherbreteau.matrix_client.model.RoomId;
-import io.github.fherbreteau.matrix_client.model.RoomIdOrAlias;
-import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
@@ -310,9 +306,9 @@ public final class GsonJsonCodec implements JsonCodec {
 
     private Object convertRecordComponent(JsonObject object, java.lang.reflect.RecordComponent component,
             Set<String> consumed) throws ReflectiveOperationException {
-        String wireName = explicit(component.getName());
+        String wireName = ModelJsonMapper.explicitWireName(component.getName());
         if (wireName == null)
-            wireName = wireName(component.getName());
+            wireName = ModelJsonMapper.toWireName(component.getName());
         JsonElement field = object.has(wireName) ? object.get(wireName) : object.get(component.getName());
         if (field != null) {
             consumed.add(wireName);
@@ -356,108 +352,6 @@ public final class GsonJsonCodec implements JsonCodec {
     }
 
     private Object toJsonValue(Object v) {
-        if (v == null || v instanceof String || v instanceof Boolean || v instanceof Number)
-            return v;
-        if (v instanceof URI || v instanceof Instant)
-            return v.toString();
-        if (isIdentifier(v))
-            return v.toString();
-        if (v instanceof Duration duration)
-            return duration.toMillis();
-        if (v instanceof ProtocolEnumValue enumValue)
-            return enumValue.wireValue();
-        if (v instanceof Enum<?> enumValue)
-            return enumValue.toString();
-        if (v instanceof Map<?, ?> map)
-            return toJsonMap(map);
-        if (v instanceof Iterable<?> iterable)
-            return toJsonIterable(iterable);
-        if (v.getClass().isArray())
-            return toJsonArray(v);
-        if (v.getClass().isRecord())
-            return toJsonRecord(v);
-        throw new IllegalArgumentException("Unsupported JSON value type: " + v.getClass().getName());
-    }
-
-    private boolean isIdentifier(Object value) {
-        return value instanceof UserId || value instanceof RoomId || value instanceof EventId
-                || value instanceof DeviceId || value instanceof RoomAlias || value instanceof RoomIdOrAlias;
-    }
-
-    private Map<String, Object> toJsonMap(Map<?, ?> map) {
-        Map<String, Object> result = new LinkedHashMap<>();
-        for (var entry : map.entrySet()) {
-            if (!(entry.getKey() instanceof String key))
-                throw new IllegalArgumentException("JSON object keys must be strings");
-            result.put(key, toJsonValue(entry.getValue()));
-        }
-        return result;
-    }
-
-    private List<Object> toJsonIterable(Iterable<?> iterable) {
-        List<Object> result = new ArrayList<>();
-        iterable.forEach(item -> result.add(toJsonValue(item)));
-        return result;
-    }
-
-    private List<Object> toJsonArray(Object array) {
-        List<Object> result = new ArrayList<>();
-        for (int index = 0; index < Array.getLength(array); index++)
-            result.add(toJsonValue(Array.get(array, index)));
-        return result;
-    }
-
-    @SuppressWarnings({ "java:S3011", "unchecked" })
-    private Object toJsonRecord(Object value) {
-        var components = value.getClass().getRecordComponents();
-        try {
-            if (components.length == 1 && components[0].getType() == String.class
-                    && !components[0].getName().equals(OTHER_PROPERTIES))
-                return components[0].getAccessor().invoke(value);
-            Map<String, Object> properties = new LinkedHashMap<>();
-            Map<String, Object> extras = Map.of();
-            for (var component : components) {
-                Object componentValue = component.getAccessor().invoke(value);
-                if (isExtrasComponent(component.getName())) {
-                    if (componentValue != null)
-                        extras = (Map<String, Object>) componentValue;
-                } else {
-                    String key = explicit(component.getName());
-                    properties.put(key == null ? wireName(component.getName()) : key, toJsonValue(componentValue));
-                }
-            }
-            for (var entry : extras.entrySet())
-                properties.put(entry.getKey(), toJsonValue(entry.getValue()));
-            return properties;
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalArgumentException(exception);
-        }
-    }
-
-    private String explicit(String n) {
-        return switch (n) {
-        case "homeServer" -> "m.homeserver";
-        case "identityServer" -> "m.identity_server";
-        case "matrixImageSize" -> "matrix:image:size";
-        case "ogImage" -> "og:image";
-        case "mFullyRead" -> "m.fully_read";
-        case "mRead" -> "m.read";
-        case "mReadPrivate" -> "m.read.private";
-        case "_default" -> "default";
-        default -> null;
-        };
-    }
-
-    private String wireName(String n) {
-        if (n.startsWith("m_") || n.equals("userid") || n.equals("mTz") || n.equals("mTopic") || n.startsWith("sdp"))
-            return n;
-        StringBuilder b = new StringBuilder();
-        for (char c : n.toCharArray()) {
-            if (Character.isUpperCase(c))
-                b.append('_').append(Character.toLowerCase(c));
-            else
-                b.append(c);
-        }
-        return b.toString();
+        return ModelJsonMapper.toJsonValue(v);
     }
 }

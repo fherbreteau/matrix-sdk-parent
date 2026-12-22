@@ -29,7 +29,7 @@ public record RoomKeyBundle(EncryptedFile file, RoomId roomId, Map<String, Objec
         implements EventContent {
     /** Creates a RoomKeyBundle value. */
     public RoomKeyBundle {
-        otherProperties = ModelValues.immutableValue(otherProperties);
+        otherProperties = otherProperties == null ? Map.of() : ModelValues.immutableValue(otherProperties);
     }
 
     /** The event type of this content: {@value}. */
