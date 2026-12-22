@@ -168,7 +168,7 @@ class ModelReflectionTest {
         for (RecordComponent component : components) {
             Object value = component.getAccessor().invoke(instance);
             if (value instanceof Map<?, ?> map) {
-                assertThatThrownBy(() -> ((Map<Object, Object>) map).clear())
+                assertThatThrownBy(((Map<Object, Object>) map)::clear)
                         .as("%s.%s should be immutable", type.getSimpleName(), component.getName())
                         .isInstanceOf(UnsupportedOperationException.class);
             }

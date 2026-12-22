@@ -18,10 +18,6 @@ import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.events.state.room.Member;
 import io.github.fherbreteau.matrix_client.model.events.verification.VerificationStart;
-import io.github.fherbreteau.matrix_client.model.events.SdkEventTypeProvider;
-import io.github.fherbreteau.matrix_client.model.events.EventTypeProvider;
-import io.github.fherbreteau.matrix_client.model.events.BasicEvent;
-import io.github.fherbreteau.matrix_client.model.events.EventMapper;
 import java.util.List;
 
 public class EventRegistrationTest {
@@ -77,17 +73,16 @@ public class EventRegistrationTest {
 
         assertThat(register.events).containsKeys("m.room.message", "m.room.encrypted", "m.room.member",
                 "m.room.power_levels", "m.secret_storage.default_key", "m.key.verification.start");
-        assertThat(register.messages).containsKey("m.room.message:m.text");
-        assertThat(register.messages).containsKey("m.room.message:<fallback>");
-        assertThat(register.encrypted).containsKey("m.room.encrypted:m.megolm.v1.aes-sha2");
-        assertThat(register.encrypted).containsKey("m.room.encrypted:<fallback>");
-        assertThat(register.verification).containsKey("m.key.verification.start:m.sas.v1");
-        assertThat(register.verification).containsKey("m.key.verification.start:<fallback>");
+        assertThat(register.messages).containsKeys("m.room.message:m.text", "m.room.message:<fallback>");
+        assertThat(register.encrypted).containsKeys("m.room.encrypted:m.megolm.v1.aes-sha2",
+                "m.room.encrypted:<fallback>");
+        assertThat(register.verification).containsKeys("m.key.verification.start:m.sas.v1",
+                "m.key.verification.start:<fallback>");
     }
 
     @Test
     void eventContentDefaultMethodConvertsThroughMapper() {
-        EventMapper mapper = (type, content) -> new UnknownEventContent(type, content);
+        EventMapper mapper = UnknownEventContent::new;
         BasicEvent event = new BasicEvent(Map.of("body", "hi"), "com.example.custom");
 
         EventContent converted = event.content(mapper);

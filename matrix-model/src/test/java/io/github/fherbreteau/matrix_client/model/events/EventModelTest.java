@@ -26,7 +26,6 @@ import io.github.fherbreteau.matrix_client.model.events.message.EmoteMessage;
 import io.github.fherbreteau.matrix_client.model.events.e2ee.MegolmV1Encrypted;
 import io.github.fherbreteau.matrix_client.model.events.e2ee.OlmV1Encrypted;
 import io.github.fherbreteau.matrix_client.model.events.message.AudioMessage;
-import io.github.fherbreteau.matrix_client.model.events.message.AudioInfo;
 import io.github.fherbreteau.matrix_client.model.events.message.ImageMessage;
 import io.github.fherbreteau.matrix_client.model.events.message.VideoMessage;
 import io.github.fherbreteau.matrix_client.model.events.message.NoticeMessage;
@@ -37,9 +36,6 @@ import io.github.fherbreteau.matrix_client.model.events.verification.Reciprocate
 import io.github.fherbreteau.matrix_client.model.events.verification.SasV1VerificationStart;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import java.net.URI;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
 
 class EventModelTest {
 
@@ -201,8 +197,9 @@ class EventModelTest {
                 URI.create("mxc://example.org/abc"), null);
         assertThat(file.mNewContent()).isEmpty();
         assertThat(file.otherProperties()).isEmpty();
-        assertThatThrownBy(() -> file.otherProperties().put("x", "y"))
-                .isInstanceOf(UnsupportedOperationException.class);
+        UnsupportedOperationException putEx = catchThrowableOfType(UnsupportedOperationException.class,
+                () -> file.otherProperties().put("x", "y"));
+        assertThat(putEx).isNotNull();
 
         // Non-null raw maps are frozen
         Map<String, Object> extras = new LinkedHashMap<>();
@@ -270,15 +267,16 @@ class EventModelTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new NoticeMessage("note", null, null, null, null, null, "m.wrong", Map.of()))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(
-                () -> new LocationMessage("loc", URI.create("geo:1,2"), null, null, null, null, "m.wrong", Map.of()))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(
-                () -> new ServerNoticeMessage(null, "notice", null, null, null, null, "m.wrong", "usage", Map.of()))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new KeyVerificationRequestMessage("req", null, null, new DeviceId("dev"), List.of(),
-                null, null, null, "m.wrong", new UserId("@bob:example.org"), Map.of()))
-                .isInstanceOf(IllegalArgumentException.class);
+        IllegalArgumentException locEx = catchThrowableOfType(IllegalArgumentException.class,
+                () -> new LocationMessage("loc", URI.create("geo:1,2"), null, null, null, null, "m.wrong", Map.of()));
+        assertThat(locEx).isNotNull();
+        IllegalArgumentException snEx = catchThrowableOfType(IllegalArgumentException.class,
+                () -> new ServerNoticeMessage(null, "notice", null, null, null, null, "m.wrong", "usage", Map.of()));
+        assertThat(snEx).isNotNull();
+        IllegalArgumentException kvrEx = catchThrowableOfType(IllegalArgumentException.class,
+                () -> new KeyVerificationRequestMessage("req", null, null, new DeviceId("dev"), List.of(), null, null,
+                        null, "m.wrong", new UserId("@bob:example.org"), Map.of()));
+        assertThat(kvrEx).isNotNull();
 
         // Convenience constructors set MSGTYPE
         ImageMessage image = new ImageMessage("img", null, null, null, null, null, null, null, null, mxc, Map.of());
@@ -299,8 +297,10 @@ class EventModelTest {
 
     @Test
     void verificationStartRejectsWrongMethod() {
-        assertThatThrownBy(() -> new ReciprocateV1VerificationStart(new DeviceId("dev"), null, "m.wrong", "secret",
-                null, Map.of())).isInstanceOf(IllegalArgumentException.class);
+        IllegalArgumentException recEx = catchThrowableOfType(IllegalArgumentException.class,
+                () -> new ReciprocateV1VerificationStart(new DeviceId("dev"), null, "m.wrong", "secret", null,
+                        Map.of()));
+        assertThat(recEx).isNotNull();
         ReciprocateV1VerificationStart ok = new ReciprocateV1VerificationStart(new DeviceId("dev"), null,
                 ReciprocateV1VerificationStart.METHOD_NAME, "secret", null, Map.of());
         assertThat(ok.method()).isEqualTo(ReciprocateV1VerificationStart.METHOD_NAME);
