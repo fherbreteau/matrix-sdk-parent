@@ -27,6 +27,13 @@ import io.github.fherbreteau.matrix_client.model.events.e2ee.MegolmV1Encrypted;
 import io.github.fherbreteau.matrix_client.model.events.e2ee.OlmV1Encrypted;
 import io.github.fherbreteau.matrix_client.model.events.message.AudioMessage;
 import io.github.fherbreteau.matrix_client.model.events.message.AudioInfo;
+import io.github.fherbreteau.matrix_client.model.events.message.ImageMessage;
+import io.github.fherbreteau.matrix_client.model.events.message.VideoMessage;
+import io.github.fherbreteau.matrix_client.model.events.message.NoticeMessage;
+import io.github.fherbreteau.matrix_client.model.events.message.LocationMessage;
+import io.github.fherbreteau.matrix_client.model.events.message.ServerNoticeMessage;
+import io.github.fherbreteau.matrix_client.model.events.message.KeyVerificationRequestMessage;
+import io.github.fherbreteau.matrix_client.model.events.verification.ReciprocateV1VerificationStart;
 import io.github.fherbreteau.matrix_client.model.events.verification.SasV1VerificationStart;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import java.net.URI;
@@ -249,6 +256,54 @@ class EventModelTest {
         assertThat(olm.algorithm()).isEqualTo(OlmV1Encrypted.ALGORITHM_NAME);
 
         // Null ciphertext rejected (already tested above)
+    }
+
+    @Test
+    void allMessageTypesRejectWrongMsgtypeAndAcceptConvenienceConstructor() {
+        URI mxc = URI.create("mxc://example.org/media");
+        // Canonical constructors with wrong msgtype
+        assertThatThrownBy(
+                () -> new ImageMessage("img", null, null, null, null, null, null, null, null, "m.wrong", mxc, Map.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(
+                () -> new VideoMessage("vid", null, null, null, null, null, null, null, null, "m.wrong", mxc, Map.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new NoticeMessage("note", null, null, null, null, null, "m.wrong", Map.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(
+                () -> new LocationMessage("loc", URI.create("geo:1,2"), null, null, null, null, "m.wrong", Map.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(
+                () -> new ServerNoticeMessage(null, "notice", null, null, null, null, "m.wrong", "usage", Map.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new KeyVerificationRequestMessage("req", null, null, new DeviceId("dev"), List.of(),
+                null, null, null, "m.wrong", new UserId("@bob:example.org"), Map.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        // Convenience constructors set MSGTYPE
+        ImageMessage image = new ImageMessage("img", null, null, null, null, null, null, null, null, mxc, Map.of());
+        assertThat(image.msgtype()).isEqualTo(ImageMessage.MSGTYPE);
+        VideoMessage video = new VideoMessage("vid", null, null, null, null, null, null, null, null, mxc, Map.of());
+        assertThat(video.msgtype()).isEqualTo(VideoMessage.MSGTYPE);
+        NoticeMessage notice = new NoticeMessage("note", null, null, null, null, null, Map.of());
+        assertThat(notice.msgtype()).isEqualTo(NoticeMessage.MSGTYPE);
+        LocationMessage location = new LocationMessage("loc", URI.create("geo:1,2"), null, null, null, null, Map.of());
+        assertThat(location.msgtype()).isEqualTo(LocationMessage.MSGTYPE);
+        ServerNoticeMessage serverNotice = new ServerNoticeMessage(null, "notice", null, null, null, null, "usage",
+                Map.of());
+        assertThat(serverNotice.msgtype()).isEqualTo(ServerNoticeMessage.MSGTYPE);
+        KeyVerificationRequestMessage kvr = new KeyVerificationRequestMessage("req", null, null, new DeviceId("dev"),
+                List.of(), null, null, null, new UserId("@bob:example.org"), Map.of());
+        assertThat(kvr.msgtype()).isEqualTo(KeyVerificationRequestMessage.MSGTYPE);
+    }
+
+    @Test
+    void verificationStartRejectsWrongMethod() {
+        assertThatThrownBy(() -> new ReciprocateV1VerificationStart(new DeviceId("dev"), null, "m.wrong", "secret",
+                null, Map.of())).isInstanceOf(IllegalArgumentException.class);
+        ReciprocateV1VerificationStart ok = new ReciprocateV1VerificationStart(new DeviceId("dev"), null,
+                ReciprocateV1VerificationStart.METHOD_NAME, "secret", null, Map.of());
+        assertThat(ok.method()).isEqualTo(ReciprocateV1VerificationStart.METHOD_NAME);
     }
 
     private static ClientEvent event(String stateKey, ClientEvent.UnsignedData unsigned) {
