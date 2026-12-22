@@ -9,7 +9,7 @@ import java.time.format.DateTimeParseException;
 import java.util.Locale;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredException;
+import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.ConflictMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.ForbiddenMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.InvalidRequestMatrixException;
@@ -34,7 +34,7 @@ public class ErrorHandler {
     }
 
     public MatrixException handleException(Response response) {
-        ErrorBody body = codec.deserialize(response.body(), ErrorBody.class);
+        ErrorBody body = decodeErrorBody(response);
         String errcode = body.errcode();
         String error = body.error();
         if ("M_LIMIT_EXCEEDED".equals(errcode) || response.statusCode() == 429) {
@@ -60,7 +60,7 @@ public class ErrorHandler {
 
     public MatrixException handleUIAException(Response response) {
         if (response.statusCode() == 429) {
-            ErrorBody errorBody = codec.deserialize(response.body(), ErrorBody.class);
+            ErrorBody errorBody = decodeErrorBody(response);
             return rateLimitException(errorBody.errcode(), errorBody.error(), errorBody.retry_after_ms(), response);
         }
         AuthenticationResponse body = codec.deserialize(response.body(), AuthenticationResponse.class);
@@ -68,7 +68,7 @@ public class ErrorHandler {
         case 400:
             return new InvalidRequestMatrixException(body.errcode(), body.error());
         case 401:
-            return new AdditionalAuthenticationRequiredException(body);
+            return new AdditionalAuthenticationRequiredMatrixException(body);
         case 403:
             return new ForbiddenMatrixException(body.errcode(), body.error());
         case 404:
@@ -81,11 +81,16 @@ public class ErrorHandler {
         }
     }
 
-    public <T> T handleNotFound(Response response, T defaultValue) throws MatchException {
+    public <T> T handleNotFound(Response response, T defaultValue) {
         if (response.isNotFound()) {
             return defaultValue;
         }
         throw handleException(response);
+    }
+
+    private ErrorBody decodeErrorBody(Response response) {
+        ErrorBody body = codec.deserialize(response.body(), ErrorBody.class);
+        return body != null ? body : new ErrorBody(null, null, null);
     }
 
     private RateLimitMatrixException rateLimitException(String errcode, String error, Long retryAfterMs,
@@ -101,16 +106,16 @@ public class ErrorHandler {
         Instant now = Instant.now();
         String value = retryAfter.trim();
 
-        // Cas 1 : délai en secondes -> conversion directe en millisecondes
+        // Case 1: delay in seconds -> direct conversion to milliseconds
         if (value.chars().allMatch(Character::isDigit)) {
             return Long.parseLong(value) * 1000L;
         }
 
-        // Cas 2 : date HTTP -> différence avec l'instant de référence
+        // Case 2: HTTP date -> difference from the reference instant
         try {
             Instant retryDate = ZonedDateTime.parse(value, HTTP_DATE_FORMATTER).toInstant();
             long delayMillis = Duration.between(now, retryDate).toMillis();
-            return Math.max(delayMillis, 0L); // date déjà passée -> pas d'attente
+            return Math.max(delayMillis, 0L); // date already past -> no wait
         } catch (DateTimeParseException e) {
             return 0;
         }

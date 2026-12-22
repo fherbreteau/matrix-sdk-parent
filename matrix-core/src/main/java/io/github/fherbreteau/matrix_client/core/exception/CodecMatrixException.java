@@ -1,10 +1,14 @@
 package io.github.fherbreteau.matrix_client.core.exception;
 
 /**
- * Indicates that the SDK could not serialize a request or deserialize a response.
+ * Indicates that the SDK could not serialize a request or deserialize a response (blocking failure only).
  *
  * <p>
- * This SDK exception has no Matrix equivalent.
+ * Serialization failures use the {@code M_BAD_JSON} Matrix code; response parsing failures use the SDK-specific
+ * {@code SDK_BAD_RESPONSE} code. The original failure is preserved as the cause, and the message never includes the
+ * payload content. This exception carries no HTTP status: it is not a homeserver response.
+ *
+ * @spec https://spec.matrix.org/v1.19/client-server-api/#common-error-codes Common error codes
  */
 public class CodecMatrixException extends MatrixException {
 

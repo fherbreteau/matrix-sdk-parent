@@ -15,11 +15,11 @@ import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
-import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
+import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.model.Membership;
-import io.github.fherbreteau.matrix_client.model.room.Direction;
 import io.github.fherbreteau.matrix_client.model.account.RequestTokenResponse;
+import io.github.fherbreteau.matrix_client.model.room.Direction;
 
 /** Reusable behavioral contract for JSON codec implementations. */
 public abstract class JsonCodecContractTest {
@@ -59,7 +59,12 @@ public abstract class JsonCodecContractTest {
     @Test
     void rejectsMalformedJson() {
         JsonCodec codec = codec();
-        assertThatExceptionOfType(RuntimeException.class).isThrownBy(() -> codec.deserialize("{", Object.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{", Object.class))
+                .satisfies(exception -> {
+                    assertThat(exception.getCode()).isEqualTo("SDK_BAD_RESPONSE");
+                    assertThat(exception.getCause()).isNotNull();
+                    assertThat(exception.getMessage()).doesNotContain("{");
+                });
     }
 
     @Test
@@ -94,24 +99,29 @@ public abstract class JsonCodecContractTest {
     void strictModeRejectsFractionalValues() {
         JsonCodec codec = codec();
         Map<String, Object> value = Map.of("fraction", 1.5);
-        assertThatExceptionOfType(RuntimeException.class)
-                .isThrownBy(() -> codec.serialize(value, JsonSerializationMode.CANONICAL_JSON));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.serialize(value, JsonSerializationMode.CANONICAL_JSON)).satisfies(exception -> {
+                    assertThat(exception.getCode()).isEqualTo("M_BAD_JSON");
+                    assertThat(exception.getMessage()).doesNotContain("1.5");
+                });
     }
 
     @Test
     void strictModeRejectsIntegersOutsideSafeRange() {
         JsonCodec codec = codec();
         Map<String, Object> value = Map.of("integer", 9_007_199_254_740_992L);
-        assertThatExceptionOfType(RuntimeException.class)
-                .isThrownBy(() -> codec.serialize(value, JsonSerializationMode.CANONICAL_JSON));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.serialize(value, JsonSerializationMode.CANONICAL_JSON))
+                .satisfies(exception -> assertThat(exception.getCode()).isEqualTo("M_BAD_JSON"));
     }
 
     @Test
     void rejectsNonFiniteNumbersInRequestMode() {
         JsonCodec codec = codec();
         Map<String, Object> value = Map.of("value", Double.NaN);
-        assertThatExceptionOfType(RuntimeException.class)
-                .isThrownBy(() -> codec.serialize(value, JsonSerializationMode.REQUEST));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.serialize(value, JsonSerializationMode.REQUEST))
+                .satisfies(exception -> assertThat(exception.getCode()).isEqualTo("M_BAD_JSON"));
     }
 
     @Test

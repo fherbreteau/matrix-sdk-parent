@@ -2,6 +2,8 @@ package io.github.fherbreteau.matrix_client.core.codec;
 
 import java.nio.charset.StandardCharsets;
 
+import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
+
 /**
  * Defines the SDK abstraction for converting between JSON text and Java values.
  *
@@ -18,7 +20,9 @@ public interface JsonCodec {
      * @param type target class
      * @param <T>  target value type
      * @return decoded value, or {@code null} if the JSON represents {@code null}
-     * @throws RuntimeException if the JSON is invalid or cannot be mapped to the target type
+     * @throws CodecMatrixException with code {@code SDK_BAD_RESPONSE} if the JSON is malformed or cannot be mapped to
+     *                                  the target type; the original failure is preserved as the cause and the message
+     *                                  never includes the payload content
      */
     <T> T deserialize(String json, Class<T> type);
 
@@ -29,7 +33,8 @@ public interface JsonCodec {
      * @param type target class
      * @param <T>  target value type
      * @return decoded value, or {@code null} if the JSON represents {@code null}
-     * @throws RuntimeException if the JSON is invalid or cannot be mapped to the target type
+     * @throws CodecMatrixException with code {@code SDK_BAD_RESPONSE} if the JSON is malformed or cannot be mapped to
+     *                                  the target type
      */
     default <T> T deserialize(byte[] json, Class<T> type) {
         return deserialize(new String(json, StandardCharsets.UTF_8), type);
@@ -42,7 +47,8 @@ public interface JsonCodec {
      * @param type target type, including generic arguments
      * @param <T>  target value type
      * @return decoded value, or {@code null} if the JSON represents {@code null}
-     * @throws RuntimeException              if the JSON is invalid or cannot be mapped to the target type
+     * @throws CodecMatrixException          with code {@code SDK_BAD_RESPONSE} if the JSON is malformed or cannot be
+     *                                           mapped to the target type
      * @throws UnsupportedOperationException if this codec does not support parameterized target types
      */
     default <T> T deserialize(byte[] json, TypeRef<T> type) {
@@ -56,7 +62,8 @@ public interface JsonCodec {
      * @param type target type, including generic arguments
      * @param <T>  target value type
      * @return decoded value, or {@code null} if the JSON represents {@code null}
-     * @throws RuntimeException              if the JSON is invalid or cannot be mapped to the target type
+     * @throws CodecMatrixException          with code {@code SDK_BAD_RESPONSE} if the JSON is malformed or cannot be
+     *                                           mapped to the target type
      * @throws UnsupportedOperationException if this codec does not support parameterized target types
      */
     default <T> T deserialize(String json, TypeRef<T> type) {
@@ -74,7 +81,9 @@ public interface JsonCodec {
      * @param value value to encode
      * @param <T>   value type
      * @return JSON text representing the value
-     * @throws RuntimeException if the value cannot be represented as JSON
+     * @throws CodecMatrixException with code {@code M_BAD_JSON} if the value cannot be represented as JSON; the
+     *                                  original failure is preserved as the cause and the message never includes the
+     *                                  payload content
      */
     <T> String serialize(T value);
 
@@ -84,7 +93,7 @@ public interface JsonCodec {
      * @param value value to encode
      * @param <T>   value type
      * @return UTF-8 bytes representing the value
-     * @throws RuntimeException if the value cannot be represented as JSON
+     * @throws CodecMatrixException with code {@code M_BAD_JSON} if the value cannot be represented as JSON
      */
     default <T> byte[] serializeToBytes(T value) {
         return serialize(value).getBytes(StandardCharsets.UTF_8);
@@ -97,6 +106,7 @@ public interface JsonCodec {
      * @param mode  serialization mode
      * @param <T>   value type
      * @return UTF-8 bytes representing the value
+     * @throws CodecMatrixException          with code {@code M_BAD_JSON} if the value cannot be represented as JSON
      * @throws UnsupportedOperationException if strict mode is not implemented by this provider
      */
     default <T> byte[] serializeToBytes(T value, JsonSerializationMode mode) {
@@ -111,6 +121,7 @@ public interface JsonCodec {
      * @param mode  serialization mode
      * @param <T>   value type
      * @return compact JSON text (a Java string, encoded as UTF-8 by the transport)
+     * @throws CodecMatrixException          with code {@code M_BAD_JSON} if the value cannot be represented as JSON
      * @throws UnsupportedOperationException if strict mode is not implemented by this provider
      */
     default <T> String serialize(T value, JsonSerializationMode mode) {

@@ -4,7 +4,8 @@ package io.github.fherbreteau.matrix_client.core.exception;
  * Indicates that the homeserver advertises a Matrix specification version below the SDK's minimum supported version.
  *
  * <p>
- * This SDK exception has no Matrix equivalent; it is produced locally based on server-version discovery.
+ * This SDK exception has no Matrix equivalent; it is produced locally based on server-version discovery, uses the
+ * SDK-specific {@code SDK_UNSUPPORTED_SERVER} code, and carries no HTTP status.
  */
 public class UnsupportedServerMatrixException extends MatrixException {
 

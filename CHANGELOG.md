@@ -9,6 +9,10 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ## [Unreleased]
 
+### ⚠️ Breaking changes
+
+- **Exceptions**: `MatrixException` now carries only the error code and message; the HTTP status moved to `ResponseMatrixException`, and `AdditionalAuthenticationRequiredException` was renamed `AdditionalAuthenticationRequiredMatrixException` (pre-release break, see `docs/architecture/exceptions.md`)
+
 ### 🚀 Features
 
 - **Data model**: Records of the Matrix Client-Server API v1.19 in `matrix-model` — identifiers, request and response bodies grouped by feature of the specification, event envelopes and the contents of the events of the specification

@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredException;
+import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.ForbiddenMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.NotFoundMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.RateLimitMatrixException;
@@ -169,7 +169,7 @@ class ManagementImplementationsTest {
         codec.decoded(AuthenticationResponse.class, challenge);
         transport.respond(401, "challenge");
         Add3pidRequest request = new Add3pidRequest(null, "secret", "sid");
-        assertThatExceptionOfType(AdditionalAuthenticationRequiredException.class).isThrownBy(() -> {
+        assertThatExceptionOfType(AdditionalAuthenticationRequiredMatrixException.class).isThrownBy(() -> {
             account.addThirdPartyIdentifier(request);
         });
 
@@ -247,7 +247,7 @@ class ManagementImplementationsTest {
                 new AuthenticationResponse(List.of(), null, null, List.of(), Map.of(), "session"));
         transport.respond(401, "challenge");
         RegisterRequest request = new RegisterRequest(null, null, null, null, null, null, null, null);
-        assertThatExceptionOfType(AdditionalAuthenticationRequiredException.class).isThrownBy(() -> {
+        assertThatExceptionOfType(AdditionalAuthenticationRequiredMatrixException.class).isThrownBy(() -> {
             user.register("user", request);
         });
 
@@ -256,11 +256,11 @@ class ManagementImplementationsTest {
         assertThatExceptionOfType(NotFoundMatrixException.class).isThrownBy(() -> user.checkAvailable("alice"));
 
         transport.respond(401, "challenge");
-        assertThatExceptionOfType(AdditionalAuthenticationRequiredException.class)
+        assertThatExceptionOfType(AdditionalAuthenticationRequiredMatrixException.class)
                 .isThrownBy(() -> user.changePassword(null, null, "password"));
 
         transport.respond(401, "challenge");
-        assertThatExceptionOfType(AdditionalAuthenticationRequiredException.class)
+        assertThatExceptionOfType(AdditionalAuthenticationRequiredMatrixException.class)
                 .isThrownBy(() -> user.deactivateAccount(null, null, null));
     }
 
@@ -334,7 +334,7 @@ class ManagementImplementationsTest {
                 new AuthenticationResponse(List.of(), null, null, List.of(), Map.of(), "session"));
         transport.respond(401, "challenge");
         AuthenticationData data = new AuthenticationData("m.login.password", null, Map.of());
-        assertThatExceptionOfType(AdditionalAuthenticationRequiredException.class).isThrownBy(() -> {
+        assertThatExceptionOfType(AdditionalAuthenticationRequiredMatrixException.class).isThrownBy(() -> {
             userData.getLoginToken(data);
         });
     }

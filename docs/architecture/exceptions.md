@@ -2,7 +2,7 @@
 
 How the SDK reports failures: communication with the server, error responses of the homeserver, unsupported features, and blocking serialization or parsing problems.
 
-Status: **accepted**, not implemented.
+Status: **accepted**, implemented.
 
 ## Decisions
 
@@ -13,7 +13,7 @@ Status: **accepted**, not implemented.
 2. **`MatrixException` is the common base, with an `errcode` and an `error`, without HTTP status.** Every exception of the SDK extends it, so an application can catch everything with one type and always read a code and a message.
 3. **Error codes.** An exception uses the Matrix code that matches the failure when one exists (for example `M_BAD_JSON` for a value Canonical JSON cannot represent). When no Matrix code fits, it uses a code starting with `SDK_`. The `M_` prefix is reserved for the codes of the specification ([Common error codes](https://spec.matrix.org/v1.19/client-server-api/#common-error-codes)).
 4. **The HTTP status is carried by `ResponseMatrixException`**, the intermediate class of the error responses of the homeserver, because only they have one. The exceptions built from a response extend it.
-5. **Naming: every exception is named `*MatrixException`**, including the existing `AdditionalAuthenticationRequiredException`, to be renamed `AdditionalAuthenticationRequiredMatrixException`.
+5. **Naming: every exception is named `*MatrixException`**, including the existing `AdditionalAuthenticationRequiredException`, renamed `AdditionalAuthenticationRequiredMatrixException`.
 6. **Unsupported feature.** `matrix-core` no longer refuses a feature newer than the server versions: it sends the request and the server error comes back as a `ResponseMatrixException` ([server-version-compatibility.md](server-version-compatibility.md#3-feature-newer-than-the-server-sent-anyway)). There is no exception for features unsupported by the server. Features unsupported by the *room version* are a different case, refused locally with a `RoomUpgradeRequiredMatrixException` ([room-version-features.md](room-version-features.md)).
 7. **Blocking cases only.** Situations that the [compatibility rules](server-version-compatibility.md#5-unknown-values-closed-sets-follow-the-specification-open-sets-are-logged) handle without failing (unknown value of an open set, removed element kept, redacted content) are logged, never thrown.
 
@@ -38,14 +38,13 @@ Existing classes are in `io.github.fherbreteau.matrix_client.core.exception`.
 
 ## Consequences for the current code
 
-Not done yet: these are production code changes in `matrix-core`.
+Implemented in `matrix-core`:
 
-- `MatrixException`: keep `code` and `error`, remove `httpStatus` and `getHttpStatus()`.
-- Add `ResponseMatrixException` with the HTTP status, and make the five response exceptions extend it.
-- Rename `AdditionalAuthenticationRequiredException` to `AdditionalAuthenticationRequiredMatrixException`.
-- `HttpTransport#execute`: document that it returns error responses instead of throwing, and that it throws `TransportMatrixException` on communication failures.
-- `internal.MatrixClientImpl` and `auth.LoginMatrixAuthentication`: build the exception from the error response instead of testing `isSuccess()` and returning `null`.
-- Source and binary incompatible for code that calls `getHttpStatus()` on a `MatrixException` or uses the old class name: acceptable before the first release.
+- `MatrixException` keeps `code` and `error` and carries no HTTP status; `ResponseMatrixException` carries the HTTP status and is the parent of the response exceptions.
+- `AdditionalAuthenticationRequiredException` is renamed `AdditionalAuthenticationRequiredMatrixException`.
+- `Transport#execute` documents that it returns error responses instead of throwing, and throws `TransportMatrixException` on communication failures.
+- `internal.ErrorHandler` centralizes the mapping of error responses (including login/UIA handling); error responses never produce a `null` result, and an undecodable error body surfaces as a `CodecMatrixException` with the original cause.
+- Source and binary incompatible for code that called `getHttpStatus()` on a `MatrixException` or used the old class name: acceptable before the first release.
 
 ## Related documents
 

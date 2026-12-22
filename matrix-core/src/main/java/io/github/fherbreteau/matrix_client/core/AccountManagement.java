@@ -2,7 +2,7 @@ package io.github.fherbreteau.matrix_client.core;
 
 import java.util.List;
 
-import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredException;
+import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.RateLimitMatrixException;
 import io.github.fherbreteau.matrix_client.model.account.Add3pidRequest;
@@ -76,11 +76,11 @@ public interface AccountManagement {
      * Adds a validated third-party identifier to the authenticated account.
      *
      * @param request identifier and user-interactive authentication data
-     * @throws NullPointerException                      if {@code request} is {@code null}
-     * @throws AdditionalAuthenticationRequiredException if the homeserver requires another user-interactive
-     *                                                       authentication stage
-     * @throws MatrixException                           if the homeserver rejects the request, including for rate
-     *                                                       limiting
+     * @throws NullPointerException                            if {@code request} is {@code null}
+     * @throws AdditionalAuthenticationRequiredMatrixException if the homeserver requires another user-interactive
+     *                                                             authentication stage
+     * @throws MatrixException                                 if the homeserver rejects the request, including for rate
+     *                                                             limiting
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3account3pidadd POST
      *       /_matrix/client/v3/account/3pid/add
      */
@@ -90,11 +90,11 @@ public interface AccountManagement {
      * Binds a third-party identifier to the authenticated Matrix account through an identity server.
      *
      * @param request binding details and user-interactive authentication data
-     * @throws NullPointerException                      if {@code request} is {@code null}
-     * @throws AdditionalAuthenticationRequiredException if the homeserver requires another user-interactive
-     *                                                       authentication stage
-     * @throws MatrixException                           if the homeserver rejects the request, including for rate
-     *                                                       limiting
+     * @throws NullPointerException                            if {@code request} is {@code null}
+     * @throws AdditionalAuthenticationRequiredMatrixException if the homeserver requires another user-interactive
+     *                                                             authentication stage
+     * @throws MatrixException                                 if the homeserver rejects the request, including for rate
+     *                                                             limiting
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3account3pidbind POST
      *       /_matrix/client/v3/account/3pid/bind
      */
@@ -105,11 +105,11 @@ public interface AccountManagement {
      *
      * @param request identifier to remove and user-interactive authentication data
      * @return the identity-server unbind result returned by the homeserver
-     * @throws NullPointerException                      if {@code request} is {@code null}
-     * @throws AdditionalAuthenticationRequiredException if the homeserver requires another user-interactive
-     *                                                       authentication stage
-     * @throws MatrixException                           if the homeserver rejects the request, including for rate
-     *                                                       limiting
+     * @throws NullPointerException                            if {@code request} is {@code null}
+     * @throws AdditionalAuthenticationRequiredMatrixException if the homeserver requires another user-interactive
+     *                                                             authentication stage
+     * @throws MatrixException                                 if the homeserver rejects the request, including for rate
+     *                                                             limiting
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3account3piddelete POST
      *       /_matrix/client/v3/account/3pid/delete
      */
@@ -120,11 +120,11 @@ public interface AccountManagement {
      *
      * @param request identifier and user-interactive authentication data
      * @return the identity-server unbind result returned by the homeserver
-     * @throws NullPointerException                      if {@code request} is {@code null}
-     * @throws AdditionalAuthenticationRequiredException if the homeserver requires another user-interactive
-     *                                                       authentication stage
-     * @throws MatrixException                           if the homeserver rejects the request, including for rate
-     *                                                       limiting
+     * @throws NullPointerException                            if {@code request} is {@code null}
+     * @throws AdditionalAuthenticationRequiredMatrixException if the homeserver requires another user-interactive
+     *                                                             authentication stage
+     * @throws MatrixException                                 if the homeserver rejects the request, including for rate
+     *                                                             limiting
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3account3pidunbind POST
      *       /_matrix/client/v3/account/3pid/unbind
      */
