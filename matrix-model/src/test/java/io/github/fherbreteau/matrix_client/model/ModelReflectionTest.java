@@ -178,6 +178,11 @@ class ModelReflectionTest {
                         .isInstanceOf(UnsupportedOperationException.class);
             }
         }
+        // Exercise eventType() when the record implements EventContent
+        if (io.github.fherbreteau.matrix_client.model.events.EventContent.class.isAssignableFrom(type)) {
+            Object eventType = type.getMethod("eventType").invoke(instance);
+            assertThat(eventType).isInstanceOf(String.class).isNotNull();
+        }
         assertThat(instance.toString()).isNotNull();
         instance.hashCode();
         Object equal = constructor.newInstance(arguments);
