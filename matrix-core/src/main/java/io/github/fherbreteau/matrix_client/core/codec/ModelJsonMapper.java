@@ -27,6 +27,7 @@ import java.util.function.BiFunction;
 
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
+import io.github.fherbreteau.matrix_client.model.account.EmailAddress;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.RoomId;
@@ -130,7 +131,7 @@ public final class ModelJsonMapper {
         }
         if (value instanceof URI || value instanceof Instant || value instanceof UserId || value instanceof RoomId
                 || value instanceof EventId || value instanceof DeviceId || value instanceof RoomAlias
-                || value instanceof RoomIdOrAlias) {
+                || value instanceof RoomIdOrAlias || value instanceof EmailAddress) {
             return value.toString();
         }
         if (value instanceof Duration duration) {
@@ -167,7 +168,7 @@ public final class ModelJsonMapper {
         if (value.getClass().isRecord()) {
             RecordComponent[] components = value.getClass().getRecordComponents();
             if (components.length == 1 && components[0].getType() == String.class
-                    && !components[0].getName().equals(OTHER_PROPERTIES)) {
+                    && isIdentifierRecord(value.getClass())) {
                 try {
                     var accessor = components[0].getAccessor();
                     if (!accessor.canAccess(value)) {
@@ -232,7 +233,7 @@ public final class ModelJsonMapper {
         RecordComponent[] components = recordType.getRecordComponents();
         Class<?>[] constructorTypes = new Class<?>[components.length];
         Object[] arguments = new Object[components.length];
-        Set<String> consumed = new HashSet<>();
+        Set<String> consumed = declaredWireNames(components);
         List<Integer> extrasIndexes = new ArrayList<>();
         for (int index = 0; index < components.length; index++) {
             RecordComponent component = components[index];
@@ -254,6 +255,8 @@ public final class ModelJsonMapper {
                     && !explicitNullIdentityPreference) {
                 present = false;
                 raw = null;
+                consumed.remove(wireName);
+                consumed.remove(component.getName());
             }
             if (!present && !component.getName().equals(wireName)) {
                 present = source.containsKey(component.getName());
@@ -263,12 +266,10 @@ public final class ModelJsonMapper {
                     && !source.containsKey("m.identity_server")) {
                 present = false;
                 raw = null;
+                consumed.remove(wireName);
+                consumed.remove(component.getName());
             }
             if (present) {
-                if (recordType != ServerDiscoveryInformation.class || !component.getName().equals("homeServer")) {
-                    consumed.add(toWireName(component.getName()));
-                    consumed.add(component.getName());
-                }
                 raw = normalizeField(component.getName(), raw);
                 boolean explicitNull = (source.containsKey(wireName) && source.get(wireName) == null)
                         || (source.containsKey(component.getName()) && source.get(component.getName()) == null);
@@ -301,7 +302,7 @@ public final class ModelJsonMapper {
             return fromJsonParameterized(value, parameterized, fallback);
         if (type instanceof GenericArrayType arrayType && value instanceof List<?> values)
             return fromJsonGenericArray(values, arrayType, fallback);
-        return fallback.apply(value, type);
+        throw new IllegalArgumentException("Unsupported target type: " + type.getTypeName());
     }
 
     private static boolean requiresImmutableCopy(Type type) {
@@ -349,7 +350,7 @@ public final class ModelJsonMapper {
             iterable.forEach(item -> copy.add(immutableCopy(item)));
             return Collections.unmodifiableSet(copy);
         }
-        if (targetClass.isRecord() && isStringRecord(targetClass) && value instanceof String text)
+        if (targetClass.isRecord() && isIdentifierRecord(targetClass) && value instanceof String text)
             return constructScalarRecord(targetClass, text);
         if (targetClass == PushValue.class && isPushValueScalar(value))
             return pushValue(value);
@@ -364,9 +365,17 @@ public final class ModelJsonMapper {
         return fallback.apply(value, targetClass);
     }
 
-    private static boolean isStringRecord(Class<?> targetClass) {
-        RecordComponent[] components = targetClass.getRecordComponents();
-        return components.length == 1 && components[0].getType() == String.class;
+    private static final Set<Class<?>> IDENTIFIER_RECORDS = Set.of(UserId.class, RoomId.class, EventId.class,
+            DeviceId.class, RoomAlias.class, RoomIdOrAlias.class, EmailAddress.class);
+
+    /**
+     * Returns whether a record is one of the SDK identifier types whose single string component is the wire value.
+     *
+     * @param targetClass the record class to check
+     * @return true for the identified SDK identifier records, false otherwise
+     */
+    public static boolean isIdentifierRecord(Class<?> targetClass) {
+        return IDENTIFIER_RECORDS.contains(targetClass);
     }
 
     private static boolean isPushValueScalar(Object value) {
@@ -406,13 +415,21 @@ public final class ModelJsonMapper {
             BiFunction<Object, Type, Object> fallback) {
         Type raw = parameterized.getRawType();
         Type[] arguments = parameterized.getActualTypeArguments();
-        if (raw == List.class || raw == Collection.class)
+        if (raw == List.class || raw == Collection.class || raw == Iterable.class)
             return fromJsonList(value, arguments[0], fallback);
         if (raw == Set.class)
             return fromJsonSet(value, arguments[0], fallback);
         if (raw == Map.class)
             return fromJsonMap(value, arguments, fallback);
-        return fallback.apply(value, parameterized);
+        if (raw instanceof Class<?> rawClass && rawClass.isRecord())
+            return fromJsonRecord(asMap(value), rawClass, fallback);
+        throw new IllegalArgumentException("Unsupported parameterized target type: " + parameterized.getTypeName());
+    }
+
+    private static Map<?, ?> asMap(Object value) {
+        if (value instanceof Map<?, ?> map)
+            return map;
+        throw new IllegalArgumentException("Expected a JSON object");
     }
 
     private static List<Object> fromJsonList(Object value, Type elementType,
@@ -666,6 +683,25 @@ public final class ModelJsonMapper {
 
     private static boolean isExtras(String name) {
         return name.equals(OTHER_PROPERTIES) || name.equals(OTHER);
+    }
+
+    /**
+     * Returns every wire name declared by the record components, including absent optional properties, so that
+     * extra-property capture never re-captures a declared field.
+     *
+     * @param components the record components
+     * @return the set of declared wire names and Java component names
+     */
+    public static Set<String> declaredWireNames(RecordComponent[] components) {
+        Set<String> names = new HashSet<>();
+        for (RecordComponent component : components) {
+            String wireName = explicitWireName(component.getName());
+            if (wireName == null)
+                wireName = toWireName(component.getName());
+            names.add(wireName);
+            names.add(component.getName());
+        }
+        return names;
     }
 
     private static boolean isValidSpaceOrder(String order) {

@@ -129,11 +129,26 @@ public final class GsonJsonCodec implements JsonCodec {
             throws ReflectiveOperationException {
         Type raw = parameterized.getRawType();
         Type[] arguments = parameterized.getActualTypeArguments();
-        if (raw == List.class || raw == Collection.class)
+        if (raw == List.class || raw == Collection.class || raw == Iterable.class)
             return convertCollection(node, arguments[0]);
+        if (raw == Set.class) {
+            List<Object> values = convertCollection(node, arguments[0]);
+            return java.util.Set.copyOf(values);
+        }
         if (raw == Map.class)
             return convertMap(node, arguments[0], arguments[1]);
-        return gson.fromJson(node, parameterized);
+        if (raw instanceof Class<?> rawClass && rawClass.isRecord()) {
+            Map<String, Object> neutral = new LinkedHashMap<>();
+            node.getAsJsonObject().entrySet().forEach(e -> neutral.put(e.getKey(), toJava(e.getValue())));
+            return ModelJsonMapper.fromJsonRecord(neutral, rawClass, (value, targetType) -> {
+                try {
+                    return convert(gson.toJsonTree(value), targetType);
+                } catch (ReflectiveOperationException exception) {
+                    throw new IllegalArgumentException(exception);
+                }
+            });
+        }
+        throw new IllegalArgumentException("Unsupported parameterized target type: " + parameterized.getTypeName());
     }
 
     private List<Object> convertCollection(JsonElement node, Type elementType) throws ReflectiveOperationException {
@@ -257,7 +272,8 @@ public final class GsonJsonCodec implements JsonCodec {
     @SuppressWarnings("java:S3011")
     private Object convertScalarRecord(JsonElement node, Class<?> type) throws ReflectiveOperationException {
         var components = type.getRecordComponents();
-        if (components.length != 1 || components[0].getType() != String.class)
+        if (components.length != 1 || components[0].getType() != String.class
+                || !ModelJsonMapper.isIdentifierRecord(type))
             return gson.fromJson(node, type);
         Constructor<?> constructor = type.getDeclaredConstructor(String.class);
         if (!constructor.canAccess(null))

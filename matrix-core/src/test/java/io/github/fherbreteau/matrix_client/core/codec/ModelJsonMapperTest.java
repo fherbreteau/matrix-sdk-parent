@@ -24,6 +24,7 @@ import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.model.RoomId;
+import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.room.Direction;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
@@ -256,8 +257,7 @@ class ModelJsonMapperTest {
                 (value, type) -> new ServerDiscoveryInformation.IdentityServerInfo(URI.create((String) value)));
         assertThat(((AnotherDiscoveryIdentityFixture) mappedIdentity).identityServer().baseUrl())
                 .isEqualTo(URI.create("is"));
-        assertThat(((AnotherDiscoveryIdentityFixture) mappedIdentity).otherProperties())
-                .containsEntry("m.identity_server", "is");
+        assertThat(((AnotherDiscoveryIdentityFixture) mappedIdentity).otherProperties()).isEmpty();
     }
 
     @Test
@@ -381,8 +381,7 @@ class ModelJsonMapperTest {
         }.type(), fallback)).isEqualTo(new String[] { "one", "two" });
         assertThat(ModelJsonMapper.fromJsonValue("!room:example.org", RoomId.class, fallback))
                 .isEqualTo(new RoomId("!room:example.org"));
-        assertThat(ModelJsonMapper.fromJsonValue("value", SimpleRecord.class, fallback))
-                .isEqualTo(new SimpleRecord("value"));
+        assertThat(ModelJsonMapper.fromJsonValue("value", SimpleRecord.class, fallback)).isEqualTo("value");
         assertThat(ModelJsonMapper.convertScalar("value", String.class, fallback)).isEqualTo("value");
         assertThat(ModelJsonMapper.convertScalar("!room:example.org", RoomId.class, fallback))
                 .isEqualTo(new RoomId("!room:example.org"));
@@ -468,9 +467,11 @@ class ModelJsonMapperTest {
     void convertsScalarCollectionsAndTemporalValues() {
         assertThat(ModelJsonMapper.parseDuration("123")).isEqualTo(Duration.ofMillis(123));
         assertThat(ModelJsonMapper.parseDuration("PT2S")).isEqualTo(Duration.ofSeconds(2));
-        assertThat(ModelJsonMapper.toJsonValue(new ScalarIdentifier("identifier"))).isEqualTo("identifier");
-        assertThat(ModelJsonMapper.toJsonValue(new SinglePropertyFixture("name"))).isEqualTo("name");
-        assertThat(ModelJsonMapper.toJsonValue(new NonPublicIdentifier("hidden"))).isEqualTo("hidden");
+        assertThat(ModelJsonMapper.toJsonValue(new ScalarIdentifier("identifier")))
+                .isEqualTo(Map.of("value", "identifier"));
+        assertThat(ModelJsonMapper.toJsonValue(new UserId("@alice:example.org"))).isEqualTo("@alice:example.org");
+        assertThat(ModelJsonMapper.toJsonValue(new SinglePropertyFixture("name"))).isEqualTo(Map.of("name", "name"));
+        assertThat(ModelJsonMapper.toJsonValue(new NonPublicIdentifier("hidden"))).isEqualTo(Map.of("value", "hidden"));
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> ModelJsonMapper.toJsonValue(new InvalidRecordFixture("x")));
         assertThatIllegalArgumentException()

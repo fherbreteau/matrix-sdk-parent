@@ -345,7 +345,8 @@ class Jackson2JsonCodecTest {
 
     @Test
     void supportsClassTokensAndJsonNull() {
-        assertThat(codec.deserialize("\"value\"", TypeRef.of(SimpleRecord.class))).isEqualTo(new SimpleRecord("value"));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"value\"", TypeRef.of(SimpleRecord.class)));
         assertThat(codec.deserialize("\"@alice:example.org\"", UserId.class))
                 .isEqualTo(new UserId("@alice:example.org"));
         assertThatExceptionOfType(CodecMatrixException.class)
@@ -371,7 +372,7 @@ class Jackson2JsonCodecTest {
         assertThat(codec.deserialize("{\"m.homeserver\":{\"base_url\":\"https://hs.example\"}}",
                 ServerDiscoveryInformation.class).identityServer()).isNull();
         assertThat(codec.deserialize("{\"m.homeserver\":{\"base_url\":\"https://hs.example\"}}",
-                ServerDiscoveryInformation.class).other()).containsKey("m.homeserver");
+                ServerDiscoveryInformation.class).other()).doesNotContainKey("m.homeserver");
         ServerDiscoveryInformation result = codec.deserialize(
                 "{\"m.homeserver\":{\"base_url\":\"https://hs.example\"},"
                         + "\"m.identity_server\":{\"base_url\":\"https://is.example\"}}",

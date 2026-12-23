@@ -251,7 +251,8 @@ public final class Jackson3JsonCodec implements JsonCodec {
     @SuppressWarnings("java:S3011")
     private Object convertScalarRecord(JsonNode node, Class<?> targetClass) throws ReflectiveOperationException {
         var components = targetClass.getRecordComponents();
-        if (components.length == 1 && components[0].getType() == String.class) {
+        if (components.length == 1 && components[0].getType() == String.class
+                && ModelJsonMapper.isIdentifierRecord(targetClass)) {
             Constructor<?> constructor = targetClass.getDeclaredConstructor(String.class);
             if (!constructor.canAccess(null))
                 constructor.setAccessible(true);

@@ -77,7 +77,8 @@ class GsonJsonCodecTest {
     void decodesCollectionsRecordsEnumsAndSpecialUnions() {
         assertThat(codec.deserialize("{\"display_name\":\"Room\",\"custom\":true}", RecordFixture.class))
                 .isEqualTo(new RecordFixture("Room", Map.of("custom", true)));
-        assertThat(codec.deserialize("\"scalar\"", ScalarFixture.class)).isEqualTo(new ScalarFixture("scalar"));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"scalar\"", ScalarFixture.class));
         assertThat(codec.deserialize("{\"base_url\":null,\"push_value\":null}", UnionFixture.class).baseUrl())
                 .isInstanceOf(IdentityServer.BaseUrl.NoIdentityServer.class);
         assertThat(codec.deserialize("null", PushValue.class)).isInstanceOf(PushValue.NullValue.class);
