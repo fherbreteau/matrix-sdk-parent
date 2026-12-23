@@ -478,4 +478,47 @@ class Jackson2JsonCodecTest {
         assertThat(ServiceLoader.load(JsonCodec.class).stream().map(ServiceLoader.Provider::get)
                 .anyMatch(Jackson2JsonCodec.class::isInstance)).isTrue();
     }
+
+    @Test
+    void coversIdentityServerUrlAndPushValueVariants() {
+        assertThat(codec.deserialize("\"https://is.example\"", IdentityServer.BaseUrl.class))
+                .isInstanceOf(IdentityServer.BaseUrl.Url.class);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("42", IdentityServer.BaseUrl.class));
+        assertThat(codec.deserialize("\"text\"", PushValue.class)).isInstanceOf(PushValue.StringValue.class);
+        assertThat(codec.deserialize("true", PushValue.class)).isInstanceOf(PushValue.BooleanValue.class);
+        assertThat(codec.deserialize("7", PushValue.class)).isInstanceOf(PushValue.IntegerValue.class);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("1.5", PushValue.class));
+    }
+
+    @Test
+    void coversScalarRecordArrayAndSealedFallbackBranches() {
+        assertThat(codec.deserialize("\"#room:example.org\"", RoomAlias.class))
+                .isEqualTo(new RoomAlias("#room:example.org"));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"\"", RoomAlias.class));
+        assertThat(codec.deserialize("[1,2]", int[].class)).isEqualTo(new int[] { 1, 2 });
+        assertThat(codec.deserialize("[\"a\"]", String[].class)).isEqualTo(new String[] { "a" });
+        CallCandidates candidates = codec.deserialize("{\"call_id\":\"c1\",\"candidates\":[],\"version\":\"1\"}",
+                CallCandidates.class);
+        assertThat(candidates.candidates()).isEmpty();
+        assertThat(codec.deserialize("{\"type\":\"m.custom\",\"content\":{}}", UnknownEventContent.class).type())
+                .isEqualTo("m.custom");
+    }
+
+    @Test
+    void coversRecordComponentAndFallbackConversionBranches() {
+        CallVersion version = codec.deserialize("\"1\"", CallVersion.class);
+        assertThat(version).isInstanceOf(CallVersion.StringVersion.class);
+        assertThat(codec.deserialize("1", CallVersion.class)).isInstanceOf(CallVersion.IntegerVersion.class);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("true", CallVersion.class));
+        WhoAmIResponse who = codec.deserialize("{\"user_id\":\"@alice:example.org\",\"device_id\":\"DEV\"}",
+                WhoAmIResponse.class);
+        assertThat(who.userId()).isEqualTo(new UserId("@alice:example.org"));
+        assertThat(codec.deserialize("[{\"user_id\":\"@alice:example.org\",\"device_id\":\"DEV\"}]",
+                new TypeRef<List<WhoAmIResponse>>() {
+                })).hasSize(1);
+    }
 }

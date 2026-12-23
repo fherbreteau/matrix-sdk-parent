@@ -130,4 +130,54 @@ class JsonbJsonCodecTest {
         assertThat(ServiceLoader.load(JsonCodec.class).stream().map(ServiceLoader.Provider::get))
                 .anyMatch(provider -> provider.getClass() == JsonbJsonCodec.class);
     }
+
+    @Test
+    void coversByteArrayDeserializationAndParameterizedShapes() {
+        assertThat(codec.deserialize("\"@alice:example.org\"".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                UserId.class)).isEqualTo(new UserId("@alice:example.org"));
+        assertThat(codec.deserialize("[1,2]".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                new TypeRef<List<Integer>>() {
+                })).containsExactly(1, 2);
+        assertThat(codec.deserialize("[\"a\",\"b\"]", new TypeRef<java.util.Set<String>>() {
+        })).containsExactlyInAnyOrder("a", "b");
+        assertThat(codec.deserialize("[\"x\"]", new TypeRef<java.util.Collection<String>>() {
+        })).containsExactly("x");
+        assertThat(codec.deserialize("[\"x\"]", new TypeRef<Iterable<String>>() {
+        })).containsExactly("x");
+        assertThat(codec.deserialize("{\"k\":1}", new TypeRef<Map<String, Integer>>() {
+        })).containsEntry("k", 1);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.Optional<String>>() {
+                }));
+    }
+
+    @Test
+    void coversScalarRecordsPrimitiveTargetsAndRecordExtras() {
+        assertThat(codec.deserialize("\"@alice:example.org\"", UserId.class))
+                .isEqualTo(new UserId("@alice:example.org"));
+        assertThat(codec.deserialize("42", Integer.class)).isEqualTo(42);
+        assertThat(codec.deserialize("42", Long.class)).isEqualTo(42L);
+        assertThat(codec.deserialize("true", Boolean.class)).isEqualTo(true);
+        assertThat(codec.deserialize("1.5", Double.class)).isEqualTo(1.5d);
+        assertThat(codec.deserialize("1.5", Float.class)).isEqualTo(1.5f);
+        assertThat(codec.deserialize("\"ready\"", WireState.class)).isEqualTo(WireState.READY);
+        Fixture withExtras = codec.deserialize("{\"display_name\":\"Room\",\"custom\":7,\"nested\":{\"x\":1}}",
+                Fixture.class);
+        assertThat(withExtras.displayName()).isEqualTo("Room");
+        assertThat(withExtras.otherProperties()).containsEntry("custom", BigInteger.valueOf(7));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"value\"", Fixture.class));
+    }
+
+    @Test
+    void coversParameterizedRecordAndToJsonValueNodeBranches() {
+        record Wrapper(String name, int count) {
+        }
+        Wrapper wrapper = codec.deserialize("{\"name\":\"w\",\"count\":3}", new TypeRef<Wrapper>() {
+        });
+        assertThat(wrapper).isEqualTo(new Wrapper("w", 3));
+        var nested = new java.util.LinkedHashMap<String, Object>();
+        nested.put("k", java.util.Arrays.asList(1, true, "s", null));
+        assertThat(codec.serialize(Map.of("nested", nested))).isEqualTo("{\"nested\":{\"k\":[1,true,\"s\",null]}}");
+    }
 }

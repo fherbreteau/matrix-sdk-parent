@@ -215,9 +215,7 @@ public final class Jackson2JsonCodec implements JsonCodec {
                 if (!node.isTextual()) {
                     throw new IllegalArgumentException("Expected an identity server URL string");
                 }
-                Class<?> urlType = Class
-                        .forName("io.github.fherbreteau.matrix_client.model.events.account.IdentityServer$BaseUrl$Url");
-                return convert(node, urlType);
+                return new IdentityServer.BaseUrl.Url(URI.create(node.textValue()));
             }
             if (targetClass == PushValue.class) {
                 if (node.isNull()) {
