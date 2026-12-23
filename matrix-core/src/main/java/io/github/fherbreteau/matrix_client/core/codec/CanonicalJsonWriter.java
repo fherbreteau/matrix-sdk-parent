@@ -114,13 +114,8 @@ public final class CanonicalJsonWriter {
             throw CodecMatrixException.serializationException("Invalid JSON number", exception);
         }
         BigDecimal normalized = decimal.stripTrailingZeros();
-        if (mode == JsonSerializationMode.CANONICAL_JSON) {
-            if (normalized.scale() > 0) {
-                throw invalid("Fractional numbers are not Canonical JSON");
-            }
-            if (normalized.signum() == 0 && decimal.signum() < 0) {
-                throw invalid("Negative zero is not Canonical JSON");
-            }
+        if (mode == JsonSerializationMode.CANONICAL_JSON && normalized.scale() > 0) {
+            throw invalid("Fractional numbers are not Canonical JSON");
         }
         if (normalized.scale() <= 0) {
             BigInteger integer = normalized.toBigIntegerExact();

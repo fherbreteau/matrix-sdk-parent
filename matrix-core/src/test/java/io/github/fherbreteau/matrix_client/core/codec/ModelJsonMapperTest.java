@@ -19,6 +19,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiFunction;
 
 import org.junit.jupiter.api.Test;
@@ -565,5 +567,118 @@ class ModelJsonMapperTest {
         Object converted = ModelJsonMapper.fromJsonValue(unknownMessage, UnknownRoomMessage.class,
                 (value, type) -> value);
         assertThat(converted).isInstanceOf(UnknownRoomMessage.class);
+    }
+
+    @Test
+    void coversParameterizedSetMapRecordAndUnsupportedShapes() {
+        BiFunction<Object, Type, Object> passthrough = (value, type) -> value;
+        assertThat(ModelJsonMapper.fromJsonValue(List.of("a", "b"), setOfString(), passthrough))
+                .isEqualTo(Set.of("a", "b"));
+        assertThat(ModelJsonMapper.fromJsonValue(Map.of("k", 1), mapOfStringInteger(), passthrough))
+                .isEqualTo(Map.of("k", 1));
+        assertThat(ModelJsonMapper.fromJsonValue(Map.of("name", "x"), parameterizedRecord(), passthrough))
+                .isEqualTo(new SinglePropertyFixture("x"));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelJsonMapper.fromJsonValue(Map.of(), optionalOfString(), passthrough));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelJsonMapper.fromJsonValue("x", customType(), passthrough));
+    }
+
+    @Test
+    void coversImmutableCopySetArrayAndInstanceBranches() {
+        assertThat(ModelJsonMapper.fromJsonValue(List.of("a"), Set.class, (value, type) -> value))
+                .isEqualTo(Set.of("a"));
+        assertThat(ModelJsonMapper.fromJsonValue(List.of(1, 2), int[].class, (value, type) -> value))
+                .isEqualTo(new int[] { 1, 2 });
+        assertThat(ModelJsonMapper.fromJsonValue("text", String.class, (value, type) -> value)).isEqualTo("text");
+        assertThat(ModelJsonMapper.fromJsonValue(List.of("x"), List.class, (value, type) -> value))
+                .isEqualTo(List.of("x"));
+        assertThat(ModelJsonMapper.fromJsonValue(Map.of("k", "v"), Map.class, (value, type) -> value))
+                .isEqualTo(Map.of("k", "v"));
+    }
+
+    private static Type setOfString() {
+        return new ParameterizedType() {
+            @Override
+            public Type[] getActualTypeArguments() {
+                return new Type[] { String.class };
+            }
+
+            @Override
+            public Type getRawType() {
+                return java.util.Set.class;
+            }
+
+            @Override
+            public Type getOwnerType() {
+                return null;
+            }
+        };
+    }
+
+    private static Type mapOfStringInteger() {
+        return new ParameterizedType() {
+            @Override
+            public Type[] getActualTypeArguments() {
+                return new Type[] { String.class, Integer.class };
+            }
+
+            @Override
+            public Type getRawType() {
+                return Map.class;
+            }
+
+            @Override
+            public Type getOwnerType() {
+                return null;
+            }
+        };
+    }
+
+    private static Type parameterizedRecord() {
+        return new ParameterizedType() {
+            @Override
+            public Type[] getActualTypeArguments() {
+                return new Type[0];
+            }
+
+            @Override
+            public Type getRawType() {
+                return SinglePropertyFixture.class;
+            }
+
+            @Override
+            public Type getOwnerType() {
+                return null;
+            }
+        };
+    }
+
+    private static Type optionalOfString() {
+        return new ParameterizedType() {
+            @Override
+            public Type[] getActualTypeArguments() {
+                return new Type[] { String.class };
+            }
+
+            @Override
+            public Type getRawType() {
+                return Optional.class;
+            }
+
+            @Override
+            public Type getOwnerType() {
+                return null;
+            }
+        };
+    }
+
+    private static Type customType() {
+        return new java.lang.reflect.Type() {
+            @Override
+            public String getTypeName() {
+                return "custom-type";
+            }
+        };
     }
 }
