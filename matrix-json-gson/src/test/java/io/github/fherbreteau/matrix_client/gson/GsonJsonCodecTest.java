@@ -160,4 +160,57 @@ class GsonJsonCodecTest {
         assertThat(ServiceLoader.load(JsonCodec.class).stream().map(ServiceLoader.Provider::get)
                 .anyMatch(GsonJsonCodec.class::isInstance)).isTrue();
     }
+
+    @Test
+    void coversByteArrayDeserializationAndParameterizedShapes() {
+        assertThat(codec.deserialize("\"@alice:example.org\"".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                UserId.class)).isEqualTo(new UserId("@alice:example.org"));
+        assertThat(codec.deserialize("[1,2]".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                new TypeRef<List<Integer>>() {
+                })).containsExactly(1, 2);
+        assertThat(codec.deserialize("[\"a\",\"b\"]", new TypeRef<java.util.Set<String>>() {
+        })).containsExactlyInAnyOrder("a", "b");
+        assertThat(codec.deserialize("[\"x\"]", new TypeRef<java.util.Collection<String>>() {
+        })).containsExactly("x");
+        assertThat(codec.deserialize("[\"x\"]", new TypeRef<Iterable<String>>() {
+        })).containsExactly("x");
+        assertThat(codec.deserialize("{\"k\":1}", new TypeRef<Map<String, Integer>>() {
+        })).containsEntry("k", 1);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.Optional<String>>() {
+                }));
+    }
+
+    @Test
+    void coversParameterizedRecordAndUnsupportedTypeRejection() {
+        record Wrapper(String name, int count) {
+        }
+        Wrapper wrapper = codec.deserialize("{\"name\":\"w\",\"count\":3}", new TypeRef<Wrapper>() {
+        });
+        assertThat(wrapper).isEqualTo(new Wrapper("w", 3));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("[1]", new TypeRef<Map<String, Integer>>() {
+                }));
+    }
+
+    @Test
+    void coversPrimitiveTargetsCallVersionPushValueAndSealedFallbacks() {
+        assertThat(codec.deserialize("42", Integer.class)).isEqualTo(42);
+        assertThat(codec.deserialize("42", Long.class)).isEqualTo(42L);
+        assertThat(codec.deserialize("42", BigInteger.class)).isEqualTo(BigInteger.valueOf(42));
+        assertThat(codec.deserialize("1.5", Float.class)).isEqualTo(1.5f);
+        assertThat(codec.deserialize("1.5", Double.class)).isEqualTo(1.5d);
+        assertThat(codec.deserialize("\"1\"", CallVersion.class)).isInstanceOf(CallVersion.StringVersion.class);
+        assertThat(codec.deserialize("1", CallVersion.class)).isInstanceOf(CallVersion.IntegerVersion.class);
+        assertThat(codec.deserialize("\"text\"", PushValue.class)).isInstanceOf(PushValue.StringValue.class);
+        assertThat(codec.deserialize("true", PushValue.class)).isInstanceOf(PushValue.BooleanValue.class);
+        assertThat(codec.deserialize("7", PushValue.class)).isInstanceOf(PushValue.IntegerValue.class);
+        assertThat(codec.deserialize("\"https://is.example\"", IdentityServer.BaseUrl.class))
+                .isInstanceOf(IdentityServer.BaseUrl.Url.class);
+        WhoAmIResponse who = codec.deserialize("{\"user_id\":\"@alice:example.org\",\"device_id\":\"DEV\"}",
+                WhoAmIResponse.class);
+        assertThat(who.userId()).isEqualTo(new UserId("@alice:example.org"));
+        assertThat(codec.deserialize("{\"display_name\":\"Room\",\"custom\":7}", RecordFixture.class).otherProperties())
+                .containsEntry("custom", codec.deserialize("7", Object.class));
+    }
 }
