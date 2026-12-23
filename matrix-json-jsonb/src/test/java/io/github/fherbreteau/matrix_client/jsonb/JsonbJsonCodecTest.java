@@ -180,4 +180,46 @@ class JsonbJsonCodecTest {
         nested.put("k", java.util.Arrays.asList(1, true, "s", null));
         assertThat(codec.serialize(Map.of("nested", nested))).isEqualTo("{\"nested\":{\"k\":[1,true,\"s\",null]}}");
     }
+
+    @Test
+    void coversNullNodePrimitiveFallbackAndRecordFieldLookupBranches() {
+        assertThat(codec.deserialize("null", Object.class)).isNull();
+        assertThat(codec.deserialize("null", String.class)).isNull();
+        assertThat(codec.deserialize("false", Boolean.class)).isEqualTo(false);
+        assertThat(codec.deserialize("false", boolean.class)).isEqualTo(false);
+        assertThat(codec.deserialize("42", int.class)).isEqualTo(42);
+        assertThat(codec.deserialize("42", long.class)).isEqualTo(42L);
+        assertThat(codec.deserialize("{\"displayName\":\"camel\"}", Fixture.class).displayName()).isEqualTo("camel");
+        assertThat(codec.deserialize("{\"display_name\":\"snake\",\"custom\":1}", Fixture.class).displayName())
+                .isEqualTo("snake");
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("[1]", new TypeRef<Map<String, Integer>>() {
+                }));
+    }
+
+    @Test
+    void coversScalarRecordFallbackAndNonIdentifierRecordRejection() {
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"value\"", Fixture.class));
+        assertThat(codec.deserialize("\"@alice:example.org\"", UserId.class))
+                .isEqualTo(new UserId("@alice:example.org"));
+    }
+
+    @Test
+    void coversToJsonValueNodeAllBranches() {
+        record Wrapper(String name, int count) {
+        }
+        Wrapper wrapper = codec.deserialize("{\"name\":\"w\",\"count\":3}", new TypeRef<Wrapper>() {
+        });
+        assertThat(wrapper).isEqualTo(new Wrapper("w", 3));
+        var deep = new java.util.LinkedHashMap<String, Object>();
+        deep.put("str", "s");
+        deep.put("bool", true);
+        deep.put("num", 42);
+        deep.put("nil", null);
+        deep.put("list", java.util.Arrays.asList("a", 1, false));
+        deep.put("map", Map.of("inner", "v"));
+        assertThat(codec.serialize(deep)).isEqualTo("{\"bool\":true,\"list\":[\"a\",1,false],\"map\":{\"inner\":\"v\"},"
+                + "\"nil\":null,\"num\":42,\"str\":\"s\"}");
+    }
 }
