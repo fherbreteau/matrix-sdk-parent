@@ -717,4 +717,24 @@ class ModelJsonMapperTest {
             }
         };
     }
+
+    @Test
+    void buildsArraysOfGenericArrays() {
+        Object result = ModelJsonMapper.fromJsonValue(List.of(List.of(List.of("one"))),
+                new TypeRef<List<String>[][]>() {
+                }.type(), (value, type) -> value);
+
+        assertThat(result).isInstanceOf(List[][].class);
+        assertThat(((List<?>[][]) result)[0][0]).isEqualTo(List.of("one"));
+    }
+
+    @Test
+    void boundsIntegralConversionWithoutExpandingNumbers() {
+        assertThat(ModelJsonMapper.exactInteger(new BigDecimal("0E+50000000"), 0, 10)).isEqualByComparingTo("0");
+        BigDecimal fraction = new BigDecimal("1E-50000000");
+        assertThatExceptionOfType(ArithmeticException.class)
+                .isThrownBy(() -> ModelJsonMapper.exactInteger(fraction, null, null));
+        BigDecimal huge = new BigDecimal("1E+50000000");
+        assertThatIllegalArgumentException().isThrownBy(() -> ModelJsonMapper.exactInteger(huge, null, null));
+    }
 }

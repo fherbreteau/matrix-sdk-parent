@@ -133,19 +133,14 @@ public final class ModelJsonMapper {
         return toJsonValue(value, false);
     }
 
-    @SuppressWarnings("java:S3011")
     private static Object toJsonValue(Object value, boolean inRecord) {
         if (value == null || value instanceof String || value instanceof Boolean || value instanceof Number) {
             return value;
         }
         if (value instanceof Instant instant) {
-            if (inRecord)
-                return instant.toEpochMilli();
-            return instant.toString();
+            return toJsonTimestamp(instant, inRecord);
         }
-        if (value instanceof URI || value instanceof UserId || value instanceof RoomId || value instanceof EventId
-                || value instanceof DeviceId || value instanceof RoomAlias || value instanceof RoomIdOrAlias
-                || value instanceof EmailAddress) {
+        if (isStringValue(value)) {
             return value.toString();
         }
         if (value instanceof Duration duration) {
@@ -158,44 +153,73 @@ public final class ModelJsonMapper {
             throw new IllegalArgumentException("Enum declares no wire value: " + value.getClass().getName());
         }
         if (value instanceof Map<?, ?> map) {
-            Map<String, Object> result = new LinkedHashMap<>();
-            map.forEach((key, item) -> {
-                if (!(key instanceof String)) {
-                    throw new IllegalArgumentException("JSON object keys must be strings");
-                }
-                result.put((String) key, toJsonValue(item, inRecord));
-            });
-            return result;
+            return toJsonObject(map, inRecord);
         }
         if (value instanceof Iterable<?> iterable) {
-            ArrayList<Object> result = new ArrayList<>();
-            iterable.forEach(item -> result.add(toJsonValue(item, inRecord)));
-            return result;
+            return toJsonList(iterable, inRecord);
         }
         if (value.getClass().isArray()) {
-            ArrayList<Object> result = new ArrayList<>(Array.getLength(value));
-            for (int i = 0; i < Array.getLength(value); i++) {
-                result.add(toJsonValue(Array.get(value, i), inRecord));
-            }
-            return result;
+            return toJsonArray(value, inRecord);
         }
         if (value.getClass().isRecord()) {
-            RecordComponent[] components = value.getClass().getRecordComponents();
-            if (components.length == 1 && components[0].getType() == String.class
-                    && isIdentifierRecord(value.getClass())) {
-                try {
-                    var accessor = components[0].getAccessor();
-                    if (!accessor.canAccess(value)) {
-                        accessor.setAccessible(true);
-                    }
-                    return accessor.invoke(value);
-                } catch (ReflectiveOperationException e) {
-                    throw new IllegalArgumentException("Could not read identifier value", e);
-                }
-            }
-            return toJsonRecord(value, components);
+            return toJsonRecordValue(value);
         }
         throw new IllegalArgumentException("Unsupported JSON value type: " + value.getClass().getName());
+    }
+
+    private static Object toJsonTimestamp(Instant instant, boolean inRecord) {
+        if (inRecord)
+            return instant.toEpochMilli();
+        return instant.toString();
+    }
+
+    private static boolean isStringValue(Object value) {
+        return value instanceof URI || value instanceof UserId || value instanceof RoomId || value instanceof EventId
+                || value instanceof DeviceId || value instanceof RoomAlias || value instanceof RoomIdOrAlias
+                || value instanceof EmailAddress;
+    }
+
+    private static Map<String, Object> toJsonObject(Map<?, ?> map, boolean inRecord) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        map.forEach((key, item) -> {
+            if (!(key instanceof String)) {
+                throw new IllegalArgumentException("JSON object keys must be strings");
+            }
+            result.put((String) key, toJsonValue(item, inRecord));
+        });
+        return result;
+    }
+
+    private static List<Object> toJsonList(Iterable<?> iterable, boolean inRecord) {
+        List<Object> result = new ArrayList<>();
+        iterable.forEach(item -> result.add(toJsonValue(item, inRecord)));
+        return result;
+    }
+
+    private static List<Object> toJsonArray(Object array, boolean inRecord) {
+        int length = Array.getLength(array);
+        List<Object> result = new ArrayList<>(length);
+        for (int i = 0; i < length; i++) {
+            result.add(toJsonValue(Array.get(array, i), inRecord));
+        }
+        return result;
+    }
+
+    @SuppressWarnings("java:S3011")
+    private static Object toJsonRecordValue(Object value) {
+        RecordComponent[] components = value.getClass().getRecordComponents();
+        if (components.length == 1 && components[0].getType() == String.class && isIdentifierRecord(value.getClass())) {
+            try {
+                var accessor = components[0].getAccessor();
+                if (!accessor.canAccess(value)) {
+                    accessor.setAccessible(true);
+                }
+                return accessor.invoke(value);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalArgumentException("Could not read identifier value", e);
+            }
+        }
+        return toJsonRecord(value, components);
     }
 
     @SuppressWarnings("java:S3011")
