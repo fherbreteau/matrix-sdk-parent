@@ -188,6 +188,11 @@ class JsonbJsonCodecTest {
         GenericWrapper generic = codec.deserialize("{\"items\":[\"a\",\"b\"]}", new TypeRef<GenericWrapper>() {
         });
         assertThat(generic.items()).containsExactly("a", "b");
+        record MapWrapper(java.util.Map<String, Integer> counts) {
+        }
+        MapWrapper mapWrapper = codec.deserialize("{\"counts\":{\"x\":1,\"y\":2}}", new TypeRef<MapWrapper>() {
+        });
+        assertThat(mapWrapper.counts()).containsEntry("x", 1).containsEntry("y", 2);
         var nested = new java.util.LinkedHashMap<String, Object>();
         nested.put("k", java.util.Arrays.asList(1, true, "s", null));
         assertThat(codec.serialize(Map.of("nested", nested))).isEqualTo("{\"nested\":{\"k\":[1,true,\"s\",null]}}");

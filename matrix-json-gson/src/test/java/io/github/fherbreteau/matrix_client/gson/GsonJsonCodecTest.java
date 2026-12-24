@@ -202,6 +202,11 @@ class GsonJsonCodecTest {
         GenericWrapper generic = codec.deserialize("{\"items\":[\"a\",\"b\"]}", new TypeRef<GenericWrapper>() {
         });
         assertThat(generic.items()).containsExactly("a", "b");
+        record MapWrapper(java.util.Map<String, Integer> counts) {
+        }
+        MapWrapper mapWrapper = codec.deserialize("{\"counts\":{\"x\":1,\"y\":2}}", new TypeRef<MapWrapper>() {
+        });
+        assertThat(mapWrapper.counts()).containsEntry("x", 1).containsEntry("y", 2);
         TypeRef<Map<String, Integer>> mapOfInt = new TypeRef<>() {
         };
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[1]", mapOfInt));
