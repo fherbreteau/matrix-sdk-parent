@@ -467,4 +467,14 @@ class Jackson3Jackson3JsonCodecTest {
         assertThat(ServiceLoader.load(JsonCodec.class).stream().map(ServiceLoader.Provider::get)
                 .anyMatch(Jackson3JsonCodec.class::isInstance)).isTrue();
     }
+
+    @Test
+    void coversNonIdentifierScalarRecordFallbackBranch() {
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"plain\"", SimpleRecord.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"plain\"", RecordFixture.class));
+        assertThat(codec.deserialize("\"@alice:example.org\"", UserId.class))
+                .isEqualTo(new UserId("@alice:example.org"));
+    }
 }

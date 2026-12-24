@@ -25,9 +25,14 @@ import java.util.function.BiFunction;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.EventId;
+import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.RoomId;
+import io.github.fherbreteau.matrix_client.model.RoomIdOrAlias;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.Membership;
+import io.github.fherbreteau.matrix_client.model.account.EmailAddress;
 import io.github.fherbreteau.matrix_client.model.room.Direction;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
@@ -171,6 +176,35 @@ class ModelJsonMapperTest {
     void serializesProtocolEnumsUsingTheirWireValue() {
         assertThat(ModelJsonMapper.toJsonValue(Membership.KNOCK)).isEqualTo("knock");
         assertThat(ModelJsonMapper.toJsonValue(Direction.FORWARD)).isEqualTo("f");
+    }
+
+    @Test
+    void serializesIdentifierRecordsAsTheirStringValue() {
+        assertThat(ModelJsonMapper.toJsonValue(new RoomId("!room:example.org"))).isEqualTo("!room:example.org");
+        assertThat(ModelJsonMapper.toJsonValue(new UserId("@alice:example.org"))).isEqualTo("@alice:example.org");
+        assertThat(ModelJsonMapper.toJsonValue(new EventId("$event:example.org"))).isEqualTo("$event:example.org");
+        assertThat(ModelJsonMapper.toJsonValue(new DeviceId("DEV"))).isEqualTo("DEV");
+        assertThat(ModelJsonMapper.toJsonValue(new RoomAlias("#alias:example.org"))).isEqualTo("#alias:example.org");
+        assertThat(ModelJsonMapper.toJsonValue(new RoomIdOrAlias("!room:example.org"))).isEqualTo("!room:example.org");
+        assertThat(ModelJsonMapper.toJsonValue(new EmailAddress("alice@example.org"))).isEqualTo("alice@example.org");
+    }
+
+    @Test
+    void convertsIdentifierRecordStringsThroughFromJsonClass() {
+        BiFunction<Object, Type, Object> passthrough = (value, type) -> value;
+        assertThat(ModelJsonMapper.fromJsonValue("!room:example.org", RoomId.class, passthrough))
+                .isEqualTo(new RoomId("!room:example.org"));
+        assertThat(ModelJsonMapper.fromJsonValue("@alice:example.org", UserId.class, passthrough))
+                .isEqualTo(new UserId("@alice:example.org"));
+        assertThat(ModelJsonMapper.fromJsonValue("$event:example.org", EventId.class, passthrough))
+                .isEqualTo(new EventId("$event:example.org"));
+        assertThat(ModelJsonMapper.fromJsonValue("DEV", DeviceId.class, passthrough)).isEqualTo(new DeviceId("DEV"));
+        assertThat(ModelJsonMapper.fromJsonValue("#alias:example.org", RoomAlias.class, passthrough))
+                .isEqualTo(new RoomAlias("#alias:example.org"));
+        assertThat(ModelJsonMapper.fromJsonValue("!room:example.org", RoomIdOrAlias.class, passthrough))
+                .isEqualTo(new RoomIdOrAlias("!room:example.org"));
+        assertThat(ModelJsonMapper.fromJsonValue("alice@example.org", EmailAddress.class, passthrough))
+                .isEqualTo(new EmailAddress("alice@example.org"));
     }
 
     @Test

@@ -215,6 +215,37 @@ class JsonbJsonCodecTest {
     }
 
     @Test
+    void coversParameterizedGenericRecordFallbackAndToJsonValueNodeBranches() {
+        record GenericBox<T>(String text, int count) {
+        }
+        GenericBox<String> box = codec.deserialize("{\"text\":\"hi\",\"count\":2}", new TypeRef<GenericBox<String>>() {
+        });
+        assertThat(box).isEqualTo(new GenericBox<String>("hi", 2));
+        record GenericNestedBox<T>(java.util.List<String> items, java.util.Map<String, Object> meta, Boolean flag,
+                java.math.BigDecimal amount, Object anything) {
+        }
+        GenericNestedBox<String> nested = codec
+                .deserialize("{\"items\":[\"a\",\"b\"],\"meta\":{\"k\":[1,true,null]},\"flag\":true,"
+                        + "\"amount\":2.5,\"anything\":\"x\"}", new TypeRef<GenericNestedBox<String>>() {
+                        });
+        assertThat(nested.items()).containsExactly("a", "b");
+        assertThat(nested.meta()).containsKey("k");
+        assertThat(nested.flag()).isTrue();
+        assertThat(nested.amount()).isEqualByComparingTo("2.5");
+        assertThat(nested.anything()).isEqualTo("x");
+        record GenericOrderBox<T>(String order) {
+        }
+        GenericOrderBox<String> orderBox = codec.deserialize("{\"order\":1}", new TypeRef<GenericOrderBox<String>>() {
+        });
+        assertThat(orderBox.order()).isNull();
+        record GenericNullBox<T>(String text) {
+        }
+        GenericNullBox<String> nullBox = codec.deserialize("{\"text\":null}", new TypeRef<GenericNullBox<String>>() {
+        });
+        assertThat(nullBox.text()).isEqualTo("INSTANCE");
+    }
+
+    @Test
     void coversNullNodePrimitiveFallbackAndRecordFieldLookupBranches() {
         assertThat(codec.deserialize("null", Object.class)).isNull();
         assertThat(codec.deserialize("null", String.class)).isNull();
@@ -228,6 +259,18 @@ class JsonbJsonCodecTest {
         TypeRef<Map<String, Integer>> mapOfInt = new TypeRef<>() {
         };
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[1]", mapOfInt));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.List<String>>() {
+                }));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.Set<String>>() {
+                }));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("[]", new TypeRef<java.util.Map<String, String>>() {
+                }));
+        Fixture empty = codec.deserialize("{}", Fixture.class);
+        assertThat(empty.displayName()).isNull();
+        assertThat(empty.otherProperties()).isEmpty();
     }
 
     @Test

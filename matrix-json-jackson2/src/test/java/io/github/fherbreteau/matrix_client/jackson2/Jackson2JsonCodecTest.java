@@ -527,4 +527,38 @@ class Jackson2JsonCodecTest {
                 new TypeRef<List<WhoAmIResponse>>() {
                 })).hasSize(1);
     }
+
+    @Test
+    void coversNullScalarFallbackAndNullRecordFieldBranches() {
+        record NullableFixture(String text, Integer count) {
+        }
+        NullableFixture fixture = codec.deserialize("{\"text\":null,\"count\":null}", NullableFixture.class);
+        assertThat(fixture.text()).isNull();
+        assertThat(fixture.count()).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.List<String>>() {
+        })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Map<String, String>>() {
+        })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Set<String>>() {
+        })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Optional<String>>() {
+        })).isNull();
+    }
+
+    @Test
+    void coversNullFallbackBranchesThroughNormalizedNullRecordFields() {
+        record InnerOrder(String order) {
+        }
+        record OuterOrder(InnerOrder inner) {
+        }
+        OuterOrder outer = codec.deserialize("{\"inner\":{\"order\":1}}", OuterOrder.class);
+        assertThat(outer.inner().order()).isNull();
+        record GenericOrderBox<T>(String order) {
+        }
+        GenericOrderBox<String> box = codec.deserialize("{\"order\":1}", new TypeRef<GenericOrderBox<String>>() {
+        });
+        assertThat(box.order()).isNull();
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"plain\"", SimpleRecord.class));
+    }
 }

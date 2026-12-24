@@ -213,6 +213,24 @@ class GsonJsonCodecTest {
     }
 
     @Test
+    void coversParameterizedGenericRecordFallbackBranch() {
+        record GenericBox<T>(String text, int count) {
+        }
+        GenericBox<String> box = codec.deserialize("{\"text\":\"hi\",\"count\":2}", new TypeRef<GenericBox<String>>() {
+        });
+        assertThat(box).isEqualTo(new GenericBox<String>("hi", 2));
+        record GenericListBox<T>(java.util.List<String> items, java.util.Map<String, Integer> counts) {
+        }
+        GenericListBox<String> listBox = codec.deserialize("{\"items\":[\"a\",\"b\"],\"counts\":{\"x\":1}}",
+                new TypeRef<GenericListBox<String>>() {
+                });
+        assertThat(listBox.items()).containsExactly("a", "b");
+        assertThat(listBox.counts()).containsEntry("x", 1);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"v\"", ScalarFixture.class));
+    }
+
+    @Test
     void coversPrimitiveTargetsCallVersionPushValueAndSealedFallbacks() {
         assertThat(codec.deserialize("42", Integer.class)).isEqualTo(42);
         assertThat(codec.deserialize("42", Long.class)).isEqualTo(42L);
