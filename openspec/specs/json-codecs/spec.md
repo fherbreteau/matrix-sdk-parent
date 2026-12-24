@@ -18,22 +18,18 @@ Implemented: The SDK MUST provide Jackson 2, Jackson 3, Gson, and JSON-B provide
 - **THEN** the application can select a codec explicitly
 
 ### Requirement: Event content conversion supports typed decoding on demand
-Partially implemented: the core event mapper performs on-demand typed conversion, and all four providers implement generic typed decoding. Jackson 2 and Jackson 3 use the core model mapper for shared model conventions. Gson and JSON-B retain provider-local conversions; cross-provider model wire-name and extra-property behavior is not yet consistent. The SDK MUST support typed on-demand conversion through the event mapper.
+Implemented: the core event mapper converts event content on demand without relying on a JSON provider, and all four providers implement generic typed decoding through the shared binding in `matrix-core`. The SDK MUST support typed on-demand conversion through the event mapper.
 
 #### Scenario: Application converts raw event content to a requested model
 - **WHEN** an application requests typed conversion of event content through the event mapper
-- **THEN** the retained raw content is converted on demand, with provider-specific decoding and known gaps in consistency still possible
+- **THEN** the retained raw content is converted on demand, with the same conversion rules whichever codec decoded the response
 
 ### Requirement: Codecs apply the shared request and Canonical JSON serialization modes
-Implemented: `matrix-core` provides `CanonicalJsonWriter` and `JsonSerializationMode`; Jackson 2, Jackson 3, Gson, and JSON-B all use the shared writer for request and strict Canonical JSON modes. The codecs MUST honor the selected mode. Core selects strict mode for applicable event and signed-object payloads, while ordinary request bodies may allow finite fractional values. Complete model wire-name/extra-property consistency remains incomplete.
+Implemented: `matrix-core` provides `CanonicalJsonWriter` and `JsonSerializationMode`; Jackson 2, Jackson 3, Gson, and JSON-B all use the shared writer for request and strict Canonical JSON modes. The codecs MUST honor the selected mode. Core selects strict mode for applicable event and signed-object payloads, while ordinary request bodies may allow finite fractional values.
 
 #### Scenario: Provider serializes a regular request or strict payload
 - **WHEN** core requests serialization in request or Canonical JSON mode
 - **THEN** all four providers serialize through the shared writer using the selected mode
-
-#### Scenario: Serialization requires unsupported model mapping
-- **WHEN** a model uses wire-name or extra-property behavior not handled consistently by every provider
-- **THEN** provider interoperability is not guaranteed
 
 ### Requirement: Codecs delegate typed collection immutability to model conversion
 Codecs MUST preserve JSON nulls and map order while parsing. When values are converted into recognized model records, the model/conversion boundary MUST expose their collections as recursive defensive immutable copies. Raw JSON trees exposed to callers MUST be recursively immutable as well.
