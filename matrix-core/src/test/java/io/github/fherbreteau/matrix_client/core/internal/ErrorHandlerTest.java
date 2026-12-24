@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Map;
 
+import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
@@ -59,8 +60,10 @@ class ErrorHandlerTest {
         ErrorHandler handler = new ErrorHandler(codec(new ErrorBody("M_LIMIT_EXCEEDED", "Limited", -1L)));
 
         Response response = new Response(429, Map.of(), "error");
-        assertThatThrownBy(() -> handler.handleException(response)).isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("retry_after_ms must not be negative");
+        assertThatThrownBy(() -> handler.handleException(response))
+                .isInstanceOfSatisfying(CodecMatrixException.class,
+                        exception -> assertThat(exception.getCode()).isEqualTo("SDK_BAD_RESPONSE"))
+                .hasMessageContaining("retry_after_ms must not be negative");
     }
 
     @Test

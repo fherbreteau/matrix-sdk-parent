@@ -22,3 +22,8 @@
 - [x] 4.1 Run `./mvnw -pl matrix-core -am test` and verify core plus upstream tests pass.
 - [x] 4.2 Run relevant codec provider and TCK tests after the SPI compatibility updates; verify all supported providers meet the parameterized decoding contract.
 - [x] 4.3 Review the final diff for compatibility, English-only repository content, and documentation accuracy; verify no unrelated changes are included.
+
+## 5. Verification Follow-up
+
+- [x] 5.1 Report a negative `retry_after_ms` as a `CodecMatrixException` (`SDK_BAD_RESPONSE`); verify the exception type and code with an `ErrorHandler` test.
+- [x] 5.2 Verify that every third-party lookup requiring parameterized decoding fails explicitly with a class-only codec, without raw-type decoding.

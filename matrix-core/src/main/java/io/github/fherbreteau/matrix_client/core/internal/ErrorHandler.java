@@ -11,6 +11,7 @@ import java.util.Locale;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredMatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.ConflictMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.ForbiddenMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.InvalidRequestMatrixException;
@@ -97,7 +98,7 @@ public class ErrorHandler {
     private RateLimitMatrixException rateLimitException(String errcode, String error, Long retryAfterMs,
             Response response) {
         if (retryAfterMs != null && retryAfterMs < 0) {
-            throw new IllegalArgumentException("retry_after_ms must not be negative");
+            throw CodecMatrixException.deserializationException("retry_after_ms must not be negative");
         }
         long retryDelay = retryAfterMs != null ? retryAfterMs : parseRetryAfter(response.getHeader("Retry-After"));
         return new RateLimitMatrixException(errcode, error, retryDelay);
