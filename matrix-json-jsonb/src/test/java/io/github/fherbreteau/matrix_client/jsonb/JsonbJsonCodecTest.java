@@ -259,15 +259,15 @@ class JsonbJsonCodecTest {
         TypeRef<Map<String, Integer>> mapOfInt = new TypeRef<>() {
         };
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[1]", mapOfInt));
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.List<String>>() {
-                }));
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.Set<String>>() {
-                }));
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("[]", new TypeRef<java.util.Map<String, String>>() {
-                }));
+        TypeRef<java.util.List<String>> listOfString = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", listOfString));
+        TypeRef<java.util.Set<String>> setOfString = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", setOfString));
+        TypeRef<java.util.Map<String, String>> mapOfString = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[]", mapOfString));
         Fixture empty = codec.deserialize("{}", Fixture.class);
         assertThat(empty.displayName()).isNull();
         assertThat(empty.otherProperties()).isEmpty();
