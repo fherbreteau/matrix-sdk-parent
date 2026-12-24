@@ -25,6 +25,7 @@ public final class JsonbJsonCodec extends AbstractNeutralJsonCodec {
      * Creates a codec using the module's standard wire naming convention, for {@link java.util.ServiceLoader} use.
      */
     public JsonbJsonCodec() {
+        // Nothing to initialize, the constructor only exists to be documented and used by ServiceLoader.
     }
 
     @Override
@@ -39,8 +40,8 @@ public final class JsonbJsonCodec extends AbstractNeutralJsonCodec {
     }
 
     private static final ModelJsonMapper.JsonTreeAdapter<JsonValue> JSONB_TREE_ADAPTER = ModelJsonMapper
-            .jsonTreeAdapter(node -> node == null || node == JsonValue.NULL, node -> node instanceof JsonObject,
-                    node -> node instanceof JsonArray, node -> node instanceof JsonString,
+            .jsonTreeAdapter(node -> node == null || node == JsonValue.NULL, JsonObject.class::isInstance,
+                    JsonArray.class::isInstance, JsonString.class::isInstance,
                     node -> node == JsonValue.TRUE || node == JsonValue.FALSE,
                     node -> node instanceof JsonNumber number && number.isIntegral(),
                     node -> node instanceof JsonNumber number && !number.isIntegral(),

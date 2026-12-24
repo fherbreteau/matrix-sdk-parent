@@ -26,6 +26,7 @@ public final class GsonJsonCodec extends AbstractNeutralJsonCodec {
      * Creates a codec with the module's default Gson configuration, for {@link java.util.ServiceLoader} use.
      */
     public GsonJsonCodec() {
+        // Nothing to initialize, the constructor only exists to be documented and used by ServiceLoader.
     }
 
     @Override

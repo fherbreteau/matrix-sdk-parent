@@ -327,6 +327,10 @@ class JsonbJsonCodecTest {
         assertThat(codec.deserialize("7", PushValue.class)).isInstanceOf(PushValue.IntegerValue.class);
         assertThatExceptionOfType(CodecMatrixException.class)
                 .isThrownBy(() -> codec.deserialize("{}", PushValue.class));
+    }
+
+    @Test
+    void coversTemporalNumericAndArrayTargets() {
         assertThat(codec.deserialize("1704067200000", Instant.class)).isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
         assertThat(codec.deserialize("\"2024-01-01T00:00:00Z\"", Instant.class))
                 .isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
@@ -340,6 +344,20 @@ class JsonbJsonCodecTest {
         assertThat(codec.deserialize("1", BigInteger.class)).isEqualTo(BigInteger.ONE);
         assertThat(codec.deserialize("1.5", Float.class)).isEqualTo(1.5f);
         assertThat(codec.deserialize("[\"a\",\"b\"]", String[].class)).containsExactly("a", "b");
+    }
+
+    @Test
+    void rejectsMismatchedTargets() {
+        TypeRef<List<String>> list = new TypeRef<>() {
+        };
+        TypeRef<Map<String, String>> map = new TypeRef<>() {
+        };
+        TypeRef<java.util.Set<String>> set = new TypeRef<>() {
+        };
+        TypeRef<java.util.Optional<String>> optional = new TypeRef<>() {
+        };
+        TypeRef<java.util.Queue<String>> queue = new TypeRef<>() {
+        };
         assertThatExceptionOfType(CodecMatrixException.class)
                 .isThrownBy(() -> codec.deserialize("\"value\"", Fixture.class));
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", String.class));
@@ -350,21 +368,11 @@ class JsonbJsonCodecTest {
                 .isThrownBy(() -> codec.deserialize("\"x\"", Duration.class));
         assertThatExceptionOfType(CodecMatrixException.class)
                 .isThrownBy(() -> codec.deserialize("\"x\"", java.lang.Integer.class));
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<List<String>>() {
-                }));
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("[]", new TypeRef<Map<String, String>>() {
-                }));
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.Set<String>>() {
-                }));
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.Optional<String>>() {
-                }));
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("\"x\"", new TypeRef<java.util.Queue<String>>() {
-                }));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", list));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[]", map));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", set));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", optional));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("\"x\"", queue));
     }
 
     @Test

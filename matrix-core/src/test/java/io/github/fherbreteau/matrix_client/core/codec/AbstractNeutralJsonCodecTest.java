@@ -85,8 +85,9 @@ class AbstractNeutralJsonCodecTest {
                 Map.entry(BigInteger.ONE, Thread.State.class), Map.entry(List.of(), PushValue.class),
                 Map.entry("a", Sample.class), Map.entry("a", Thread.class), Map.entry("", RoomAlias.class));
         for (var mismatch : mismatches) {
-            assertThatThrownBy(() -> convert(mismatch.getKey(), mismatch.getValue()))
-                    .isInstanceOf(CodecMatrixException.class);
+            Object neutral = mismatch.getKey();
+            Class<?> type = mismatch.getValue();
+            assertThatThrownBy(() -> convert(neutral, type)).isInstanceOf(CodecMatrixException.class);
         }
         assertThatThrownBy(() -> convert(null, boolean.class)).isInstanceOf(CodecMatrixException.class);
     }
@@ -137,9 +138,7 @@ class AbstractNeutralJsonCodecTest {
         assertThat(convert(BigInteger.TWO, BigInteger.class)).isEqualTo(BigInteger.TWO);
         assertThat(convert(2, BigDecimal.class)).isEqualByComparingTo("2");
         assertThat(convert(null, String.class)).isNull();
-        for (Class<?> type : List.of(Membership.class)) {
-            assertThatThrownBy(() -> convert("unknown", type)).isInstanceOf(CodecMatrixException.class);
-            assertThatThrownBy(() -> convert(BigInteger.ONE, type)).isInstanceOf(CodecMatrixException.class);
-        }
+        assertThatThrownBy(() -> convert("unknown", Membership.class)).isInstanceOf(CodecMatrixException.class);
+        assertThatThrownBy(() -> convert(BigInteger.ONE, Membership.class)).isInstanceOf(CodecMatrixException.class);
     }
 }

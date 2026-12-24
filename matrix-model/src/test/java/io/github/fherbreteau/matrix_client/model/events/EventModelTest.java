@@ -352,8 +352,9 @@ class EventModelTest {
         List<Object> frozen = (List<Object>) unknown.content().get("list");
         assertThat(frozen).hasSize(1);
         assertThat(frozen.get(0)).isNull();
-        assertThatThrownBy(() -> unknown.content().clear()).isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> frozen.clear()).isInstanceOf(UnsupportedOperationException.class);
+        Map<String, Object> frozenContent = unknown.content();
+        assertThatThrownBy(frozenContent::clear).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(frozen::clear).isInstanceOf(UnsupportedOperationException.class);
     }
 
     private static ClientEvent event(String stateKey, ClientEvent.UnsignedData unsigned) {
