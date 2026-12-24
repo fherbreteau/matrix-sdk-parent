@@ -17,6 +17,7 @@ import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
+import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -88,5 +89,57 @@ class AbstractNeutralJsonCodecTest {
                     .isInstanceOf(CodecMatrixException.class);
         }
         assertThatThrownBy(() -> convert(null, boolean.class)).isInstanceOf(CodecMatrixException.class);
+    }
+
+    private static AbstractNeutralJsonCodec codec(Object neutral) {
+        return new AbstractNeutralJsonCodec() {
+            @Override
+            protected Object parse(String json) {
+                return neutral;
+            }
+        };
+    }
+
+    @Test
+    @DisplayName("Supports every deserialization and serialization overload")
+    void supportsOverloads() {
+        AbstractNeutralJsonCodec codec = codec(List.of("a"));
+        TypeRef<List<String>> strings = new TypeRef<>() {
+        };
+        byte[] document = "[]".getBytes(StandardCharsets.UTF_8);
+        assertThat(codec.deserialize("[]", List.class)).containsExactly("a");
+        assertThat(codec.deserialize("[]", strings)).containsExactly("a");
+        assertThat(codec.deserialize(document, strings)).containsExactly("a");
+        Map<String, Object> value = Map.of("a", 1);
+        assertThat(codec.serialize(value)).isEqualTo("{\"a\":1}");
+        assertThat(codec.serialize(value, JsonSerializationMode.REQUEST)).isEqualTo("{\"a\":1}");
+        assertThat(codec.serializeToBytes(value)).asString(StandardCharsets.UTF_8).isEqualTo("{\"a\":1}");
+        assertThat(codec.serializeToBytes(value, JsonSerializationMode.REQUEST)).asString(StandardCharsets.UTF_8)
+                .isEqualTo("{\"a\":1}");
+    }
+
+    @Test
+    @DisplayName("Reports unserializable values as codec exceptions")
+    void reportsSerializationFailures() {
+        AbstractNeutralJsonCodec codec = codec(null);
+        Object unsupported = new Object();
+        assertThatThrownBy(() -> codec.serialize(unsupported)).isInstanceOf(CodecMatrixException.class);
+        Map<String, Object> notCanonical = Map.of("a", 1.5);
+        assertThatThrownBy(() -> codec.serialize(notCanonical, JsonSerializationMode.CANONICAL_JSON))
+                .isInstanceOf(CodecMatrixException.class);
+    }
+
+    @Test
+    @DisplayName("Converts enums, null values and remaining scalar forms")
+    void convertsRemainingForms() {
+        assertThat(convert("join", Membership.class)).isEqualTo(Membership.JOIN);
+        assertThat(convert(true, Boolean.class)).isTrue();
+        assertThat(convert(BigInteger.TWO, BigInteger.class)).isEqualTo(BigInteger.TWO);
+        assertThat(convert(2, BigDecimal.class)).isEqualByComparingTo("2");
+        assertThat(convert(null, String.class)).isNull();
+        for (Class<?> type : List.of(Membership.class)) {
+            assertThatThrownBy(() -> convert("unknown", type)).isInstanceOf(CodecMatrixException.class);
+            assertThatThrownBy(() -> convert(BigInteger.ONE, type)).isInstanceOf(CodecMatrixException.class);
+        }
     }
 }
