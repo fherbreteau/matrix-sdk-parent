@@ -317,7 +317,8 @@ class JsonbJsonCodecTest {
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("1", Boolean.class));
         assertThat(codec.deserialize("\"https://is.example\"", IdentityServer.BaseUrl.class))
                 .isInstanceOf(IdentityServer.BaseUrl.Url.class);
-        assertThat(codec.deserialize("\"\"", RoomAlias.class)).isNull();
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"\"", RoomAlias.class));
         assertThat(codec.deserialize("1", CallVersion.class)).isEqualTo(new CallVersion.IntegerVersion(1));
         assertThat(codec.deserialize("\"v1\"", CallVersion.class)).isEqualTo(new CallVersion.StringVersion("v1"));
         assertThat(codec.deserialize("\"text\"", PushValue.class)).isInstanceOf(PushValue.StringValue.class);

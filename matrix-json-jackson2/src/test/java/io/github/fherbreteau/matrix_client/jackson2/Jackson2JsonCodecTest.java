@@ -561,4 +561,9 @@ class Jackson2JsonCodecTest {
         assertThatExceptionOfType(CodecMatrixException.class)
                 .isThrownBy(() -> codec.deserialize("\"plain\"", SimpleRecord.class));
     }
+
+    @Test
+    void rejectsAnEmptyDocument() {
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("", Object.class));
+    }
 }

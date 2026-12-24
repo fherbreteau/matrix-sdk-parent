@@ -28,3 +28,7 @@
 - [x] 5.1 Run `./mvnw -pl matrix-json-gson,matrix-json-jsonb -am test` and verify focused provider suites pass.
 - [x] 5.2 Run `./mvnw -pl matrix-tck -am test` and verify all provider contracts pass.
 - [x] 5.3 Run clean Maven module Javadoc validation and verify no warnings remain; this check is performed by module/CI validation, not the codec TCK.
+
+## 6. Duplication Reduction
+
+- [x] 6.1 Move the SPI overloads and neutral-tree-to-Java binding shared by the four codecs into `AbstractNeutralJsonCodec` in `matrix-core`; verify core tests and all provider contracts pass.

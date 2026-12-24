@@ -94,7 +94,8 @@ class GsonJsonCodecTest {
         assertThat(codec.deserialize("{\"a\":1}", Map.class).get("a").toString()).isEqualTo("1");
         assertThat(codec.deserialize("{\"a\":[1,true,null]}", Map.class).get("a")).isInstanceOf(List.class);
         assertThat(codec.deserialize("null", Object.class)).isNull();
-        assertThat(codec.deserialize("\"\"", RoomAlias.class)).isNull();
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"\"", RoomAlias.class));
         assertThat(codec.deserialize("\"https://example.org\"", IdentityServer.BaseUrl.class))
                 .isInstanceOf(IdentityServer.BaseUrl.Url.class);
     }

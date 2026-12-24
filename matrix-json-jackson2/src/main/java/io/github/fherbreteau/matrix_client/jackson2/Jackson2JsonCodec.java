@@ -1,21 +1,9 @@
 package io.github.fherbreteau.matrix_client.jackson2;
 
 import java.io.IOException;
-import java.lang.reflect.Array;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Type;
-import java.math.BigDecimal;
-import java.math.BigInteger;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.Instant;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -24,17 +12,8 @@ import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 
-import io.github.fherbreteau.matrix_client.core.codec.CanonicalJsonWriter;
-import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
+import io.github.fherbreteau.matrix_client.core.codec.AbstractNeutralJsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.ModelJsonMapper;
-import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
-import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
-import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
-import io.github.fherbreteau.matrix_client.model.RoomAlias;
-import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
-import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
-import io.github.fherbreteau.matrix_client.model.push.PushValue;
 
 /**
  * Jackson 2 implementation of the SDK's JSON codec SPI.
@@ -42,7 +21,7 @@ import io.github.fherbreteau.matrix_client.model.push.PushValue;
  * <p>
  * The codec is safe to share between threads after construction. It has no Matrix specification counterpart.
  */
-public final class Jackson2JsonCodec implements JsonCodec {
+public final class Jackson2JsonCodec extends AbstractNeutralJsonCodec {
 
     private final ObjectMapper mapper;
 
@@ -54,271 +33,23 @@ public final class Jackson2JsonCodec implements JsonCodec {
     }
 
     @Override
-    public <T> T deserialize(String json, Class<T> type) {
-        Objects.requireNonNull(type, "type");
-        return deserialize(json, TypeRef.of(type));
-    }
-
-    @Override
-    public <T> T deserialize(byte[] json, Class<T> type) {
-        Objects.requireNonNull(json, "json");
-        Objects.requireNonNull(type, "type");
-        return deserialize(json, TypeRef.of(type));
-    }
-
-    @Override
-    public <T> T deserialize(byte[] json, TypeRef<T> type) {
-        Objects.requireNonNull(json, "json");
-        Objects.requireNonNull(type, "type");
-        return deserializeValue(json, type);
-    }
-
-    @Override
-    public <T> T deserialize(String json, TypeRef<T> type) {
-        Objects.requireNonNull(json, "json");
-        Objects.requireNonNull(type, "type");
-        return deserializeValue(json.getBytes(StandardCharsets.UTF_8), type);
-    }
-
-    private <T> T deserializeValue(byte[] input, TypeRef<T> type) {
+    protected Object parse(String json) {
         try {
-            JsonNode root = mapper.readTree(input);
-            @SuppressWarnings("unchecked")
-            T value = (T) convert(root, type.type());
-            return value;
-        } catch (IOException | ReflectiveOperationException | RuntimeException exception) {
-            throw CodecMatrixException.deserializationException("Could not deserialize JSON value",
-                    exception instanceof InvocationTargetException invocation && invocation.getCause() != null
-                            ? invocation.getCause()
-                            : exception);
+            JsonNode root = mapper.readTree(json);
+            if (root.isMissingNode())
+                throw new IllegalArgumentException("Empty JSON document");
+            return toJavaValue(root);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
         }
     }
 
     @Override
-    public <T> String serialize(T value) {
-        return serialize(value, JsonSerializationMode.REQUEST);
-    }
-
-    @Override
-    public <T> byte[] serializeToBytes(T value) {
-        return serializeToBytes(value, JsonSerializationMode.REQUEST);
-    }
-
-    @Override
-    public <T> byte[] serializeToBytes(T value, JsonSerializationMode mode) {
-        Objects.requireNonNull(mode, "mode");
+    protected Object convertUnsupported(Object value, Class<?> type) {
         try {
-            return CanonicalJsonWriter.write(toJsonValue(value), mode).getBytes(StandardCharsets.UTF_8);
-        } catch (CodecMatrixException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            throw CodecMatrixException.serializationException("Could not serialize JSON value", e);
-        }
-    }
-
-    @Override
-    public <T> String serialize(T value, JsonSerializationMode mode) {
-        Objects.requireNonNull(mode, "mode");
-        try {
-            return CanonicalJsonWriter.write(toJsonValue(value), mode);
-        } catch (CodecMatrixException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            throw CodecMatrixException.serializationException("Could not serialize JSON value", e);
-        }
-    }
-
-    private Object convertProviderScalar(Object value, Type type) {
-        try {
-            return convert(value == null ? mapper.nullNode() : mapper.valueToTree(value), type);
-        } catch (ReflectiveOperationException | IOException exception) {
-            throw new RuntimeException(exception);
-        }
-    }
-
-    @SuppressWarnings("java:S3011")
-    private Object convert(JsonNode node, Type type) throws ReflectiveOperationException, IOException {
-        if (ModelJsonMapper.isExplicitNull(node)) {
-            if (type == IdentityServer.BaseUrl.class)
-                return new IdentityServer.BaseUrl.NoIdentityServer();
-            if (type == PushValue.class)
-                return new PushValue.NullValue();
-            return null;
-        }
-        if (node == null || node.isNull()) {
-            if (type == PushValue.class)
-                return new PushValue.NullValue();
-            if (type == boolean.class)
-                throw new IllegalArgumentException("JSON null is not a valid primitive boolean");
-            return null;
-        }
-        if (type instanceof Class<?> targetClass) {
-            if (targetClass == Object.class) {
-                return toJavaValue(node);
-            }
-            if (targetClass == String.class) {
-                if (!node.isTextual()) {
-                    throw new IllegalArgumentException("Expected a string");
-                }
-                return node.textValue();
-            }
-            if (ModelJsonMapper.isIntegerType(targetClass) || targetClass == BigInteger.class
-                    || targetClass == BigDecimal.class || targetClass == boolean.class || targetClass == Boolean.class)
-                return ModelJsonMapper.convertScalar(toJavaValue(node), targetClass, this::convertProviderScalar);
-            if (targetClass == double.class || targetClass == Double.class)
-                return node.doubleValue();
-            if (targetClass == float.class || targetClass == Float.class)
-                return node.floatValue();
-            if (targetClass == URI.class) {
-                if (!node.isTextual()) {
-                    throw new IllegalArgumentException("Expected a URI string");
-                }
-                return URI.create(node.textValue());
-            }
-            if (targetClass == Instant.class) {
-                return node.isNumber()
-                        ? Instant.ofEpochMilli(ModelJsonMapper
-                                .exactInteger(toJavaValue(node), Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
-                        : Instant.parse(node.asText());
-            }
-            if (targetClass == Duration.class) {
-                return node.isNumber()
-                        ? Duration.ofMillis(ModelJsonMapper
-                                .exactInteger(toJavaValue(node), Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
-                        : ModelJsonMapper.parseDuration(node.asText());
-            }
-            if (targetClass.isEnum()) {
-                if (!node.isTextual()) {
-                    throw new IllegalArgumentException("Expected an enum identifier string");
-                }
-                String enumValue = node.textValue();
-                for (Object constant : targetClass.getEnumConstants()) {
-                    ProtocolEnumValue candidate = (ProtocolEnumValue) constant;
-                    if (candidate.wireValue().equals(enumValue)) {
-                        return candidate;
-                    }
-                }
-                throw new IllegalArgumentException("Unknown enum value");
-            }
-            if (targetClass == CallVersion.class) {
-                if (node.isIntegralNumber()) {
-                    return new CallVersion.IntegerVersion(
-                            ModelJsonMapper.exactInteger(toJavaValue(node), null, null).longValueExact());
-                }
-                if (node.isTextual()) {
-                    return new CallVersion.StringVersion(node.textValue());
-                }
-                throw new IllegalArgumentException("Expected a call version string or integer");
-            }
-            if (targetClass == IdentityServer.BaseUrl.class) {
-                if (node.isNull()) {
-                    return IdentityServer.BaseUrl.NoIdentityServer.class.getDeclaredConstructor().newInstance();
-                }
-                if (!node.isTextual()) {
-                    throw new IllegalArgumentException("Expected an identity server URL string");
-                }
-                return new IdentityServer.BaseUrl.Url(URI.create(node.textValue()));
-            }
-            if (targetClass == PushValue.class) {
-                if (node.isNull()) {
-                    return new PushValue.NullValue();
-                }
-                Class<?> variant;
-                if (node.isTextual()) {
-                    variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$StringValue");
-                } else if (node.isBoolean()) {
-                    variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$BooleanValue");
-                } else if (node.isIntegralNumber()) {
-                    variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$IntegerValue");
-                } else if (node.isNull()) {
-                    variant = Class.forName("io.github.fherbreteau.matrix_client.model.push.PushValue$NullValue");
-                    return variant.getDeclaredConstructor().newInstance();
-                } else {
-                    throw new IllegalArgumentException("Unsupported push value");
-                }
-                var componentType = variant.getRecordComponents()[0].getType();
-                return variant.getDeclaredConstructor(componentType).newInstance(convert(node, componentType));
-            }
-            if (targetClass.isRecord() && node.isTextual()) {
-                var components = targetClass.getRecordComponents();
-                if (components.length == 1 && components[0].getType() == String.class
-                        && ModelJsonMapper.isIdentifierRecord(targetClass)) {
-                    Constructor<?> constructor = targetClass.getDeclaredConstructor(String.class);
-                    if (!constructor.canAccess(null)) {
-                        constructor.setAccessible(true);
-                    }
-                    return constructor.newInstance(node.asText());
-                }
-            }
-            if (targetClass == RoomAlias.class && node.isTextual() && node.textValue().isEmpty()) {
-                return null;
-            }
-            if (targetClass.isArray() && node.isArray()) {
-                Class<?> componentType = targetClass.getComponentType();
-                Object array = Array.newInstance(componentType, node.size());
-                for (int i = 0; i < node.size(); i++) {
-                    Array.set(array, i, convert(node.get(i), componentType));
-                }
-                return array;
-            }
-            if (Map.class.isAssignableFrom(targetClass) || List.class.isAssignableFrom(targetClass)) {
-                return toJavaValue(node);
-            }
-            if (targetClass.isRecord() && node.isObject()) {
-                return convertRecord(node, targetClass);
-            }
-            if (targetClass.isSealed() && node.isObject()) {
-                Class<?>[] permitted = targetClass.getPermittedSubclasses();
-                if (permitted.length == 1 && permitted[0].isRecord()) {
-                    return convertRecord(node, permitted[0]);
-                }
-            }
-            return mapper.treeToValue(node, targetClass);
-        }
-        return ModelJsonMapper.fromJsonValue(toJavaValue(node), type, (value, targetType) -> {
-            try {
-                if (value == null)
-                    return convert(mapper.nullNode(), targetType);
-                JsonNode targetNode = mapper.valueToTree(value);
-                if (targetType instanceof Class<?> targetClass && targetClass.isRecord() && targetNode.isTextual()) {
-                    return convert(targetNode, targetType);
-                }
-                if (targetType instanceof Class<?> || targetType instanceof ParameterizedType)
-                    return convert(targetNode, targetType);
-                return mapper.treeToValue(targetNode, mapper.getTypeFactory().constructType(targetType));
-            } catch (ReflectiveOperationException | IOException exception) {
-                throw new RuntimeException(exception);
-            }
-        });
-    }
-
-    private Object convertRecord(JsonNode node, Class<?> recordType) throws ReflectiveOperationException, IOException {
-        Object value = toJavaValue(node);
-        return ModelJsonMapper.fromJsonRecord((Map<?, ?>) value, recordType, this::convertRecordComponent);
-    }
-
-    private Object convertRecordComponent(Object raw, Type type) {
-        return ModelJsonMapper.fromJsonRecordField(raw, type, this::convertRecordValue);
-    }
-
-    private Object convertRecordValue(Object item, Type targetType) {
-        try {
-            if (ModelJsonMapper.isExplicitNull(item))
-                return null;
-            if (item == null)
-                return convert(mapper.nullNode(), targetType);
-            if (targetType instanceof Class<?> targetClass && targetClass.isRecord() && item instanceof String)
-                return convert(mapper.valueToTree(item), targetType);
-            JsonNode targetNode = mapper.valueToTree(item);
-            if (targetType == CallVersion.class)
-                return convert(targetNode, targetType);
-            if (targetType instanceof Class<?> target && target.isSealed())
-                return mapper.treeToValue(targetNode, target);
-            return targetType instanceof Class<?> || targetType instanceof ParameterizedType
-                    ? convert(targetNode, targetType)
-                    : mapper.treeToValue(targetNode, mapper.getTypeFactory().constructType(targetType));
-        } catch (ReflectiveOperationException | IOException exception) {
-            throw new RuntimeException(exception);
+            return mapper.treeToValue(mapper.valueToTree(value), type);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
         }
     }
 
@@ -346,9 +77,4 @@ public final class Jackson2JsonCodec implements JsonCodec {
                 .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
                 .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION).build();
     }
-
-    private Object toJsonValue(Object value) {
-        return ModelJsonMapper.toJsonValue(value);
-    }
-
 }
