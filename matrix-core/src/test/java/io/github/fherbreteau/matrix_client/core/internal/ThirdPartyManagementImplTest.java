@@ -53,7 +53,7 @@ class ThirdPartyManagementImplTest extends ManagementTestSupport {
                 () -> management.getLocations(alias), () -> management.getUsers("irc", null),
                 () -> management.getUsers(userId));
 
-        assertThat(lookups)
+        assertThat(lookups).hasSize(5)
                 .allSatisfy(lookup -> assertThatThrownBy(lookup).isInstanceOf(UnsupportedOperationException.class)
                         .hasMessage("This JsonCodec does not support parameterized target types"));
     }
