@@ -18,7 +18,7 @@ Implemented: The SDK SHALL expose a framework-independent client API with config
 - **THEN** the factory requires the application to select the intended implementation explicitly
 
 ### Requirement: Matrix payload models remain independent of serialization libraries
-Implemented as a model-layer constraint: `matrix-model` types SHALL not use JSON-library annotations or depend on serialization runtimes. Codecs provide the wire mapping, but consistent model wire-name and extra-property behavior across every codec remains incomplete.
+Implemented as a model-layer constraint: `matrix-model` types SHALL not use JSON-library annotations or depend on serialization runtimes. Codecs provide the wire mapping, with the same model wire-name and extra-property behavior across every codec.
 
 #### Scenario: Application uses a model with a supported codec
 - **WHEN** an application exchanges a modeled Matrix payload through a codec

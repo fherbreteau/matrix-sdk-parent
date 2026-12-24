@@ -25,3 +25,17 @@
 - [x] 4.1 Run focused Jackson 2 tests and all codec TCK provider tests; verify every supported provider follows shared wire and conversion contracts.
 - [x] 4.2 Run `./mvnw -pl matrix-json-jackson2 -am test` and verify provider plus dependencies pass.
 - [x] 4.3 Review all Matrix-derived wire values and numeric restrictions against the versioned v1.19 specification references; verify changes do not introduce codec-library annotations or dependencies into `matrix-model`.
+
+## 5. Verification Findings
+
+- [x] 5.1 Reject fractional and out-of-range push values in record fields; bound integral conversion before expanding digits.
+- [x] 5.2 Read numbers as epoch milliseconds only for `Instant` record components, not for standalone targets.
+- [x] 5.3 Build generic arrays with their requested component type and reject unsupported collection and map classes.
+- [x] 5.4 Measure the memory cost of decoding a large response and record the direct typed decoding decision.
+- [x] 5.5 Run `./mvnw clean verify` and validate the change.
+
+## 6. Open Points
+
+- [x] 6.1 Serialize `Instant` record components as epoch milliseconds; keep standalone values as ISO-8601 strings.
+- [x] 6.2 Reject enums without a declared wire value when serializing and decoding.
+- [x] 6.3 Run `./mvnw clean verify` and validate the change.

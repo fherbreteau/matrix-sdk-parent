@@ -513,7 +513,7 @@ class ModelJsonMapperTest {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> ModelJsonMapper.toJsonValue(new ThrowingExtrasFixture(Map.of())));
         assertThat(ModelJsonMapper.toJsonValue(Duration.ofMillis(123))).isEqualTo(123L);
-        assertThat(ModelJsonMapper.toJsonValue(TestState.JOINED)).isEqualTo("JOINED");
+        assertThatIllegalArgumentException().isThrownBy(() -> ModelJsonMapper.toJsonValue(TestState.JOINED));
         assertThat(ModelJsonMapper.toJsonValue(new int[] { 1, 2 })).isEqualTo(List.of(1, 2));
         assertThat(ModelJsonMapper.toJsonValue(List.of("one", "two"))).isEqualTo(List.of("one", "two"));
         assertThat(ModelJsonMapper.toJsonValue(Map.of("time", Instant.parse("2024-01-01T00:00:00Z"))))
@@ -716,5 +716,25 @@ class ModelJsonMapperTest {
                 return "custom-type";
             }
         };
+    }
+
+    @Test
+    void buildsArraysOfGenericArrays() {
+        Object result = ModelJsonMapper.fromJsonValue(List.of(List.of(List.of("one"))),
+                new TypeRef<List<String>[][]>() {
+                }.type(), (value, type) -> value);
+
+        assertThat(result).isInstanceOf(List[][].class);
+        assertThat(((List<?>[][]) result)[0][0]).isEqualTo(List.of("one"));
+    }
+
+    @Test
+    void boundsIntegralConversionWithoutExpandingNumbers() {
+        assertThat(ModelJsonMapper.exactInteger(new BigDecimal("0E+50000000"), 0, 10)).isEqualByComparingTo("0");
+        BigDecimal fraction = new BigDecimal("1E-50000000");
+        assertThatExceptionOfType(ArithmeticException.class)
+                .isThrownBy(() -> ModelJsonMapper.exactInteger(fraction, null, null));
+        BigDecimal huge = new BigDecimal("1E+50000000");
+        assertThatIllegalArgumentException().isThrownBy(() -> ModelJsonMapper.exactInteger(huge, null, null));
     }
 }

@@ -91,3 +91,22 @@ For the Jackson change series, run:
 ```
 
 The implementation is complete for all four providers when these checks pass and the PR quality gate confirms the duplication density is below its configured threshold.
+
+## Scalar and container targets
+
+- A number is read as milliseconds since the Unix epoch only for an `Instant` record component, including in the containers of that component. A standalone `Instant` target, alone or in a collection, accepts only an ISO-8601 string.
+- Serialization mirrors this rule: an `Instant` inside a record is written as epoch milliseconds, a standalone one as an ISO-8601 string.
+- An enum that does not implement `ProtocolEnumValue` is rejected when serializing and decoding; `toString()` is never a wire value. This includes add-on enums.
+- Integral conversion checks the number of digits before expanding a number, so a huge exponent is rejected at once. Integers of more than 10,000 digits are not supported.
+- Generic arrays are built with the requested component type. The only collection and map classes accepted are `List`, `Set`, `Collection`, `Iterable` and `Map`; an implementation class such as `HashMap` is rejected.
+
+## Decision: no direct typed decoding
+
+Decoding binds the neutral tree to the model; no provider decodes straight into the typed result.
+
+**Why:** the model conventions (wire names, extra properties, field normalization, sealed types, explicit JSON `null`, raw ordered event content) are applied once, on the neutral tree, in `matrix-core`. A direct path would have to reimplement them with the extension points of four libraries, and no such path preserving the same semantics exists today.
+
+**Measured cost:** for a synthetic `/sync` response of 9.1 million characters (50 rooms of 1,000 `m.room.message` events), decoded with Jackson 2 on JDK 25, the heap retained by each representation, measured separately after garbage collection, was 48 MB for the Jackson tree, 42 MB for a map/list tree equivalent to the neutral tree and 31 MB for the typed `SyncResponse`. These are not additive peak figures, since the representations share strings.
+
+**Open option:** building the neutral tree directly from each provider's streaming parser would remove the intermediate provider tree without changing the binding.
+

@@ -8,9 +8,11 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
@@ -148,7 +150,8 @@ public abstract class AbstractNeutralJsonCodec implements JsonCodec {
         if (type == URI.class)
             return URI.create(string(value));
         if (type == Instant.class)
-            return value instanceof Number ? Instant.ofEpochMilli(longValue(value)) : Instant.parse(string(value));
+            // A standalone number has no declared unit, unlike an Instant record component
+            return Instant.parse(string(value));
         if (type == Duration.class)
             return value instanceof Number ? Duration.ofMillis(longValue(value))
                     : ModelJsonMapper.parseDuration(string(value));
@@ -170,8 +173,8 @@ public abstract class AbstractNeutralJsonCodec implements JsonCodec {
                     : convertUnsupported(value, type);
         if (type.isArray() && value instanceof List<?> list)
             return convertArray(list, type.getComponentType());
-        if (Map.class.isAssignableFrom(type) || List.class.isAssignableFrom(type))
-            return value;
+        if (Map.class.isAssignableFrom(type) || Collection.class.isAssignableFrom(type) || type == Iterable.class)
+            return convertContainer(value, type);
         if (value instanceof Map<?, ?> map) {
             if (type.isRecord())
                 return convertRecord(map, type);
@@ -179,6 +182,17 @@ public abstract class AbstractNeutralJsonCodec implements JsonCodec {
                 return convertRecord(map, type.getPermittedSubclasses()[0]);
         }
         return convertUnsupported(value, type);
+    }
+
+    // Only the collection interfaces can be honored: the parsed containers are immutable JDK implementations
+    private Object convertContainer(Object value, Class<?> type) {
+        if (type == Map.class && value instanceof Map<?, ?>)
+            return value;
+        if ((type == List.class || type == Collection.class || type == Iterable.class) && value instanceof List<?>)
+            return value;
+        if (type == Set.class && value instanceof List<?>)
+            return ModelJsonMapper.fromJsonValue(value, type, this::convert);
+        throw new IllegalArgumentException("Unsupported target type: " + type.getTypeName());
     }
 
     private static String string(Object value) {
@@ -203,7 +217,7 @@ public abstract class AbstractNeutralJsonCodec implements JsonCodec {
         if (!(value instanceof String text))
             throw new IllegalArgumentException("Expected an enum identifier string");
         for (Object constant : type.getEnumConstants()) {
-            if (((ProtocolEnumValue) constant).wireValue().equals(text))
+            if (constant instanceof ProtocolEnumValue protocolEnum && protocolEnum.wireValue().equals(text))
                 return constant;
         }
         throw new IllegalArgumentException("Unknown enum value");

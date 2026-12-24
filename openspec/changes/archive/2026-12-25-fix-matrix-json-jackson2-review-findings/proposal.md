@@ -21,7 +21,6 @@ None.
 ### Modified Capabilities
 
 - `json-codecs`: Define consistent strict serialization, parameterized decoding, wire mapping, numeric conversion, and codec memory behavior.
-- `sdk-api-and-models`: Define stable wire-value semantics for closed enums and explicit compatibility expectations for public record evolution.
 - `testing-and-conformance`: Expand shared codec conformance to exercise cross-codec enum and model wire contracts where shared behavior is intended.
 
 ## Impact

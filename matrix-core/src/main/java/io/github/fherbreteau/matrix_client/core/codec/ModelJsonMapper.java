@@ -41,6 +41,8 @@ import io.github.fherbreteau.matrix_client.model.push.PushValue;
 /** Shared, dependency-free conversion between Matrix model values and neutral JSON-compatible Java values. */
 public final class ModelJsonMapper {
     private static final String BASE_URL = "baseUrl";
+    /** Largest number of integer digits expanded, far above any Matrix value, to bound the cost of exponents. */
+    private static final int MAX_INTEGER_DIGITS = 10_000;
 
     /**
      * Adapter for reading provider-owned JSON tree nodes without adding a JSON dependency to the core module.
@@ -119,20 +121,26 @@ public final class ModelJsonMapper {
 
     /**
      * Converts a supported model value to null, a JSON scalar, an insertion-ordered map, or a list. Record component
-     * names are mapped to Matrix wire names and {@code otherProperties}/{@code other} are flattened.
+     * names are mapped to Matrix wire names and {@code otherProperties}/{@code other} are flattened. An {@link Instant}
+     * inside a record is written as milliseconds since the Unix epoch, the unit of Matrix timestamps; outside a record
+     * it has no declared unit and is written as an ISO-8601 string.
      *
      * @param value value to convert
      * @return a neutral JSON-compatible value
      * @throws IllegalArgumentException if the value cannot be represented as JSON
      */
-    @SuppressWarnings("java:S3011")
     public static Object toJsonValue(Object value) {
+        return toJsonValue(value, false);
+    }
+
+    private static Object toJsonValue(Object value, boolean inRecord) {
         if (value == null || value instanceof String || value instanceof Boolean || value instanceof Number) {
             return value;
         }
-        if (value instanceof URI || value instanceof Instant || value instanceof UserId || value instanceof RoomId
-                || value instanceof EventId || value instanceof DeviceId || value instanceof RoomAlias
-                || value instanceof RoomIdOrAlias || value instanceof EmailAddress) {
+        if (value instanceof Instant instant) {
+            return toJsonTimestamp(instant, inRecord);
+        }
+        if (isStringValue(value)) {
             return value.toString();
         }
         if (value instanceof Duration duration) {
@@ -141,48 +149,77 @@ public final class ModelJsonMapper {
         if (value instanceof ProtocolEnumValue enumValue) {
             return enumValue.wireValue();
         }
-        if (value instanceof Enum<?> enumValue) {
-            return enumValue.toString();
+        if (value instanceof Enum<?>) {
+            throw new IllegalArgumentException("Enum declares no wire value: " + value.getClass().getName());
         }
         if (value instanceof Map<?, ?> map) {
-            Map<String, Object> result = new LinkedHashMap<>();
-            map.forEach((key, item) -> {
-                if (!(key instanceof String)) {
-                    throw new IllegalArgumentException("JSON object keys must be strings");
-                }
-                result.put((String) key, toJsonValue(item));
-            });
-            return result;
+            return toJsonObject(map, inRecord);
         }
         if (value instanceof Iterable<?> iterable) {
-            ArrayList<Object> result = new ArrayList<>();
-            iterable.forEach(item -> result.add(toJsonValue(item)));
-            return result;
+            return toJsonList(iterable, inRecord);
         }
         if (value.getClass().isArray()) {
-            ArrayList<Object> result = new ArrayList<>(Array.getLength(value));
-            for (int i = 0; i < Array.getLength(value); i++) {
-                result.add(toJsonValue(Array.get(value, i)));
-            }
-            return result;
+            return toJsonArray(value, inRecord);
         }
         if (value.getClass().isRecord()) {
-            RecordComponent[] components = value.getClass().getRecordComponents();
-            if (components.length == 1 && components[0].getType() == String.class
-                    && isIdentifierRecord(value.getClass())) {
-                try {
-                    var accessor = components[0].getAccessor();
-                    if (!accessor.canAccess(value)) {
-                        accessor.setAccessible(true);
-                    }
-                    return accessor.invoke(value);
-                } catch (ReflectiveOperationException e) {
-                    throw new IllegalArgumentException("Could not read identifier value", e);
-                }
-            }
-            return toJsonRecord(value, components);
+            return toJsonRecordValue(value);
         }
         throw new IllegalArgumentException("Unsupported JSON value type: " + value.getClass().getName());
+    }
+
+    private static Object toJsonTimestamp(Instant instant, boolean inRecord) {
+        if (inRecord)
+            return instant.toEpochMilli();
+        return instant.toString();
+    }
+
+    private static boolean isStringValue(Object value) {
+        return value instanceof URI || value instanceof UserId || value instanceof RoomId || value instanceof EventId
+                || value instanceof DeviceId || value instanceof RoomAlias || value instanceof RoomIdOrAlias
+                || value instanceof EmailAddress;
+    }
+
+    private static Map<String, Object> toJsonObject(Map<?, ?> map, boolean inRecord) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        map.forEach((key, item) -> {
+            if (!(key instanceof String)) {
+                throw new IllegalArgumentException("JSON object keys must be strings");
+            }
+            result.put((String) key, toJsonValue(item, inRecord));
+        });
+        return result;
+    }
+
+    private static List<Object> toJsonList(Iterable<?> iterable, boolean inRecord) {
+        List<Object> result = new ArrayList<>();
+        iterable.forEach(item -> result.add(toJsonValue(item, inRecord)));
+        return result;
+    }
+
+    private static List<Object> toJsonArray(Object array, boolean inRecord) {
+        int length = Array.getLength(array);
+        List<Object> result = new ArrayList<>(length);
+        for (int i = 0; i < length; i++) {
+            result.add(toJsonValue(Array.get(array, i), inRecord));
+        }
+        return result;
+    }
+
+    @SuppressWarnings("java:S3011")
+    private static Object toJsonRecordValue(Object value) {
+        RecordComponent[] components = value.getClass().getRecordComponents();
+        if (components.length == 1 && components[0].getType() == String.class && isIdentifierRecord(value.getClass())) {
+            try {
+                var accessor = components[0].getAccessor();
+                if (!accessor.canAccess(value)) {
+                    accessor.setAccessible(true);
+                }
+                return accessor.invoke(value);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalArgumentException("Could not read identifier value", e);
+            }
+        }
+        return toJsonRecord(value, components);
     }
 
     @SuppressWarnings("java:S3011")
@@ -206,7 +243,7 @@ public final class ModelJsonMapper {
                 } else {
                     String explicitName = explicitWireName(component.getName());
                     properties.put(explicitName == null ? toWireName(component.getName()) : explicitName,
-                            toJsonValue(componentValue));
+                            toJsonValue(componentValue, true));
                 }
             } catch (ReflectiveOperationException e) {
                 throw new IllegalArgumentException("Could not read record component", e);
@@ -216,7 +253,7 @@ public final class ModelJsonMapper {
             if (!(key instanceof String)) {
                 throw new IllegalArgumentException("JSON object keys must be strings");
             }
-            properties.put((String) key, toJsonValue(item));
+            properties.put((String) key, toJsonValue(item, true));
         });
         return properties;
     }
@@ -236,6 +273,7 @@ public final class ModelJsonMapper {
 
     private static Object fromJsonRecord(Map<?, ?> source, Class<?> recordType, Map<TypeVariable<?>, Type> bindings,
             BiFunction<Object, Type, Object> fallback) {
+        BiFunction<Object, Type, Object> fieldFallback = timestampFallback(fallback);
         RecordComponent[] components = recordType.getRecordComponents();
         Class<?>[] constructorTypes = new Class<?>[components.length];
         Object[] arguments = new Object[components.length];
@@ -281,14 +319,31 @@ public final class ModelJsonMapper {
                 raw = normalizeField(component.getName(), raw);
                 boolean explicitNull = (source.containsKey(wireName) && source.get(wireName) == null)
                         || (source.containsKey(component.getName()) && source.get(component.getName()) == null);
-                arguments[index] = explicitNull ? fallback.apply(ExplicitNull.INSTANCE, componentTypes[index])
-                        : fallback.apply(raw, componentTypes[index]);
+                arguments[index] = explicitNull ? fieldFallback.apply(ExplicitNull.INSTANCE, componentTypes[index])
+                        : fieldFallback.apply(raw, componentTypes[index]);
                 if (!explicitNull && requiresImmutableCopy(componentTypes[index]))
                     arguments[index] = immutableCopy(arguments[index]);
             }
         }
-        assignExtras(source, componentTypes, arguments, extrasIndexes, consumed, fallback);
+        assignExtras(source, componentTypes, arguments, extrasIndexes, consumed, fieldFallback);
         return invokeConstructor(recordType, constructorTypes, arguments);
+    }
+
+    // Matrix timestamps are milliseconds since the Unix epoch. A number has that unit only inside a record, including
+    // in the containers of its components.
+    private static BiFunction<Object, Type, Object> timestampFallback(BiFunction<Object, Type, Object> fallback) {
+        return (value, type) -> {
+            if (type == Instant.class && value instanceof Number)
+                return Instant.ofEpochMilli(exactInteger(value, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact());
+            if (value != null && !isExplicitNull(value) && isContainer(type))
+                return fromJsonValue(value, type, timestampFallback(fallback));
+            return fallback.apply(value, type);
+        };
+    }
+
+    private static boolean isContainer(Type type) {
+        return type instanceof ParameterizedType || type instanceof GenericArrayType
+                || type instanceof Class<?> targetClass && targetClass.isArray();
     }
 
     /**
@@ -398,7 +453,7 @@ public final class ModelJsonMapper {
             return new PushValue.StringValue(text);
         if (value instanceof Boolean bool)
             return new PushValue.BooleanValue(bool);
-        return new PushValue.IntegerValue(((Number) value).longValue());
+        return new PushValue.IntegerValue(exactInteger(value, Long.MIN_VALUE, Long.MAX_VALUE).longValueExact());
     }
 
     private static Object fromJsonArray(List<?> values, Class<?> componentType,
@@ -412,14 +467,20 @@ public final class ModelJsonMapper {
     private static Object fromJsonGenericArray(List<?> values, GenericArrayType arrayType,
             BiFunction<Object, Type, Object> fallback) {
         Type componentType = arrayType.getGenericComponentType();
-        return fromJsonArray(values, componentType, fallback);
+        Object array = Array.newInstance(rawClass(componentType), values.size());
+        for (int index = 0; index < values.size(); index++)
+            Array.set(array, index, fromJsonValue(values.get(index), componentType, fallback));
+        return array;
     }
 
-    private static Object fromJsonArray(List<?> values, Type componentType, BiFunction<Object, Type, Object> fallback) {
-        Object[] converted = new Object[values.size()];
-        for (int index = 0; index < values.size(); index++)
-            converted[index] = fromJsonValue(values.get(index), componentType, fallback);
-        return converted;
+    private static Class<?> rawClass(Type type) {
+        if (type instanceof Class<?> targetClass)
+            return targetClass;
+        if (type instanceof ParameterizedType parameterized)
+            return rawClass(parameterized.getRawType());
+        if (type instanceof GenericArrayType arrayType)
+            return rawClass(arrayType.getGenericComponentType()).arrayType();
+        throw new IllegalArgumentException("Unsupported array component type: " + type.getTypeName());
     }
 
     private static Object fromJsonParameterized(Object value, ParameterizedType parameterized,
@@ -560,7 +621,18 @@ public final class ModelJsonMapper {
     public static BigDecimal exactInteger(Object value, Number minimum, Number maximum) {
         Number number = (Number) Objects.requireNonNull(value);
         BigDecimal decimal = number instanceof BigDecimal bigDecimal ? bigDecimal : new BigDecimal(number.toString());
-        BigInteger integer = decimal.toBigIntegerExact();
+        if (decimal.signum() == 0)
+            return checkRange(BigInteger.ZERO, minimum, maximum);
+        // Checked before expanding the number: 1e50000000 would otherwise materialize millions of digits
+        long integerDigits = (long) decimal.precision() - decimal.scale();
+        if (integerDigits <= 0)
+            throw new ArithmeticException("Expected an integer");
+        if (integerDigits > MAX_INTEGER_DIGITS)
+            throw new IllegalArgumentException("Integer is out of range");
+        return checkRange(decimal.toBigIntegerExact(), minimum, maximum);
+    }
+
+    private static BigDecimal checkRange(BigInteger integer, Number minimum, Number maximum) {
         if (minimum != null && integer.compareTo(BigInteger.valueOf(minimum.longValue())) < 0
                 || maximum != null && integer.compareTo(BigInteger.valueOf(maximum.longValue())) > 0)
             throw new IllegalArgumentException("Integer is out of range");

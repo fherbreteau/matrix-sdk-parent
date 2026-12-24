@@ -331,7 +331,8 @@ class JsonbJsonCodecTest {
 
     @Test
     void coversTemporalNumericAndArrayTargets() {
-        assertThat(codec.deserialize("1704067200000", Instant.class)).isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("1704067200000", Instant.class));
         assertThat(codec.deserialize("\"2024-01-01T00:00:00Z\"", Instant.class))
                 .isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
         assertThat(codec.deserialize("123", Duration.class)).isEqualTo(Duration.ofMillis(123));

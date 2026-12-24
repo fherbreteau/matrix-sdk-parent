@@ -10,6 +10,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
+import java.util.HashMap;
+import java.util.Collection;
+import java.util.ArrayList;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
@@ -46,7 +50,7 @@ class AbstractNeutralJsonCodecTest {
         assertThat(convert(BigDecimal.ONE, Float.class)).isEqualTo(1f);
         assertThat(convert(BigDecimal.ONE, Double.class)).isEqualTo(1d);
         assertThat(convert("https://example.org", URI.class)).isEqualTo(URI.create("https://example.org"));
-        assertThat(convert(BigInteger.TWO, Instant.class)).isEqualTo(Instant.ofEpochMilli(2));
+        assertThatThrownBy(() -> convert(BigInteger.TWO, Instant.class)).isInstanceOf(CodecMatrixException.class);
         assertThat(convert("1970-01-01T00:00:00Z", Instant.class)).isEqualTo(Instant.EPOCH);
         assertThat(convert(BigInteger.TWO, Duration.class)).isEqualTo(Duration.ofMillis(2));
         assertThat(convert("PT1S", Duration.class)).isEqualTo(Duration.ofSeconds(1));
@@ -140,5 +144,41 @@ class AbstractNeutralJsonCodecTest {
         assertThat(convert(null, String.class)).isNull();
         assertThatThrownBy(() -> convert("unknown", Membership.class)).isInstanceOf(CodecMatrixException.class);
         assertThatThrownBy(() -> convert(BigInteger.ONE, Membership.class)).isInstanceOf(CodecMatrixException.class);
+    }
+
+    @Test
+    @DisplayName("Accepts only the collection types it can honor")
+    void convertsSupportedCollectionTypes() {
+        List<String> list = List.of("a");
+        Map<String, Object> map = Map.of("a", "b");
+        assertThat(convert(map, Map.class)).isSameAs(map);
+        assertThat(convert(list, List.class)).isSameAs(list);
+        assertThat(convert(list, Collection.class)).isSameAs(list);
+        assertThat(convert(list, Iterable.class)).isSameAs(list);
+        assertThat(convert(list, Set.class)).containsExactly("a");
+        List<Map.Entry<Object, Class<?>>> rejected = List.of(Map.entry(list, Map.class), Map.entry(map, List.class),
+                Map.entry(map, Set.class), Map.entry(map, Collection.class), Map.entry(map, Iterable.class),
+                Map.entry(map, HashMap.class), Map.entry(list, ArrayList.class));
+        for (var mismatch : rejected) {
+            Object neutral = mismatch.getKey();
+            Class<?> type = mismatch.getValue();
+            assertThatThrownBy(() -> convert(neutral, type)).isInstanceOf(CodecMatrixException.class);
+        }
+    }
+
+    record Times(Instant at, List<Instant> history, Instant[] array) {
+    }
+
+    @Test
+    @DisplayName("Reads and writes the timestamps of records as epoch milliseconds")
+    void convertsRecordTimestamps() {
+        Map<String, Object> neutral = Map.of("at", BigInteger.ONE, "history", List.of(BigInteger.TWO));
+        Times times = convert(neutral, Times.class);
+
+        assertThat(times.at()).isEqualTo(Instant.ofEpochMilli(1));
+        assertThat(times.history()).containsExactly(Instant.ofEpochMilli(2));
+        assertThat(codec(null).serialize(new Times(Instant.ofEpochMilli(1), List.of(Instant.ofEpochMilli(2)), null)))
+                .isEqualTo("{\"array\":null,\"at\":1,\"history\":[2]}");
+        assertThat(codec(null).serialize(Instant.EPOCH)).isEqualTo("\"1970-01-01T00:00:00Z\"");
     }
 }

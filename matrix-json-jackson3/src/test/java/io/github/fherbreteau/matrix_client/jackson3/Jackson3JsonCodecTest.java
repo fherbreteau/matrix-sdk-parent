@@ -248,7 +248,8 @@ class Jackson3Jackson3JsonCodecTest {
 
     @Test
     void decodesNumericInstantAndIsoOrNumericDuration() {
-        assertThat(codec.deserialize("1704067200000", Instant.class)).isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("1704067200000", Instant.class));
         assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("1.5", Instant.class));
         assertThatExceptionOfType(CodecMatrixException.class)
                 .isThrownBy(() -> codec.deserialize("1.5", Duration.class));

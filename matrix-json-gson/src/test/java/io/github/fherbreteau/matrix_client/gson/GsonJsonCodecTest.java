@@ -66,7 +66,8 @@ class GsonJsonCodecTest {
         assertThat(codec.deserialize("1", BigInteger.class)).isEqualTo(BigInteger.ONE);
         assertThat(codec.deserialize("\"123\"", Duration.class)).isEqualTo(Duration.ofMillis(123));
         assertThat(codec.deserialize("\"PT1.5S\"", Duration.class)).isEqualTo(Duration.ofMillis(1500));
-        assertThat(codec.deserialize("1704067200000", Instant.class)).isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("1704067200000", Instant.class));
         assertThat(codec.deserialize("\"2024-01-01T00:00:00Z\"", Instant.class))
                 .isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
         assertThat(codec.deserialize("\"https://example.org\"", URI.class))
