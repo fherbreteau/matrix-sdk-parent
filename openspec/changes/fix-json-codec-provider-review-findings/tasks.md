@@ -32,3 +32,4 @@
 ## 6. Duplication Reduction
 
 - [x] 6.1 Move the SPI overloads and neutral-tree-to-Java binding shared by the four codecs into `AbstractNeutralJsonCodec` in `matrix-core`; verify core tests and all provider contracts pass.
+- [x] 6.2 Resolve the type arguments of generic records requested through `TypeRef` in the shared mapper; verify simple, nested and invalid cases through the codec TCK with all four providers.
