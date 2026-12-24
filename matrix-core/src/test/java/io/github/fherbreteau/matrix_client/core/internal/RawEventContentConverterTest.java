@@ -93,6 +93,20 @@ class RawEventContentConverterTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void convertsNonIdentifierSingleStringRecordsThroughTheRecordFallback() {
+        assertThat(converter.convert(Map.of("value", "plain"), NonIdentifierFixture.class))
+                .isEqualTo(new NonIdentifierFixture("plain"));
+        assertThat(converter.convert(Map.of("email", "alice@example.org"), EmailFixture.class).email())
+                .isEqualTo(new io.github.fherbreteau.matrix_client.model.account.EmailAddress("alice@example.org"));
+    }
+
+    private record NonIdentifierFixture(String value) {
+    }
+
+    private record EmailFixture(io.github.fherbreteau.matrix_client.model.account.EmailAddress email) {
+    }
+
     private record DirectionFixture(Direction direction) {
     }
 

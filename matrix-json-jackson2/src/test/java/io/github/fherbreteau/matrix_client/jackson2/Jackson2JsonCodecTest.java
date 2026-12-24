@@ -345,7 +345,9 @@ class Jackson2JsonCodecTest {
 
     @Test
     void supportsClassTokensAndJsonNull() {
-        assertThat(codec.deserialize("\"value\"", TypeRef.of(SimpleRecord.class))).isEqualTo(new SimpleRecord("value"));
+        TypeRef<SimpleRecord> simpleRecord = TypeRef.of(SimpleRecord.class);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"value\"", simpleRecord));
         assertThat(codec.deserialize("\"@alice:example.org\"", UserId.class))
                 .isEqualTo(new UserId("@alice:example.org"));
         assertThatExceptionOfType(CodecMatrixException.class)
@@ -359,6 +361,11 @@ class Jackson2JsonCodecTest {
         })).isNull();
         assertThat(codec.deserialize("null", new TypeRef<Map<String, String>>() {
         })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Set<String>>() {
+        })).isNull();
+        TypeRef<Map<String, Integer>> mapOfInt = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[1]", mapOfInt));
         UnionFixture unions = codec.deserialize("{\"base_url\":null,\"value\":null}", UnionFixture.class);
         assertThat(unions.baseUrl()).isInstanceOf(IdentityServer.BaseUrl.NoIdentityServer.class);
         assertThat(unions.value()).isInstanceOf(PushValue.NullValue.class);
@@ -371,7 +378,7 @@ class Jackson2JsonCodecTest {
         assertThat(codec.deserialize("{\"m.homeserver\":{\"base_url\":\"https://hs.example\"}}",
                 ServerDiscoveryInformation.class).identityServer()).isNull();
         assertThat(codec.deserialize("{\"m.homeserver\":{\"base_url\":\"https://hs.example\"}}",
-                ServerDiscoveryInformation.class).other()).containsKey("m.homeserver");
+                ServerDiscoveryInformation.class).other()).doesNotContainKey("m.homeserver");
         ServerDiscoveryInformation result = codec.deserialize(
                 "{\"m.homeserver\":{\"base_url\":\"https://hs.example\"},"
                         + "\"m.identity_server\":{\"base_url\":\"https://is.example\"}}",
@@ -476,5 +483,82 @@ class Jackson2JsonCodecTest {
     void registersAsAJsonCodecProvider() {
         assertThat(ServiceLoader.load(JsonCodec.class).stream().map(ServiceLoader.Provider::get)
                 .anyMatch(Jackson2JsonCodec.class::isInstance)).isTrue();
+    }
+
+    @Test
+    void coversIdentityServerUrlAndPushValueVariants() {
+        assertThat(codec.deserialize("\"https://is.example\"", IdentityServer.BaseUrl.class))
+                .isInstanceOf(IdentityServer.BaseUrl.Url.class);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("42", IdentityServer.BaseUrl.class));
+        assertThat(codec.deserialize("\"text\"", PushValue.class)).isInstanceOf(PushValue.StringValue.class);
+        assertThat(codec.deserialize("true", PushValue.class)).isInstanceOf(PushValue.BooleanValue.class);
+        assertThat(codec.deserialize("7", PushValue.class)).isInstanceOf(PushValue.IntegerValue.class);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("1.5", PushValue.class));
+    }
+
+    @Test
+    void coversScalarRecordArrayAndSealedFallbackBranches() {
+        assertThat(codec.deserialize("\"#room:example.org\"", RoomAlias.class))
+                .isEqualTo(new RoomAlias("#room:example.org"));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"\"", RoomAlias.class));
+        assertThat(codec.deserialize("[1,2]", int[].class)).isEqualTo(new int[] { 1, 2 });
+        assertThat(codec.deserialize("[\"a\"]", String[].class)).isEqualTo(new String[] { "a" });
+        CallCandidates candidates = codec.deserialize("{\"call_id\":\"c1\",\"candidates\":[],\"version\":\"1\"}",
+                CallCandidates.class);
+        assertThat(candidates.candidates()).isEmpty();
+        assertThat(codec.deserialize("{\"type\":\"m.custom\",\"content\":{}}", UnknownEventContent.class).type())
+                .isEqualTo("m.custom");
+    }
+
+    @Test
+    void coversRecordComponentAndFallbackConversionBranches() {
+        CallVersion version = codec.deserialize("\"1\"", CallVersion.class);
+        assertThat(version).isInstanceOf(CallVersion.StringVersion.class);
+        assertThat(codec.deserialize("1", CallVersion.class)).isInstanceOf(CallVersion.IntegerVersion.class);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("true", CallVersion.class));
+        WhoAmIResponse who = codec.deserialize("{\"user_id\":\"@alice:example.org\",\"device_id\":\"DEV\"}",
+                WhoAmIResponse.class);
+        assertThat(who.userId()).isEqualTo(new UserId("@alice:example.org"));
+        assertThat(codec.deserialize("[{\"user_id\":\"@alice:example.org\",\"device_id\":\"DEV\"}]",
+                new TypeRef<List<WhoAmIResponse>>() {
+                })).hasSize(1);
+    }
+
+    @Test
+    void coversNullScalarFallbackAndNullRecordFieldBranches() {
+        record NullableFixture(String text, Integer count) {
+        }
+        NullableFixture fixture = codec.deserialize("{\"text\":null,\"count\":null}", NullableFixture.class);
+        assertThat(fixture.text()).isNull();
+        assertThat(fixture.count()).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.List<String>>() {
+        })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Map<String, String>>() {
+        })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Set<String>>() {
+        })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Optional<String>>() {
+        })).isNull();
+    }
+
+    @Test
+    void coversNullFallbackBranchesThroughNormalizedNullRecordFields() {
+        record InnerOrder(String order) {
+        }
+        record OuterOrder(InnerOrder inner) {
+        }
+        OuterOrder outer = codec.deserialize("{\"inner\":{\"order\":1}}", OuterOrder.class);
+        assertThat(outer.inner().order()).isNull();
+        record GenericOrderBox<T>(String order) {
+        }
+        GenericOrderBox<String> box = codec.deserialize("{\"order\":1}", new TypeRef<GenericOrderBox<String>>() {
+        });
+        assertThat(box.order()).isNull();
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"plain\"", SimpleRecord.class));
     }
 }

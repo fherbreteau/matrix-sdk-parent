@@ -19,12 +19,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiFunction;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.EventId;
+import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.RoomId;
+import io.github.fherbreteau.matrix_client.model.RoomIdOrAlias;
+import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.Membership;
+import io.github.fherbreteau.matrix_client.model.account.EmailAddress;
 import io.github.fherbreteau.matrix_client.model.room.Direction;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
@@ -171,6 +179,35 @@ class ModelJsonMapperTest {
     }
 
     @Test
+    void serializesIdentifierRecordsAsTheirStringValue() {
+        assertThat(ModelJsonMapper.toJsonValue(new RoomId("!room:example.org"))).isEqualTo("!room:example.org");
+        assertThat(ModelJsonMapper.toJsonValue(new UserId("@alice:example.org"))).isEqualTo("@alice:example.org");
+        assertThat(ModelJsonMapper.toJsonValue(new EventId("$event:example.org"))).isEqualTo("$event:example.org");
+        assertThat(ModelJsonMapper.toJsonValue(new DeviceId("DEV"))).isEqualTo("DEV");
+        assertThat(ModelJsonMapper.toJsonValue(new RoomAlias("#alias:example.org"))).isEqualTo("#alias:example.org");
+        assertThat(ModelJsonMapper.toJsonValue(new RoomIdOrAlias("!room:example.org"))).isEqualTo("!room:example.org");
+        assertThat(ModelJsonMapper.toJsonValue(new EmailAddress("alice@example.org"))).isEqualTo("alice@example.org");
+    }
+
+    @Test
+    void convertsIdentifierRecordStringsThroughFromJsonClass() {
+        BiFunction<Object, Type, Object> passthrough = (value, type) -> value;
+        assertThat(ModelJsonMapper.fromJsonValue("!room:example.org", RoomId.class, passthrough))
+                .isEqualTo(new RoomId("!room:example.org"));
+        assertThat(ModelJsonMapper.fromJsonValue("@alice:example.org", UserId.class, passthrough))
+                .isEqualTo(new UserId("@alice:example.org"));
+        assertThat(ModelJsonMapper.fromJsonValue("$event:example.org", EventId.class, passthrough))
+                .isEqualTo(new EventId("$event:example.org"));
+        assertThat(ModelJsonMapper.fromJsonValue("DEV", DeviceId.class, passthrough)).isEqualTo(new DeviceId("DEV"));
+        assertThat(ModelJsonMapper.fromJsonValue("#alias:example.org", RoomAlias.class, passthrough))
+                .isEqualTo(new RoomAlias("#alias:example.org"));
+        assertThat(ModelJsonMapper.fromJsonValue("!room:example.org", RoomIdOrAlias.class, passthrough))
+                .isEqualTo(new RoomIdOrAlias("!room:example.org"));
+        assertThat(ModelJsonMapper.fromJsonValue("alice@example.org", EmailAddress.class, passthrough))
+                .isEqualTo(new EmailAddress("alice@example.org"));
+    }
+
+    @Test
     void constructsRecordsFromOrderedValuesAndCapturesTypedExtras() {
         Map<String, Object> source = new LinkedHashMap<>();
         source.put("display_name", "Alice");
@@ -256,8 +293,7 @@ class ModelJsonMapperTest {
                 (value, type) -> new ServerDiscoveryInformation.IdentityServerInfo(URI.create((String) value)));
         assertThat(((AnotherDiscoveryIdentityFixture) mappedIdentity).identityServer().baseUrl())
                 .isEqualTo(URI.create("is"));
-        assertThat(((AnotherDiscoveryIdentityFixture) mappedIdentity).otherProperties())
-                .containsEntry("m.identity_server", "is");
+        assertThat(((AnotherDiscoveryIdentityFixture) mappedIdentity).otherProperties()).isEmpty();
     }
 
     @Test
@@ -381,8 +417,7 @@ class ModelJsonMapperTest {
         }.type(), fallback)).isEqualTo(new String[] { "one", "two" });
         assertThat(ModelJsonMapper.fromJsonValue("!room:example.org", RoomId.class, fallback))
                 .isEqualTo(new RoomId("!room:example.org"));
-        assertThat(ModelJsonMapper.fromJsonValue("value", SimpleRecord.class, fallback))
-                .isEqualTo(new SimpleRecord("value"));
+        assertThat(ModelJsonMapper.fromJsonValue("value", SimpleRecord.class, fallback)).isEqualTo("value");
         assertThat(ModelJsonMapper.convertScalar("value", String.class, fallback)).isEqualTo("value");
         assertThat(ModelJsonMapper.convertScalar("!room:example.org", RoomId.class, fallback))
                 .isEqualTo(new RoomId("!room:example.org"));
@@ -468,9 +503,11 @@ class ModelJsonMapperTest {
     void convertsScalarCollectionsAndTemporalValues() {
         assertThat(ModelJsonMapper.parseDuration("123")).isEqualTo(Duration.ofMillis(123));
         assertThat(ModelJsonMapper.parseDuration("PT2S")).isEqualTo(Duration.ofSeconds(2));
-        assertThat(ModelJsonMapper.toJsonValue(new ScalarIdentifier("identifier"))).isEqualTo("identifier");
-        assertThat(ModelJsonMapper.toJsonValue(new SinglePropertyFixture("name"))).isEqualTo("name");
-        assertThat(ModelJsonMapper.toJsonValue(new NonPublicIdentifier("hidden"))).isEqualTo("hidden");
+        assertThat(ModelJsonMapper.toJsonValue(new ScalarIdentifier("identifier")))
+                .isEqualTo(Map.of("value", "identifier"));
+        assertThat(ModelJsonMapper.toJsonValue(new UserId("@alice:example.org"))).isEqualTo("@alice:example.org");
+        assertThat(ModelJsonMapper.toJsonValue(new SinglePropertyFixture("name"))).isEqualTo(Map.of("name", "name"));
+        assertThat(ModelJsonMapper.toJsonValue(new NonPublicIdentifier("hidden"))).isEqualTo(Map.of("value", "hidden"));
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> ModelJsonMapper.toJsonValue(new InvalidRecordFixture("x")));
         assertThatIllegalArgumentException()
@@ -564,5 +601,120 @@ class ModelJsonMapperTest {
         Object converted = ModelJsonMapper.fromJsonValue(unknownMessage, UnknownRoomMessage.class,
                 (value, type) -> value);
         assertThat(converted).isInstanceOf(UnknownRoomMessage.class);
+    }
+
+    @Test
+    void coversParameterizedSetMapRecordAndUnsupportedShapes() {
+        BiFunction<Object, Type, Object> passthrough = (value, type) -> value;
+        assertThat(ModelJsonMapper.fromJsonValue(List.of("a", "b"), setOfString(), passthrough))
+                .isEqualTo(Set.of("a", "b"));
+        assertThat(ModelJsonMapper.fromJsonValue(Map.of("k", 1), mapOfStringInteger(), passthrough))
+                .isEqualTo(Map.of("k", 1));
+        assertThat(ModelJsonMapper.fromJsonValue(Map.of("name", "x"), parameterizedRecord(), passthrough))
+                .isEqualTo(new SinglePropertyFixture("x"));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelJsonMapper.fromJsonValue(Map.of(), optionalOfString(), passthrough));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelJsonMapper.fromJsonValue("x", customType(), passthrough));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelJsonMapper.fromJsonValue("x", parameterizedRecord(), passthrough));
+    }
+
+    @Test
+    void coversImmutableCopySetArrayAndInstanceBranches() {
+        assertThat(ModelJsonMapper.fromJsonValue(List.of("a"), Set.class, (value, type) -> value))
+                .isEqualTo(Set.of("a"));
+        assertThat(ModelJsonMapper.fromJsonValue(List.of(1, 2), int[].class, (value, type) -> value))
+                .isEqualTo(new int[] { 1, 2 });
+        assertThat(ModelJsonMapper.fromJsonValue("text", String.class, (value, type) -> value)).isEqualTo("text");
+        assertThat(ModelJsonMapper.fromJsonValue(List.of("x"), List.class, (value, type) -> value))
+                .isEqualTo(List.of("x"));
+        assertThat(ModelJsonMapper.fromJsonValue(Map.of("k", "v"), Map.class, (value, type) -> value))
+                .isEqualTo(Map.of("k", "v"));
+    }
+
+    private static Type setOfString() {
+        return new ParameterizedType() {
+            @Override
+            public Type[] getActualTypeArguments() {
+                return new Type[] { String.class };
+            }
+
+            @Override
+            public Type getRawType() {
+                return java.util.Set.class;
+            }
+
+            @Override
+            public Type getOwnerType() {
+                return null;
+            }
+        };
+    }
+
+    private static Type mapOfStringInteger() {
+        return new ParameterizedType() {
+            @Override
+            public Type[] getActualTypeArguments() {
+                return new Type[] { String.class, Integer.class };
+            }
+
+            @Override
+            public Type getRawType() {
+                return Map.class;
+            }
+
+            @Override
+            public Type getOwnerType() {
+                return null;
+            }
+        };
+    }
+
+    private static Type parameterizedRecord() {
+        return new ParameterizedType() {
+            @Override
+            public Type[] getActualTypeArguments() {
+                return new Type[0];
+            }
+
+            @Override
+            public Type getRawType() {
+                return SinglePropertyFixture.class;
+            }
+
+            @Override
+            public Type getOwnerType() {
+                return null;
+            }
+        };
+    }
+
+    private static Type optionalOfString() {
+        return new ParameterizedType() {
+            @Override
+            public Type[] getActualTypeArguments() {
+                return new Type[] { String.class };
+            }
+
+            @Override
+            public Type getRawType() {
+                return Optional.class;
+            }
+
+            @Override
+            public Type getOwnerType() {
+                return null;
+            }
+        };
+    }
+
+    private static Type customType() {
+        return new java.lang.reflect.Type() {
+            @Override
+            public String getTypeName() {
+                return "custom-type";
+            }
+        };
     }
 }

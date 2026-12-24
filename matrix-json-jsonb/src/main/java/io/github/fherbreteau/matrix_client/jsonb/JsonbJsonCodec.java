@@ -6,10 +6,13 @@ import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import io.github.fherbreteau.matrix_client.core.codec.CanonicalJsonWriter;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
@@ -95,12 +98,7 @@ public final class JsonbJsonCodec implements JsonCodec {
     public <T> String serialize(T value, JsonSerializationMode mode) {
         Objects.requireNonNull(mode, "mode");
         try {
-            String intermediate = jsonb.toJson(normalize(value));
-            JsonValue parsed;
-            try (var reader = Json.createReader(new StringReader(intermediate))) {
-                parsed = reader.readValue();
-            }
-            return CanonicalJsonWriter.write(toJavaValue(parsed), mode);
+            return CanonicalJsonWriter.write(normalize(value), mode);
         } catch (CodecMatrixException exception) {
             throw exception;
         } catch (RuntimeException exception) {
@@ -142,8 +140,15 @@ public final class JsonbJsonCodec implements JsonCodec {
         if (type instanceof ParameterizedType parameterized) {
             Type raw = parameterized.getRawType();
             Type[] args = parameterized.getActualTypeArguments();
-            if (raw == List.class && node instanceof JsonArray array) {
+            if ((raw == List.class || raw == Collection.class || raw == Iterable.class)
+                    && node instanceof JsonArray array) {
                 List<Object> values = new ArrayList<>();
+                for (JsonValue item : array)
+                    values.add(convert(item, args[0]));
+                return values;
+            }
+            if (raw == Set.class && node instanceof JsonArray array) {
+                Set<Object> values = new LinkedHashSet<>();
                 for (JsonValue item : array)
                     values.add(convert(item, args[0]));
                 return values;
@@ -158,6 +163,17 @@ public final class JsonbJsonCodec implements JsonCodec {
                     }
                 });
                 return values;
+            }
+            if (raw instanceof Class<?> rawClass && rawClass.isRecord() && node instanceof JsonObject object) {
+                Map<String, Object> neutral = new LinkedHashMap<>();
+                object.forEach((key, value) -> neutral.put(key, toJavaValue(value)));
+                return ModelJsonMapper.fromJsonRecord(neutral, rawClass, (value, targetType) -> {
+                    try {
+                        return convert(toJsonValueNode(value), targetType);
+                    } catch (ReflectiveOperationException exception) {
+                        throw new IllegalArgumentException(exception);
+                    }
+                });
             }
         }
         throw new IllegalArgumentException("Unsupported target type");
@@ -176,7 +192,8 @@ public final class JsonbJsonCodec implements JsonCodec {
 
     private Object convertScalarRecord(JsonValue node, Class<?> target) throws ReflectiveOperationException {
         var components = target.getRecordComponents();
-        if (components.length == 1 && components[0].getType() == String.class)
+        if (components.length == 1 && components[0].getType() == String.class
+                && ModelJsonMapper.isIdentifierRecord(target))
             return target.getDeclaredConstructor(String.class).newInstance(((JsonString) node).getString());
         return jsonb.fromJson(node.toString(), target);
     }
@@ -228,6 +245,29 @@ public final class JsonbJsonCodec implements JsonCodec {
                 return true;
         }
         return false;
+    }
+
+    private JsonValue toJsonValueNode(Object value) {
+        if (value == null)
+            return JsonValue.NULL;
+        if (value instanceof String string)
+            return Json.createValue(string);
+        if (value instanceof Boolean bool)
+            return bool.booleanValue() ? JsonValue.TRUE : JsonValue.FALSE;
+        if (value instanceof Number number)
+            return Json.createValue(number instanceof java.math.BigDecimal decimal ? decimal
+                    : new java.math.BigDecimal(number.toString()));
+        if (value instanceof Map<?, ?> map) {
+            var builder = Json.createObjectBuilder();
+            map.forEach((key, item) -> builder.add((String) key, toJsonValueNode(item)));
+            return builder.build();
+        }
+        if (value instanceof List<?> list) {
+            var builder = Json.createArrayBuilder();
+            list.forEach(item -> builder.add(toJsonValueNode(item)));
+            return builder.build();
+        }
+        return Json.createValue(String.valueOf(value));
     }
 
     private Object toJavaValue(JsonValue value) {

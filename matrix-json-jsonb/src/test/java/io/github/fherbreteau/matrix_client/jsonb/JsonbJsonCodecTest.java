@@ -18,6 +18,7 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
+import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.presence.Presence;
@@ -129,5 +130,172 @@ class JsonbJsonCodecTest {
     void registersProviderWithServiceLoader() {
         assertThat(ServiceLoader.load(JsonCodec.class).stream().map(ServiceLoader.Provider::get))
                 .anyMatch(provider -> provider.getClass() == JsonbJsonCodec.class);
+    }
+
+    @Test
+    void coversByteArrayDeserializationAndParameterizedShapes() {
+        assertThat(codec.deserialize("\"@alice:example.org\"".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                UserId.class)).isEqualTo(new UserId("@alice:example.org"));
+        assertThat(codec.deserialize("[1,2]".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                new TypeRef<List<Integer>>() {
+                })).containsExactly(1, 2);
+        assertThat(codec.deserialize("[\"a\",\"b\"]", new TypeRef<java.util.Set<String>>() {
+        })).containsExactlyInAnyOrder("a", "b");
+        assertThat(codec.deserialize("[\"x\"]", new TypeRef<java.util.Collection<String>>() {
+        })).containsExactly("x");
+        assertThat(codec.deserialize("[\"x\"]", new TypeRef<Iterable<String>>() {
+        })).containsExactly("x");
+        assertThat(codec.deserialize("{\"k\":1}", new TypeRef<Map<String, Integer>>() {
+        })).containsEntry("k", 1);
+        TypeRef<java.util.Optional<String>> optional = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", optional));
+        assertThat(codec.deserialize("null", new TypeRef<java.util.List<String>>() {
+        })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Map<String, String>>() {
+        })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Set<String>>() {
+        })).isNull();
+    }
+
+    @Test
+    void coversScalarRecordsPrimitiveTargetsAndRecordExtras() {
+        assertThat(codec.deserialize("\"@alice:example.org\"", UserId.class))
+                .isEqualTo(new UserId("@alice:example.org"));
+        assertThat(codec.deserialize("42", Integer.class)).isEqualTo(42);
+        assertThat(codec.deserialize("42", Long.class)).isEqualTo(42L);
+        assertThat(codec.deserialize("true", Boolean.class)).isTrue();
+        assertThat(codec.deserialize("1.5", Double.class)).isEqualTo(1.5d);
+        assertThat(codec.deserialize("1.5", Float.class)).isEqualTo(1.5f);
+        assertThat(codec.deserialize("\"ready\"", WireState.class).wireValue()).isEqualTo("ready");
+        Fixture withExtras = codec.deserialize("{\"display_name\":\"Room\",\"custom\":7,\"nested\":{\"x\":1}}",
+                Fixture.class);
+        assertThat(withExtras.displayName()).isEqualTo("Room");
+        assertThat(withExtras.otherProperties()).containsEntry("custom", BigInteger.valueOf(7));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"value\"", Fixture.class));
+    }
+
+    @Test
+    void coversParameterizedRecordAndToJsonValueNodeBranches() {
+        record Wrapper(String name, int count) {
+        }
+        Wrapper wrapper = codec.deserialize("{\"name\":\"w\",\"count\":3}", new TypeRef<Wrapper>() {
+        });
+        assertThat(wrapper).isEqualTo(new Wrapper("w", 3));
+        record GenericWrapper(java.util.List<String> items) {
+        }
+        GenericWrapper generic = codec.deserialize("{\"items\":[\"a\",\"b\"]}", new TypeRef<GenericWrapper>() {
+        });
+        assertThat(generic.items()).containsExactly("a", "b");
+        record MapWrapper(java.util.Map<String, Integer> counts) {
+        }
+        MapWrapper mapWrapper = codec.deserialize("{\"counts\":{\"x\":1,\"y\":2}}", new TypeRef<MapWrapper>() {
+        });
+        assertThat(mapWrapper.counts()).containsEntry("x", 1).containsEntry("y", 2);
+        var nested = new java.util.LinkedHashMap<String, Object>();
+        nested.put("k", java.util.Arrays.asList(1, true, "s", null));
+        assertThat(codec.serialize(Map.of("nested", nested))).isEqualTo("{\"nested\":{\"k\":[1,true,\"s\",null]}}");
+        assertThat(codec.serialize(Map.of("n", new BigDecimal("2.5")))).isEqualTo("{\"n\":2.5}");
+        assertThat(codec.serialize(Map.of("n", 2.5d))).isEqualTo("{\"n\":2.5}");
+        assertThat(codec.serialize(Map.of("o", Map.of("deep", List.of(1L))))).isEqualTo("{\"o\":{\"deep\":[1]}}");
+        assertThat(codec.serialize(Map.of("e", java.time.Duration.ofMillis(123)))).isEqualTo("{\"e\":123}");
+        assertThat(codec.serialize(Map.of("u", java.net.URI.create("https://example.org"))))
+                .isEqualTo("{\"u\":\"https://example.org\"}");
+        assertThat(codec.serialize(Map.of("i", java.time.Instant.parse("2025-01-01T00:00:00Z"))))
+                .isEqualTo("{\"i\":\"2025-01-01T00:00:00Z\"}");
+        assertThat(codec.serialize(Map.of("r", new RoomId("!r:example.org")))).isEqualTo("{\"r\":\"!r:example.org\"}");
+        assertThat(codec.serialize(Map.of("p", Presence.ONLINE))).isEqualTo("{\"p\":\"online\"}");
+        assertThat(codec.serialize(Map.of("arr", new int[] { 1, 2 }))).isEqualTo("{\"arr\":[1,2]}");
+        assertThat(codec.serialize(Map.of("s", "text"))).isEqualTo("{\"s\":\"text\"}");
+        assertThat(codec.serialize(Map.of("b", Boolean.TRUE))).isEqualTo("{\"b\":true}");
+        var withNull = new java.util.LinkedHashMap<String, Object>();
+        withNull.put("z", null);
+        assertThat(codec.serialize(withNull)).isEqualTo("{\"z\":null}");
+    }
+
+    @Test
+    void coversParameterizedGenericRecordFallbackAndToJsonValueNodeBranches() {
+        record GenericBox<T>(String text, int count) {
+        }
+        GenericBox<String> box = codec.deserialize("{\"text\":\"hi\",\"count\":2}", new TypeRef<GenericBox<String>>() {
+        });
+        assertThat(box).isEqualTo(new GenericBox<String>("hi", 2));
+        record GenericNestedBox<T>(java.util.List<String> items, java.util.Map<String, Object> meta, Boolean flag,
+                java.math.BigDecimal amount, Object anything) {
+        }
+        GenericNestedBox<String> nested = codec
+                .deserialize("{\"items\":[\"a\",\"b\"],\"meta\":{\"k\":[1,true,null]},\"flag\":true,"
+                        + "\"amount\":2.5,\"anything\":\"x\"}", new TypeRef<GenericNestedBox<String>>() {
+                        });
+        assertThat(nested.items()).containsExactly("a", "b");
+        assertThat(nested.meta()).containsKey("k");
+        assertThat(nested.flag()).isTrue();
+        assertThat(nested.amount()).isEqualByComparingTo("2.5");
+        assertThat(nested.anything()).isEqualTo("x");
+        record GenericOrderBox<T>(String order) {
+        }
+        GenericOrderBox<String> orderBox = codec.deserialize("{\"order\":1}", new TypeRef<GenericOrderBox<String>>() {
+        });
+        assertThat(orderBox.order()).isNull();
+        record GenericNullBox<T>(String text) {
+        }
+        GenericNullBox<String> nullBox = codec.deserialize("{\"text\":null}", new TypeRef<GenericNullBox<String>>() {
+        });
+        assertThat(nullBox.text()).isEqualTo("INSTANCE");
+    }
+
+    @Test
+    void coversNullNodePrimitiveFallbackAndRecordFieldLookupBranches() {
+        assertThat(codec.deserialize("null", Object.class)).isNull();
+        assertThat(codec.deserialize("null", String.class)).isNull();
+        assertThat(codec.deserialize("false", Boolean.class)).isFalse();
+        assertThat(codec.deserialize("false", boolean.class)).isFalse();
+        assertThat(codec.deserialize("42", int.class)).isEqualTo(42);
+        assertThat(codec.deserialize("42", long.class)).isEqualTo(42L);
+        assertThat(codec.deserialize("{\"displayName\":\"camel\"}", Fixture.class).displayName()).isEqualTo("camel");
+        assertThat(codec.deserialize("{\"display_name\":\"snake\",\"custom\":1}", Fixture.class).displayName())
+                .isEqualTo("snake");
+        TypeRef<Map<String, Integer>> mapOfInt = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[1]", mapOfInt));
+        TypeRef<java.util.List<String>> listOfString = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", listOfString));
+        TypeRef<java.util.Set<String>> setOfString = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", setOfString));
+        TypeRef<java.util.Map<String, String>> mapOfString = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[]", mapOfString));
+        Fixture empty = codec.deserialize("{}", Fixture.class);
+        assertThat(empty.displayName()).isNull();
+        assertThat(empty.otherProperties()).isEmpty();
+    }
+
+    @Test
+    void coversScalarRecordFallbackAndNonIdentifierRecordRejection() {
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"value\"", Fixture.class));
+        assertThat(codec.deserialize("\"@alice:example.org\"", UserId.class))
+                .isEqualTo(new UserId("@alice:example.org"));
+    }
+
+    @Test
+    void coversToJsonValueNodeAllBranches() {
+        record Wrapper(String name, int count) {
+        }
+        Wrapper wrapper = codec.deserialize("{\"name\":\"w\",\"count\":3}", new TypeRef<Wrapper>() {
+        });
+        assertThat(wrapper).isEqualTo(new Wrapper("w", 3));
+        var deep = new java.util.LinkedHashMap<String, Object>();
+        deep.put("str", "s");
+        deep.put("bool", true);
+        deep.put("num", 42);
+        deep.put("nil", null);
+        deep.put("list", java.util.Arrays.asList("a", 1, false));
+        deep.put("map", Map.of("inner", "v"));
+        assertThat(codec.serialize(deep)).isEqualTo("{\"bool\":true,\"list\":[\"a\",1,false],\"map\":{\"inner\":\"v\"},"
+                + "\"nil\":null,\"num\":42,\"str\":\"s\"}");
     }
 }

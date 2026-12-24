@@ -18,7 +18,9 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.model.Membership;
+import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.account.RequestTokenResponse;
+import io.github.fherbreteau.matrix_client.model.auth.AuthenticationData;
 import io.github.fherbreteau.matrix_client.model.room.Direction;
 
 /** Reusable behavioral contract for JSON codec implementations. */
@@ -116,6 +118,16 @@ public abstract class JsonCodecContractTest {
     }
 
     @Test
+    void strictModeRejectsNegativeZeroWhileRequestModeAllowsIt() {
+        JsonCodec codec = codec();
+        Map<String, Object> value = Map.of("zero", -0.0d);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.serialize(value, JsonSerializationMode.CANONICAL_JSON))
+                .satisfies(exception -> assertThat(exception.getCode()).isEqualTo("M_BAD_JSON"));
+        assertThat(codec.serialize(value, JsonSerializationMode.REQUEST)).isEqualTo("{\"zero\":0}");
+    }
+
+    @Test
     void rejectsNonFiniteNumbersInRequestMode() {
         JsonCodec codec = codec();
         Map<String, Object> value = Map.of("value", Double.NaN);
@@ -186,5 +198,64 @@ public abstract class JsonCodecContractTest {
 
         assertThat(map).isEqualTo(before);
         assertThat(list).containsExactlyElementsOf(listBefore);
+    }
+
+    @Test
+    void decodesSupportedParameterizedShapesWithRequestedTypes() {
+        JsonCodec codec = codec();
+        assertThat(codec.deserialize("[1,2]", new TypeRef<List<Integer>>() {
+        })).containsExactly(1, 2);
+        assertThat(codec.deserialize("[\"a\"]", new TypeRef<java.util.Set<String>>() {
+        })).containsExactly("a");
+        assertThat(codec.deserialize("{\"k\":1}", new TypeRef<Map<String, Integer>>() {
+        })).containsEntry("k", 1);
+        assertThat(codec.deserialize("[\"x\"]", new TypeRef<java.util.Collection<String>>() {
+        })).containsExactly("x");
+    }
+
+    @Test
+    void rejectsUnsupportedParameterizedShapesExplicitly() {
+        JsonCodec codec = codec();
+        TypeRef<java.util.Optional<String>> optional = new TypeRef<>() {
+        };
+        TypeRef<java.util.Queue<String>> queue = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", optional));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", queue));
+    }
+
+    @Test
+    void absentDeclaredOptionalPropertyIsNotCapturedAsExtraProperty() {
+        AuthenticationData data = codec().deserialize("{\"type\":\"m.login.password\",\"password\":\"pw\"}",
+                AuthenticationData.class);
+
+        assertThat(data.type()).isEqualTo("m.login.password");
+        assertThat(data.session()).isNull();
+        assertThat(data.otherProperties()).containsExactly(Map.entry("password", "pw"));
+    }
+
+    @Test
+    void rejectsFractionalAndOutOfRangeIntegralTargets() {
+        JsonCodec codec = codec();
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("1.5", Integer.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("2147483648", Integer.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("9223372036854775808", Long.class));
+        assertThat(codec.deserialize("2147483647", Integer.class)).isEqualTo(Integer.MAX_VALUE);
+        assertThat(codec.deserialize("-2147483648", Integer.class)).isEqualTo(Integer.MIN_VALUE);
+    }
+
+    @Test
+    void doesNotInferScalarRecordSemanticsForArbitraryOneComponentRecords() {
+        JsonCodec codec = codec();
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"value\"", NonIdentifierRecord.class));
+        assertThat(codec.deserialize("\"@alice:example.org\"", UserId.class))
+                .isEqualTo(new UserId("@alice:example.org"));
+    }
+
+    /** A one-component record that is not an SDK identifier: scalar decoding must not construct it. */
+    public record NonIdentifierRecord(String value) {
     }
 }

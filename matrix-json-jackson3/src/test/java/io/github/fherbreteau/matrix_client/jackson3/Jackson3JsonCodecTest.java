@@ -286,11 +286,18 @@ class Jackson3Jackson3JsonCodecTest {
 
     @Test
     void supportsClassTokensAndJsonNull() {
-        assertThat(codec.deserialize("\"value\"", TypeRef.of(SimpleRecord.class))).isEqualTo(new SimpleRecord("value"));
+        TypeRef<SimpleRecord> simpleRecord = TypeRef.of(SimpleRecord.class);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"value\"", simpleRecord));
         assertThat(codec.deserialize("null", new TypeRef<List<String>>() {
         })).isNull();
         assertThat(codec.deserialize("null", new TypeRef<Map<String, String>>() {
         })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Set<String>>() {
+        })).isNull();
+        TypeRef<Map<String, Integer>> mapOfInt = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[1]", mapOfInt));
         UnionFixture unions = codec.deserialize("{\"base_url\":null,\"value\":null}", UnionFixture.class);
         assertThat(unions.baseUrl()).isInstanceOf(IdentityServer.BaseUrl.NoIdentityServer.class);
         assertThat(unions.value()).isInstanceOf(PushValue.NullValue.class);
@@ -301,7 +308,7 @@ class Jackson3Jackson3JsonCodecTest {
         assertThat(codec.deserialize("{\"m.homeserver\":{\"base_url\":\"https://hs.example\"}}",
                 ServerDiscoveryInformation.class).identityServer()).isNull();
         assertThat(codec.deserialize("{\"m.homeserver\":{\"base_url\":\"https://hs.example\"}}",
-                ServerDiscoveryInformation.class).other()).containsKey("m.homeserver");
+                ServerDiscoveryInformation.class).other()).doesNotContainKey("m.homeserver");
         ServerDiscoveryInformation result = codec.deserialize(
                 "{\"m.homeserver\":{\"base_url\":\"https://hs.example\"},"
                         + "\"m.identity_server\":{\"base_url\":\"https://is.example\"}}",
@@ -443,7 +450,7 @@ class Jackson3Jackson3JsonCodecTest {
     void coversMoreRecordAndSerializationShapes() {
         RecordFixture fixture = new RecordFixture("name", Map.of("extra", Map.of("nested", List.of(1, 2))));
         assertThat(codec.serialize(List.of(fixture, new SimpleRecord("scalar"))))
-                .isEqualTo("[{\"display_name\":\"name\",\"extra\":{\"nested\":[1,2]}},\"scalar\"]");
+                .isEqualTo("[{\"display_name\":\"name\",\"extra\":{\"nested\":[1,2]}},{\"value\":\"scalar\"}]");
         assertThat(codec.deserialize("{\"display_name\":\"name\",\"extra\":{\"nested\":[1,2]}}", RecordFixture.class))
                 .isEqualTo(fixture);
         assertThat(codec.serialize(Map.of("unicode", "München", "instant", Instant.parse("2024-01-01T00:00:00Z"))))
@@ -459,5 +466,15 @@ class Jackson3Jackson3JsonCodecTest {
     void registersAsAJsonCodecProvider() {
         assertThat(ServiceLoader.load(JsonCodec.class).stream().map(ServiceLoader.Provider::get)
                 .anyMatch(Jackson3JsonCodec.class::isInstance)).isTrue();
+    }
+
+    @Test
+    void coversNonIdentifierScalarRecordFallbackBranch() {
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"plain\"", SimpleRecord.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"plain\"", RecordFixture.class));
+        assertThat(codec.deserialize("\"@alice:example.org\"", UserId.class))
+                .isEqualTo(new UserId("@alice:example.org"));
     }
 }

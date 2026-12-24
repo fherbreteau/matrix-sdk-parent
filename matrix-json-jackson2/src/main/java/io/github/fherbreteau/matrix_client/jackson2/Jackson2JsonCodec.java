@@ -130,7 +130,7 @@ public final class Jackson2JsonCodec implements JsonCodec {
 
     private Object convertProviderScalar(Object value, Type type) {
         try {
-            return convert(mapper.valueToTree(value), type);
+            return convert(value == null ? mapper.nullNode() : mapper.valueToTree(value), type);
         } catch (ReflectiveOperationException | IOException exception) {
             throw new RuntimeException(exception);
         }
@@ -215,9 +215,7 @@ public final class Jackson2JsonCodec implements JsonCodec {
                 if (!node.isTextual()) {
                     throw new IllegalArgumentException("Expected an identity server URL string");
                 }
-                Class<?> urlType = Class
-                        .forName("io.github.fherbreteau.matrix_client.model.events.account.IdentityServer$BaseUrl$Url");
-                return convert(node, urlType);
+                return new IdentityServer.BaseUrl.Url(URI.create(node.textValue()));
             }
             if (targetClass == PushValue.class) {
                 if (node.isNull()) {
@@ -241,7 +239,8 @@ public final class Jackson2JsonCodec implements JsonCodec {
             }
             if (targetClass.isRecord() && node.isTextual()) {
                 var components = targetClass.getRecordComponents();
-                if (components.length == 1 && components[0].getType() == String.class) {
+                if (components.length == 1 && components[0].getType() == String.class
+                        && ModelJsonMapper.isIdentifierRecord(targetClass)) {
                     Constructor<?> constructor = targetClass.getDeclaredConstructor(String.class);
                     if (!constructor.canAccess(null)) {
                         constructor.setAccessible(true);
@@ -276,6 +275,8 @@ public final class Jackson2JsonCodec implements JsonCodec {
         }
         return ModelJsonMapper.fromJsonValue(toJavaValue(node), type, (value, targetType) -> {
             try {
+                if (value == null)
+                    return convert(mapper.nullNode(), targetType);
                 JsonNode targetNode = mapper.valueToTree(value);
                 if (targetType instanceof Class<?> targetClass && targetClass.isRecord() && targetNode.isTextual()) {
                     return convert(targetNode, targetType);
@@ -302,6 +303,8 @@ public final class Jackson2JsonCodec implements JsonCodec {
         try {
             if (ModelJsonMapper.isExplicitNull(item))
                 return null;
+            if (item == null)
+                return convert(mapper.nullNode(), targetType);
             if (targetType instanceof Class<?> targetClass && targetClass.isRecord() && item instanceof String)
                 return convert(mapper.valueToTree(item), targetType);
             JsonNode targetNode = mapper.valueToTree(item);

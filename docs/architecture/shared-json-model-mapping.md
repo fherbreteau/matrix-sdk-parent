@@ -23,6 +23,7 @@ The neutral tree consists of `null`, `String`, `Boolean`, `Number`, insertion-or
 The shared mapper is responsible for:
 
 - converting SDK identifiers, enums, temporal values, arrays, collections, maps, and records to neutral tree values;
+- encoding closed protocol enums through the explicit `ProtocolEnumValue.wireValue()` contract, never through `toString()` or constant-name transformations;
 - applying the common camelCase-to-wire-name convention and the explicit Matrix wire-name exceptions;
 - flattening `otherProperties` and `other` record components into the containing JSON object;
 - converting neutral maps into SDK records through a provider-supplied fallback for scalar and provider-specific values;
@@ -60,6 +61,14 @@ This is a common SDK mapping utility, not a codec SPI and not an extension point
 PR #29 changed `matrix-core`, Jackson 2, and Jackson 3. **Gson and JSON-B now also use `ModelJsonMapper`** for wire-name mapping and model-to-neutral-tree serialization (PR #54), while retaining their native parsing, tree traversal, and scalar conversion.
 
 When those providers are updated, each should delegate only the shared model conventions and retain its native parsing/conversion adapter. Do not make #30 or #31 depend on this helper before #29 has merged into their base branch; after merge, create follow-up changes that run the provider's module verification, shared TCK, and coverage gate. No behavior change should be inferred merely from the helper being present in `matrix-core`.
+
+## Enum wire-value contract and v1.19 audit
+
+Every protocol enum in `matrix-model` implements `ProtocolEnumValue`, whose `wireValue()` returns the exact Matrix protocol token. Codecs serialize and deserialize enums exclusively through `wireValue()`; `toString()` and `name()` are never used for wire encoding. The only enum that does not implement the contract is `events.EventFormat`, which is an SDK-internal serialization choice with no Matrix protocol counterpart.
+
+All 24 protocol enums were audited against the Matrix v1.19 specification (`specs/matrix-spec-1.19/data/`). Every `wireValue()` matches the token defined by the specification: `Membership` (`invite`/`join`/`leave`/`ban`/`knock`), `Direction` (`b`/`f`), `Presence` (`offline`/`online`/`unavailable`), `JoinRules` (`public`/`knock`/`invite`/`private`/`restricted`/`knock_restricted`), `HistoryVisibility` (`invited`/`joined`/`shared`/`world_readable`), `GuestAccess` (`can_join`/`forbidden`), `Preset` (`private_chat`/`trusted_private_chat`/`public_chat`), `Visibility` (`public`/`private`), `KeyAlgorithm` (`ed25519`/`curve25519`/`signed_curve25519`), `RoomKeyAlgorithm` and `RoomEncryptionAlgorithm` (`m.megolm.v1.aes-sha2`), `KeyBackupAlgorithm` (`m.megolm_backup.v1.curve25519-aes-sha2`), `CrossSigningKeyUsage` (`master`/`self_signing`/`user_signing`), `PushFormat` (`event_id_only`), `ThirdPartyMedium` (`email`/`msisdn`), `IdServerUnbindResult` (`success`/`no-support`), `ShortAuthenticationString` (`decimal`/`emoji`), `RequestAction` (`request`/`request_cancellation`), `CallHangup` reasons, `Filter` event fields and search categories, `ImagePack` usage, and `JoinRules.AllowConditionType` (`m.room_membership`).
+
+Compatibility implications: changing a `wireValue()` is a wire-visible behavior change and requires an explicit compatibility review and release note. Adding a constant for a newer specification version is source- and binary-compatible for callers that do not switch exhaustively, but decoding a value the SDK does not know still fails (closed-set rule, see [server-version-compatibility.md](server-version-compatibility.md#5-unknown-values-closed-sets-follow-the-specification-open-sets-are-logged)).
 
 ## Out of scope
 

@@ -2,26 +2,26 @@
 
 ## 1. Shared Codec and Model Contracts
 
-- [ ] 1.1 Finalize compatibility-safe explicit enum wire-value contract and audit all model enums against Matrix v1.19; verify each value against specification references and record compatibility implications.
-- [ ] 1.2 Implement parameterized type resolution for supported collections, maps, arrays, and parameterized records; verify supported shapes preserve complete `TypeRef` semantics and unsupported shapes fail explicitly.
-- [ ] 1.3 Implement declared-property tracking for extra-properties models and validate numeric token, integrality, and target range; verify absent aliases, fractional inputs, and boundary/overflow cases in focused tests.
-- [ ] 1.4 Restrict scalar-record and timestamp conversions to identified model types/schema fields; verify arbitrary one-field records and timestamps without units do not receive inferred conversions.
-- [ ] 1.5 Extend shared codec TCK and documentation for enum tokens, generic decoding, extra properties, numeric boundaries, and unsupported forms; verify Gson, Jackson 2/3, and JSON-B contract tests pass.
+- [x] 1.1 Finalize compatibility-safe explicit enum wire-value contract and audit all model enums against Matrix v1.19; verify each value against specification references and record compatibility implications.
+- [x] 1.2 Implement parameterized type resolution for supported collections, maps, arrays, and parameterized records; verify supported shapes preserve complete `TypeRef` semantics and unsupported shapes fail explicitly.
+- [x] 1.3 Implement declared-property tracking for extra-properties models and validate numeric token, integrality, and target range; verify absent aliases, fractional inputs, and boundary/overflow cases in focused tests.
+- [x] 1.4 Restrict scalar-record and timestamp conversions to identified model types/schema fields; verify arbitrary one-field records and timestamps without units do not receive inferred conversions.
+- [x] 1.5 Extend shared codec TCK and documentation for enum tokens, generic decoding, extra properties, numeric boundaries, and unsupported forms; verify Gson, Jackson 2/3, and JSON-B contract tests pass.
 
 ## 2. Jackson 2 Serialization and Decoding
 
-- [ ] 2.1 Use the shared strict serialization mode for Canonical JSON payloads and preserve request-mode fractional values; verify strict fractional and negative-zero cases fail while allowed request fractions serialize.
-- [ ] 2.2 Replace enum presentation-string behavior with the shared stable wire-value contract; verify all enum round trips, including tokens differing from names and `toString()`.
-- [ ] 2.3 Apply type and model mapping corrections consistently in Jackson 2, with explicit failures instead of raw/tree fallbacks; verify focused Jackson 2 tests and TCK cases pass.
-- [ ] 2.4 Evaluate direct typed decoding for ordinary responses while retaining raw ordered event-content handling; verify large `/sync` fixtures have mapping parity and benchmark demonstrates reduced peak allocation before adopting the optimized path.
+- [x] 2.1 Use the shared strict serialization mode for Canonical JSON payloads and preserve request-mode fractional values; verify strict fractional and negative-zero cases fail while allowed request fractions serialize.
+- [x] 2.2 Replace enum presentation-string behavior with the shared stable wire-value contract; verify all enum round trips, including tokens differing from names and `toString()`.
+- [x] 2.3 Apply type and model mapping corrections consistently in Jackson 2, with explicit failures instead of raw/tree fallbacks; verify focused Jackson 2 tests and TCK cases pass.
+- [x] 2.4 Evaluate direct typed decoding for ordinary responses while retaining raw ordered event-content handling; verify large `/sync` fixtures have mapping parity and benchmark demonstrates reduced peak allocation before adopting the optimized path.
 
 ## 3. Public Model Compatibility Policy
 
-- [ ] 3.1 Document record-component evolution policy and compatibility review checklist; verify it explicitly addresses source, binary, equality/hash, serialization, and extension alternatives.
-- [ ] 3.2 Add model compatibility tests for representative record constructor/component and wire-shape changes; verify the tests fail when a serialized component contract changes unexpectedly.
+- [x] 3.1 Document record-component evolution policy and compatibility review checklist; verify it explicitly addresses source, binary, equality/hash, serialization, and extension alternatives.
+- [x] 3.2 Add model compatibility tests for representative record constructor/component and wire-shape changes; verify the tests fail when a serialized component contract changes unexpectedly.
 
 ## 4. Integration Verification
 
-- [ ] 4.1 Run focused Jackson 2 tests and all codec TCK provider tests; verify every supported provider follows shared wire and conversion contracts.
-- [ ] 4.2 Run `./mvnw -pl matrix-json-jackson2 -am test` and verify provider plus dependencies pass.
-- [ ] 4.3 Review all Matrix-derived wire values and numeric restrictions against the versioned v1.19 specification references; verify changes do not introduce codec-library annotations or dependencies into `matrix-model`.
+- [x] 4.1 Run focused Jackson 2 tests and all codec TCK provider tests; verify every supported provider follows shared wire and conversion contracts.
+- [x] 4.2 Run `./mvnw -pl matrix-json-jackson2 -am test` and verify provider plus dependencies pass.
+- [x] 4.3 Review all Matrix-derived wire values and numeric restrictions against the versioned v1.19 specification references; verify changes do not introduce codec-library annotations or dependencies into `matrix-model`.

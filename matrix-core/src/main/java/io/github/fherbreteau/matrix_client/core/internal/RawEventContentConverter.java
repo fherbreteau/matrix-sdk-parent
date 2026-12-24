@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import io.github.fherbreteau.matrix_client.core.codec.ModelJsonMapper;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
@@ -165,7 +166,8 @@ public final class RawEventContentConverter {
         }
         if (type.isRecord() && value instanceof String string) {
             RecordComponent[] components = type.getRecordComponents();
-            if (components.length == 1 && components[0].getType() == String.class) {
+            if (components.length == 1 && components[0].getType() == String.class
+                    && ModelJsonMapper.isIdentifierRecord(type)) {
                 return type.getDeclaredConstructor(String.class).newInstance(string);
             }
         }
