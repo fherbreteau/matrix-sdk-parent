@@ -16,6 +16,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 ### 🚀 Features
 
 - **JSON codecs**: Shared strict Canonical JSON mode with negative-zero rejection, explicit `ProtocolEnumValue.wireValue()` enum encoding, declared-property tracking for extra-property capture, exact integral range validation, schema-scoped scalar-record and timestamp conversion, explicit rejection of unsupported parameterized types, and extended shared codec TCK (see `openspec/changes/fix-matrix-json-jackson2-review-findings`)
+- **JSON codecs**: Behavioral parity across all four providers (Jackson 2/3, Gson, JSON-B) through the shared `ModelJsonMapper`: identifier scalars, exceptional wire names, extra-property capture, exact enum wire tokens, strict Boolean null semantics, null-preserving recursively immutable raw trees and model collections (see `openspec/changes/fix-json-codec-provider-review-findings`)
 - **Data model**: Records of the Matrix Client-Server API v1.19 in `matrix-model` — identifiers, request and response bodies grouped by feature of the specification, event envelopes and the contents of the events of the specification
 - **Client**: Synchronous `MatrixClient` built by `MatrixClientFactory`, with server discovery, fixed-token and login authentication with token refresh, and the `JsonCodec` and `HttpTransport` service interfaces
 

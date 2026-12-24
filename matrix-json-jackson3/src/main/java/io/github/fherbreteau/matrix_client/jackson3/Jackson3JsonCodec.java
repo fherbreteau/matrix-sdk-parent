@@ -157,7 +157,11 @@ public final class Jackson3JsonCodec implements JsonCodec {
     }
 
     private Object convertNull(Type type) {
-        return type == PushValue.class ? new PushValue.NullValue() : null;
+        if (type == PushValue.class)
+            return new PushValue.NullValue();
+        if (type == boolean.class)
+            throw new IllegalArgumentException("JSON null is not a valid primitive boolean");
+        return null;
     }
 
     private Object convertProviderScalar(Object value, Type type) {

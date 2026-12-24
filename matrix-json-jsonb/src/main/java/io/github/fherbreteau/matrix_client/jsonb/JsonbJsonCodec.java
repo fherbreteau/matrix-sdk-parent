@@ -1,18 +1,18 @@
 package io.github.fherbreteau.matrix_client.jsonb;
 
 import java.io.StringReader;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 import io.github.fherbreteau.matrix_client.core.codec.CanonicalJsonWriter;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
@@ -21,27 +21,29 @@ import io.github.fherbreteau.matrix_client.core.codec.ModelJsonMapper;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
+import io.github.fherbreteau.matrix_client.model.RoomAlias;
+import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
+import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
+import io.github.fherbreteau.matrix_client.model.push.PushValue;
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonNumber;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonString;
 import jakarta.json.JsonValue;
-import jakarta.json.bind.Jsonb;
-import jakarta.json.bind.JsonbBuilder;
-import jakarta.json.bind.JsonbConfig;
 
-/** JSON-B implementation of the SDK JSON codec SPI. */
+/**
+ * JSON-B implementation of the SDK's JSON codec SPI.
+ *
+ * <p>
+ * The codec is safe to share between threads after construction. It has no Matrix specification counterpart.
+ */
 public final class JsonbJsonCodec implements JsonCodec {
 
-    private static final String OTHER = "other";
-    private static final String OTHER_PROPERTIES = "otherProperties";
-
-    private final Jsonb jsonb;
-
-    /** Creates a codec using the module's standard wire naming convention. */
+    /**
+     * Creates a codec using the module's standard wire naming convention, for {@link java.util.ServiceLoader} use.
+     */
     public JsonbJsonCodec() {
-        jsonb = JsonbBuilder.create(new JsonbConfig().withPropertyNamingStrategy("LOWER_CASE_WITH_UNDERSCORES"));
     }
 
     @Override
@@ -61,12 +63,12 @@ public final class JsonbJsonCodec implements JsonCodec {
         Objects.requireNonNull(json, "json");
         Objects.requireNonNull(type, "type");
         try {
-            JsonValue jsonValue;
+            JsonValue root;
             try (var reader = Json.createReader(new StringReader(json))) {
-                jsonValue = reader.readValue();
+                root = reader.readValue();
             }
             @SuppressWarnings("unchecked")
-            T value = (T) convert(jsonValue, type.type());
+            T value = (T) convert(root, type.type());
             return value;
         } catch (ReflectiveOperationException | RuntimeException exception) {
             throw CodecMatrixException.deserializationException("Could not deserialize JSON value", exception);
@@ -111,72 +113,80 @@ public final class JsonbJsonCodec implements JsonCodec {
     }
 
     private Object convert(JsonValue node, Type type) throws ReflectiveOperationException {
-        if (node == JsonValue.NULL) {
+        if (node == null || node == JsonValue.NULL)
+            return convertNull(type);
+        if (type instanceof Class<?> targetClass)
+            return convertClass(node, targetClass);
+        return ModelJsonMapper.fromJsonValue(toNeutral(node), type, this::convertNeutral);
+    }
+
+    private Object convertNull(Type type) throws ReflectiveOperationException {
+        if (type == PushValue.class)
+            return new PushValue.NullValue();
+        if (type == IdentityServer.BaseUrl.class)
+            return IdentityServer.BaseUrl.NoIdentityServer.class.getDeclaredConstructor().newInstance();
+        if (type == boolean.class)
+            throw new IllegalArgumentException("JSON null is not a valid primitive boolean");
+        return null;
+    }
+
+    private Object convertClass(JsonValue node, Class<?> type) throws ReflectiveOperationException {
+        if (type == Object.class)
+            return toNeutral(node);
+        if (type == String.class)
+            return stringValue(node);
+        if (type == boolean.class || type == Boolean.class)
+            return ModelJsonMapper.convertScalar(toNeutral(node), type, this::convertNeutral);
+        if (ModelJsonMapper.isIntegerType(type) || type == java.math.BigInteger.class || type == BigDecimal.class)
+            return ModelJsonMapper.convertScalar(toNeutral(node), type, this::convertNeutral);
+        if (type == double.class || type == Double.class)
+            return numberValue(node).doubleValue();
+        if (type == float.class || type == Float.class)
+            return numberValue(node).floatValue();
+        if (type == URI.class)
+            return URI.create(stringValue(node));
+        if (type == Instant.class)
+            return node.getValueType() == JsonValue.ValueType.NUMBER ? Instant.ofEpochMilli(
+                    ModelJsonMapper.exactInteger(toNeutral(node), Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
+                    : Instant.parse(stringValue(node));
+        if (type == Duration.class)
+            return node.getValueType() == JsonValue.ValueType.NUMBER ? Duration.ofMillis(
+                    ModelJsonMapper.exactInteger(toNeutral(node), Long.MIN_VALUE, Long.MAX_VALUE).longValueExact())
+                    : ModelJsonMapper.parseDuration(stringValue(node));
+        if (type.isEnum())
+            return convertEnum(node, type);
+        if (type == CallVersion.class)
+            return convertCallVersion(node);
+        if (type == PushValue.class)
+            return convertPushValue(node);
+        if (type == IdentityServer.BaseUrl.class)
+            return new IdentityServer.BaseUrl.Url(URI.create(stringValue(node)));
+        if (type == RoomAlias.class && node.getValueType() == JsonValue.ValueType.STRING
+                && ((JsonString) node).getString().isEmpty())
             return null;
-        }
-        if (type instanceof Class<?> target) {
-            if (target == Object.class)
-                return toJavaValue(node);
-            if (target == String.class)
-                return ((JsonString) node).getString();
-            if (target == Integer.class || target == int.class)
-                return ((JsonNumber) node).intValueExact();
-            if (target == Long.class || target == long.class)
-                return ((JsonNumber) node).longValueExact();
-            if (target == Boolean.class || target == boolean.class)
-                return node == JsonValue.TRUE;
-            if (target == Double.class || target == double.class)
-                return ((JsonNumber) node).doubleValue();
-            if (target == Float.class || target == float.class)
-                return (float) ((JsonNumber) node).doubleValue();
-            if (target.isEnum())
-                return convertEnum(node, target);
-            if (target.isRecord() && node.getValueType() == JsonValue.ValueType.STRING)
-                return convertScalarRecord(node, target);
-            if (target.isRecord() && node instanceof JsonObject object)
-                return convertRecord(object, target);
-            return jsonb.fromJson(node.toString(), target);
-        }
-        if (type instanceof ParameterizedType parameterized) {
-            Type raw = parameterized.getRawType();
-            Type[] args = parameterized.getActualTypeArguments();
-            if ((raw == List.class || raw == Collection.class || raw == Iterable.class)
-                    && node instanceof JsonArray array) {
-                List<Object> values = new ArrayList<>();
-                for (JsonValue item : array)
-                    values.add(convert(item, args[0]));
-                return values;
-            }
-            if (raw == Set.class && node instanceof JsonArray array) {
-                Set<Object> values = new LinkedHashSet<>();
-                for (JsonValue item : array)
-                    values.add(convert(item, args[0]));
-                return values;
-            }
-            if (raw == Map.class && node instanceof JsonObject object) {
-                Map<String, Object> values = new LinkedHashMap<>();
-                object.forEach((key, value) -> {
-                    try {
-                        values.put(key, convert(value, args[1]));
-                    } catch (ReflectiveOperationException exception) {
-                        throw new IllegalArgumentException(exception);
-                    }
-                });
-                return values;
-            }
-            if (raw instanceof Class<?> rawClass && rawClass.isRecord() && node instanceof JsonObject object) {
-                Map<String, Object> neutral = new LinkedHashMap<>();
-                object.forEach((key, value) -> neutral.put(key, toJavaValue(value)));
-                return ModelJsonMapper.fromJsonRecord(neutral, rawClass, (value, targetType) -> {
-                    try {
-                        return convert(toJsonValueNode(value), targetType);
-                    } catch (ReflectiveOperationException exception) {
-                        throw new IllegalArgumentException(exception);
-                    }
-                });
-            }
-        }
-        throw new IllegalArgumentException("Unsupported target type");
+        if (type.isRecord() && node.getValueType() == JsonValue.ValueType.STRING)
+            return convertScalarRecord(node, type);
+        if (type.isArray() && node instanceof JsonArray array)
+            return convertArray(array, type.getComponentType());
+        if (Map.class.isAssignableFrom(type) || List.class.isAssignableFrom(type))
+            return toNeutral(node);
+        if (type.isRecord() && node instanceof JsonObject object)
+            return convertRecord(object, type);
+        if (type.isSealed() && node instanceof JsonObject object && type.getPermittedSubclasses().length == 1)
+            return convertRecord(object, type.getPermittedSubclasses()[0]);
+        throw new IllegalArgumentException("Unsupported target type: " + type.getTypeName());
+    }
+
+    private String stringValue(JsonValue node) {
+        if (!(node instanceof JsonString string))
+            throw new IllegalArgumentException("Expected a string");
+        return string.getString();
+    }
+
+    private BigDecimal numberValue(JsonValue node) {
+        if (!(node instanceof JsonNumber number))
+            throw new IllegalArgumentException("Expected a number");
+        return number.bigDecimalValue();
     }
 
     private Object convertEnum(JsonValue node, Class<?> target) {
@@ -190,61 +200,93 @@ public final class JsonbJsonCodec implements JsonCodec {
         throw new IllegalArgumentException("Unknown enum value");
     }
 
-    private Object convertScalarRecord(JsonValue node, Class<?> target) throws ReflectiveOperationException {
-        var components = target.getRecordComponents();
-        if (components.length == 1 && components[0].getType() == String.class
-                && ModelJsonMapper.isIdentifierRecord(target))
-            return target.getDeclaredConstructor(String.class).newInstance(((JsonString) node).getString());
-        return jsonb.fromJson(node.toString(), target);
+    private CallVersion convertCallVersion(JsonValue node) {
+        if (node instanceof JsonNumber number && number.isIntegral())
+            return new CallVersion.IntegerVersion(
+                    ModelJsonMapper.exactInteger(toNeutral(node), null, null).longValueExact());
+        return new CallVersion.StringVersion(stringValue(node));
+    }
+
+    private PushValue convertPushValue(JsonValue node) {
+        return switch (node.getValueType()) {
+        case STRING -> new PushValue.StringValue(((JsonString) node).getString());
+        case TRUE -> new PushValue.BooleanValue(Boolean.TRUE);
+        case FALSE -> new PushValue.BooleanValue(Boolean.FALSE);
+        case NUMBER ->
+            new PushValue.IntegerValue(ModelJsonMapper.exactInteger(toNeutral(node), null, null).longValueExact());
+        default -> throw new IllegalArgumentException("Unsupported push value");
+        };
     }
 
     @SuppressWarnings("java:S3011")
-    private Object convertRecord(JsonObject object, Class<?> target) throws ReflectiveOperationException {
+    private Object convertScalarRecord(JsonValue node, Class<?> target) throws ReflectiveOperationException {
         var components = target.getRecordComponents();
-        Class<?>[] parameterTypes = new Class<?>[components.length];
-        Object[] arguments = new Object[components.length];
-        Map<String, Object> extras = new LinkedHashMap<>();
-        for (int index = 0; index < components.length; index++) {
-            var component = components[index];
-            parameterTypes[index] = component.getType();
-            if (isExtras(component.getName()))
-                continue;
-            String wire = ModelJsonMapper.explicitWireName(component.getName());
-            if (wire == null)
-                wire = ModelJsonMapper.toWireName(component.getName());
-            JsonValue field = object.get(wire);
-            if (field == null)
-                field = object.get(component.getName());
-            if (field != null)
-                arguments[index] = convert(field, component.getGenericType());
+        if (components.length == 1 && components[0].getType() == String.class
+                && ModelJsonMapper.isIdentifierRecord(target)) {
+            Constructor<?> constructor = target.getDeclaredConstructor(String.class);
+            if (!constructor.canAccess(null))
+                constructor.setAccessible(true);
+            return constructor.newInstance(((JsonString) node).getString());
         }
-        for (var entry : object.entrySet()) {
-            if (!isKnownProperty(entry.getKey(), components))
-                extras.put(entry.getKey(), toJavaValue(entry.getValue()));
-        }
-        for (int index = 0; index < components.length; index++) {
-            if (isExtras(components[index].getName()))
-                arguments[index] = extras;
-        }
-        var constructor = target.getDeclaredConstructor(parameterTypes);
-        if (!constructor.canAccess(null))
-            constructor.setAccessible(true);
-        return constructor.newInstance(arguments);
+        throw new IllegalArgumentException("Unsupported scalar record target: " + target.getName());
     }
 
-    private boolean isExtras(String name) {
-        return name.equals(OTHER_PROPERTIES) || name.equals(OTHER);
+    private Object convertArray(JsonArray array, Class<?> componentType) throws ReflectiveOperationException {
+        Object result = java.lang.reflect.Array.newInstance(componentType, array.size());
+        for (int index = 0; index < array.size(); index++)
+            java.lang.reflect.Array.set(result, index, convert(array.get(index), componentType));
+        return result;
     }
 
-    private boolean isKnownProperty(String key, RecordComponent[] components) {
-        for (var component : components) {
-            String wire = ModelJsonMapper.explicitWireName(component.getName());
-            if (wire == null)
-                wire = ModelJsonMapper.toWireName(component.getName());
-            if (key.equals(wire) || key.equals(component.getName()))
-                return true;
+    private Object convertRecord(JsonObject object, Class<?> type) {
+        return ModelJsonMapper.fromJsonRecord(toNeutralMap(object), type, this::convertRecordComponent);
+    }
+
+    private Object convertRecordComponent(Object raw, Type type) {
+        return ModelJsonMapper.fromJsonRecordField(raw, type, this::convertNeutral);
+    }
+
+    private Object convertNeutral(Object value, Type type) {
+        try {
+            if (ModelJsonMapper.isExplicitNull(value))
+                return convertNull(type);
+            if (value == null)
+                return convertNull(type);
+            JsonValue node = toJsonValueNode(value);
+            if (type instanceof Class<?> targetClass && targetClass.isRecord()
+                    && node.getValueType() == JsonValue.ValueType.STRING)
+                return convertScalarRecord(node, targetClass);
+            return convert(node, type);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalArgumentException(exception);
         }
-        return false;
+    }
+
+    private Map<String, Object> toNeutralMap(JsonObject object) {
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        object.forEach((key, value) -> result.put(key, toNeutral(value)));
+        return result;
+    }
+
+    private Object toNeutral(JsonValue node) {
+        return ModelJsonMapper.toNeutralJsonValue(node, JSONB_TREE_ADAPTER);
+    }
+
+    private static final ModelJsonMapper.JsonTreeAdapter<JsonValue> JSONB_TREE_ADAPTER = ModelJsonMapper
+            .jsonTreeAdapter(node -> node == null || node == JsonValue.NULL, node -> node instanceof JsonObject,
+                    node -> node instanceof JsonArray, node -> node instanceof JsonString,
+                    node -> node == JsonValue.TRUE || node == JsonValue.FALSE,
+                    node -> node instanceof JsonNumber number && number.isIntegral(),
+                    node -> node instanceof JsonNumber number && !number.isIntegral(),
+                    node -> ((JsonString) node).getString(),
+                    node -> node == JsonValue.TRUE ? Boolean.TRUE : Boolean.FALSE,
+                    node -> ((JsonNumber) node).bigIntegerValue(), node -> ((JsonNumber) node).bigDecimalValue(),
+                    node -> ((JsonObject) node).entrySet(), JsonbJsonCodec::arrayElements);
+
+    private static Iterable<JsonValue> arrayElements(JsonValue node) {
+        List<JsonValue> values = new ArrayList<>(((JsonArray) node).size());
+        ((JsonArray) node).forEach(values::add);
+        return values;
     }
 
     private JsonValue toJsonValueNode(Object value) {
@@ -255,8 +297,7 @@ public final class JsonbJsonCodec implements JsonCodec {
         if (value instanceof Boolean bool)
             return bool.booleanValue() ? JsonValue.TRUE : JsonValue.FALSE;
         if (value instanceof Number number)
-            return Json.createValue(number instanceof java.math.BigDecimal decimal ? decimal
-                    : new java.math.BigDecimal(number.toString()));
+            return Json.createValue(number instanceof BigDecimal decimal ? decimal : new BigDecimal(number.toString()));
         if (value instanceof Map<?, ?> map) {
             var builder = Json.createObjectBuilder();
             map.forEach((key, item) -> builder.add((String) key, toJsonValueNode(item)));
@@ -268,30 +309,5 @@ public final class JsonbJsonCodec implements JsonCodec {
             return builder.build();
         }
         return Json.createValue(String.valueOf(value));
-    }
-
-    private Object toJavaValue(JsonValue value) {
-        return switch (value.getValueType()) {
-        case NULL -> null;
-        case TRUE -> true;
-        case FALSE -> false;
-        case STRING -> ((JsonString) value).getString();
-        case NUMBER -> {
-            JsonNumber number = (JsonNumber) value;
-            yield number.isIntegral() ? number.bigIntegerValue() : number.bigDecimalValue();
-        }
-        case ARRAY -> {
-            JsonArray array = (JsonArray) value;
-            List<Object> values = new ArrayList<>(array.size());
-            array.forEach(item -> values.add(toJavaValue(item)));
-            yield values;
-        }
-        case OBJECT -> {
-            JsonObject object = (JsonObject) value;
-            Map<String, Object> values = new LinkedHashMap<>();
-            object.forEach((key, item) -> values.put(key, toJavaValue(item)));
-            yield values;
-        }
-        };
     }
 }

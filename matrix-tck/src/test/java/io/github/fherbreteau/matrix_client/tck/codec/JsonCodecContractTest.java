@@ -2,9 +2,11 @@ package io.github.fherbreteau.matrix_client.tck.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -21,6 +23,7 @@ import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.account.RequestTokenResponse;
 import io.github.fherbreteau.matrix_client.model.auth.AuthenticationData;
+import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.room.Direction;
 
 /** Reusable behavioral contract for JSON codec implementations. */
@@ -253,6 +256,115 @@ public abstract class JsonCodecContractTest {
                 .isThrownBy(() -> codec.deserialize("\"value\"", NonIdentifierRecord.class));
         assertThat(codec.deserialize("\"@alice:example.org\"", UserId.class))
                 .isEqualTo(new UserId("@alice:example.org"));
+    }
+
+    @Test
+    void serializesIdentifierRecordsAsJsonScalars() {
+        JsonCodec codec = codec();
+        assertThat(codec.serialize(new UserId("@alice:example.org"))).isEqualTo("\"@alice:example.org\"");
+        assertThat(codec.serialize(Map.of("user", new UserId("@alice:example.org"))))
+                .isEqualTo("{\"user\":\"@alice:example.org\"}");
+    }
+
+    @Test
+    void mapsExceptionalWireNamesAndCapturesOnlyUnmatchedKeysAsExtras() {
+        JsonCodec codec = codec();
+        ServerDiscoveryInformation discovery = codec.deserialize(
+                "{\"m.homeserver\":{\"base_url\":\"https://hs.example.org\"},\"m.identity_server\":{\"base_url\":\"https://is.example.org\"},\"custom\":42}",
+                ServerDiscoveryInformation.class);
+
+        assertThat(discovery.homeServer().baseUrl()).isEqualTo(URI.create("https://hs.example.org"));
+        assertThat(discovery.identityServer().baseUrl()).isEqualTo(URI.create("https://is.example.org"));
+        assertThat(discovery.other()).hasSize(1);
+        assertThat(discovery.other().get("custom")).isInstanceOfSatisfying(Number.class,
+                number -> assertThat(number.intValue()).isEqualTo(42));
+
+        String json = codec.serialize(discovery);
+        assertThat(json).contains("\"m.homeserver\":{\"base_url\":\"https://hs.example.org\"}")
+                .contains("\"m.identity_server\":{\"base_url\":\"https://is.example.org\"}").contains("\"custom\":42");
+        assertThat(codec.deserialize(json, ServerDiscoveryInformation.class)).isEqualTo(discovery);
+    }
+
+    @Test
+    void decodesNestedParameterizedRecordsWithCorrectElementClasses() {
+        JsonCodec codec = codec();
+        Map<String, List<UserId>> decoded = codec.deserialize("{\"users\":[\"@a:example.org\",\"@b:example.org\"]}",
+                new TypeRef<Map<String, List<UserId>>>() {
+                });
+
+        assertThat(decoded).containsEntry("users", List.of(new UserId("@a:example.org"), new UserId("@b:example.org")));
+        assertThat(decoded.get("users").getFirst()).isInstanceOf(UserId.class);
+    }
+
+    @Test
+    void boxedBooleanAcceptsJsonNullAndTrueFalseButRejectsOtherKinds() {
+        JsonCodec codec = codec();
+        assertThat(codec.deserialize("null", Boolean.class)).isNull();
+        assertThat(codec.deserialize("true", Boolean.class)).isTrue();
+        assertThat(codec.deserialize("false", Boolean.class)).isFalse();
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"true\"", Boolean.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("1", Boolean.class));
+    }
+
+    @Test
+    void primitiveBooleanRejectsJsonNullAndNonBooleanKinds() {
+        JsonCodec codec = codec();
+        assertThat(codec.deserialize("true", boolean.class)).isTrue();
+        assertThat(codec.deserialize("false", boolean.class)).isFalse();
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("null", boolean.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"true\"", boolean.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("1", boolean.class));
+    }
+
+    @Test
+    void rejectsEnumValuesThatDifferOnlyByCaseFromTheWireToken() {
+        JsonCodec codec = codec();
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"KNOCK\"", Membership.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"F\"", Direction.class));
+        assertThat(codec.deserialize("\"knock\"", Membership.class)).isEqualTo(Membership.KNOCK);
+    }
+
+    @Test
+    void preservesJsonNullElementsInDecodedCollections() {
+        JsonCodec codec = codec();
+        List<Object> values = codec.deserialize("[1,null,\"x\"]", new TypeRef<List<Object>>() {
+        });
+
+        assertThat(values).hasSize(3);
+        assertThat(values.get(0)).isInstanceOfSatisfying(Number.class,
+                number -> assertThat(number.intValue()).isEqualTo(1));
+        assertThat(values.get(1)).isNull();
+        assertThat(values.get(2)).isEqualTo("x");
+    }
+
+    @Test
+    void decodedRawJsonTreesAreRecursivelyImmutableAndOrdered() {
+        JsonCodec codec = codec();
+        Map<String, Object> decoded = codec.deserialize("{\"z\":1,\"a\":null,\"m\":{\"y\":2},\"l\":[1,null]}",
+                new TypeRef<Map<String, Object>>() {
+                });
+
+        assertThat(decoded.keySet()).containsExactly("z", "a", "m", "l");
+        assertThat(decoded).containsEntry("a", null);
+        UnsupportedOperationException topPut = catchThrowableOfType(UnsupportedOperationException.class,
+                () -> decoded.put("new", 1));
+        assertThat(topPut).isNotNull();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> nested = (Map<String, Object>) decoded.get("m");
+        assertThat(nested.keySet()).containsExactly("y");
+        assertThat(catchThrowableOfType(UnsupportedOperationException.class, () -> nested.put("new", 1))).isNotNull();
+        @SuppressWarnings("unchecked")
+        List<Object> list = (List<Object>) decoded.get("l");
+        assertThat(list).hasSize(2);
+        assertThat(list.get(0)).isInstanceOfSatisfying(Number.class,
+                number -> assertThat(number.intValue()).isEqualTo(1));
+        assertThat(list.get(1)).isNull();
+        assertThat(catchThrowableOfType(UnsupportedOperationException.class, () -> list.add(2))).isNotNull();
     }
 
     /** A one-component record that is not an SDK identifier: scalar decoding must not construct it. */

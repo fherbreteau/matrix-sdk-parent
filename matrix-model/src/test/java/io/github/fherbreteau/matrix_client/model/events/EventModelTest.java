@@ -306,6 +306,56 @@ class EventModelTest {
         assertThat(ok.method()).isEqualTo(ReciprocateV1VerificationStart.METHOD_NAME);
     }
 
+    @Test
+    void typedEventContentRecursivelyFreezesNestedCollectionsAndPreservesNulls() {
+        Map<String, Object> nested = new LinkedHashMap<>();
+        nested.put("key", null);
+        List<Object> innerList = new ArrayList<>();
+        innerList.add("x");
+        innerList.add(null);
+        nested.put("items", innerList);
+        Map<String, Object> extras = new LinkedHashMap<>();
+        extras.put("nested", nested);
+
+        SpaceChild child = new SpaceChild(null, true, List.of(), extras);
+
+        // Mutating the source graph after construction must not affect the record
+        nested.put("late", "mutation");
+        innerList.add("late");
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> frozenExtras = (Map<String, Object>) child.otherProperties().get("nested");
+        assertThat(frozenExtras).containsOnlyKeys("key", "items");
+        assertThat(frozenExtras.get("key")).isNull();
+        @SuppressWarnings("unchecked")
+        List<Object> frozenList = (List<Object>) frozenExtras.get("items");
+        assertThat(frozenList).hasSize(2);
+        assertThat(frozenList.get(0)).isEqualTo("x");
+        assertThat(frozenList.get(1)).isNull();
+        assertThatThrownBy(() -> frozenExtras.put("new", 1)).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> frozenList.add("new")).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void unknownEventContentRejectsMutationOfTheWholeGraph() {
+        Map<String, Object> content = new LinkedHashMap<>();
+        content.put("body", "hello");
+        List<Object> list = new ArrayList<>();
+        list.add(null);
+        content.put("list", list);
+
+        UnknownEventContent unknown = new UnknownEventContent("com.example.custom", content);
+        list.add("late");
+
+        assertThat(unknown.content()).containsOnlyKeys("body", "list");
+        @SuppressWarnings("unchecked")
+        List<Object> frozen = (List<Object>) unknown.content().get("list");
+        assertThat(frozen).hasSize(1);
+        assertThat(frozen.get(0)).isNull();
+        assertThatThrownBy(() -> unknown.content().clear()).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> frozen.clear()).isInstanceOf(UnsupportedOperationException.class);
+    }
+
     private static ClientEvent event(String stateKey, ClientEvent.UnsignedData unsigned) {
         return new ClientEvent(CONTENT, EVENT_ID, TIMESTAMP, null, ROOM_ID, SENDER, stateKey, "m.room.message",
                 unsigned);

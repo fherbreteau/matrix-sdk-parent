@@ -294,8 +294,11 @@ public final class ModelJsonMapper {
     public static Object fromJsonValue(Object value, Type type, BiFunction<Object, Type, Object> fallback) {
         if (isExplicitNull(value))
             return fallback.apply(value, type);
-        if (value == null)
+        if (value == null) {
+            if (type == boolean.class)
+                throw new IllegalArgumentException("JSON null is not a valid primitive boolean");
             return null;
+        }
         if (type instanceof Class<?> targetClass)
             return fromJsonClass(value, targetClass, fallback);
         if (type instanceof ParameterizedType parameterized)
@@ -488,6 +491,8 @@ public final class ModelJsonMapper {
         if (targetClass == boolean.class || targetClass == Boolean.class) {
             if (value instanceof Boolean)
                 return value;
+            if (value == null && targetClass == Boolean.class)
+                return null;
             throw new IllegalArgumentException("Expected a boolean");
         }
         if (isIntegerType(targetClass))

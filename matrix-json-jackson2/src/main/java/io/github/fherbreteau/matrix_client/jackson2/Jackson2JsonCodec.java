@@ -148,6 +148,8 @@ public final class Jackson2JsonCodec implements JsonCodec {
         if (node == null || node.isNull()) {
             if (type == PushValue.class)
                 return new PushValue.NullValue();
+            if (type == boolean.class)
+                throw new IllegalArgumentException("JSON null is not a valid primitive boolean");
             return null;
         }
         if (type instanceof Class<?> targetClass) {

@@ -1,7 +1,7 @@
 # Shared JSON model mapping across codec providers
 
-Status: **implemented for all four providers (Jackson 2/3, Gson, JSON-B); Sonar duplication reduction remains open**
-Scope: `matrix-core` model-to-neutral-JSON mapping and Jackson provider deduplication; follow-up adoption by Gson and JSON-B
+Status: **implemented for all four providers (Jackson 2/3, Gson, JSON-B); behavioral parity enforced by the shared codec TCK; Sonar duplication reduction remains open**
+Scope: `matrix-core` model-to-neutral-JSON mapping shared by all four codec providers
 
 ## Context
 
@@ -58,9 +58,11 @@ This is a common SDK mapping utility, not a codec SPI and not an extension point
 
 ## Gson and JSON-B adoption status
 
-PR #29 changed `matrix-core`, Jackson 2, and Jackson 3. **Gson and JSON-B now also use `ModelJsonMapper`** for wire-name mapping and model-to-neutral-tree serialization (PR #54), while retaining their native parsing, tree traversal, and scalar conversion.
+PR #29 changed `matrix-core`, Jackson 2, and Jackson 3. **Gson and JSON-B now also use `ModelJsonMapper`** for wire-name mapping, model-to-neutral-tree serialization, and neutral-tree-to-model conversion (record mapping, parameterized collections/maps/records, identifier records, extra-property capture, exact-integer and Boolean validation), while retaining their native parsing, tree traversal, and scalar conversion. The shared codec TCK (`matrix-tck`) is authoritative for the observable parity contract: identifier scalar serialization, exceptional wire names with extras, nested parameterized records, boxed/primitive Boolean null semantics, exact enum wire tokens, JSON null preservation in collections, and recursively immutable ordered raw JSON trees. All four providers pass the extended contract.
 
-When those providers are updated, each should delegate only the shared model conventions and retain its native parsing/conversion adapter. Do not make #30 or #31 depend on this helper before #29 has merged into their base branch; after merge, create follow-up changes that run the provider's module verification, shared TCK, and coverage gate. No behavior change should be inferred merely from the helper being present in `matrix-core`.
+## Collection immutability ownership
+
+Parser containers are temporary: Gson/JSON-B parsing preserves JSON nulls and insertion order in mutable temporaries, and `ModelJsonMapper.toNeutralJsonValue` exposes raw trees as recursively immutable ordered maps/lists. Immutability of recognized model collections is owned by the model layer: `matrix-model` records (including SDK and add-on `EventContent` implementations) defensively copy collection components through `ModelValues.immutableValue` in their compact constructors, and `ModelJsonMapper.fromJsonRecord` applies the same recursive copy at the conversion boundary. `Collections.unmodifiable*` wrappers preserve null elements and `LinkedHashMap`/`LinkedHashSet` iteration order; `List.copyOf`/`Map.copyOf` are not used for this because they reject nulls.
 
 ## Enum wire-value contract and v1.19 audit
 
@@ -76,7 +78,7 @@ Compatibility implications: changing a `wireValue()` is a wire-visible behavior 
 - Introducing Jackson 2 as a dependency of Jackson 3, or vice versa.
 - Adding Jackson/Gson/JSON-B APIs or annotations to `matrix-model`.
 - Replacing `CanonicalJsonWriter` or the `JsonSerializationMode` contract.
-- Claiming Gson/JSON-B adoption until their implementation and tests actually use `ModelJsonMapper`.
+- Claiming Gson/JSON-B adoption until their implementation and tests actually use `ModelJsonMapper` (now satisfied: both providers delegate to it and the shared TCK verifies parity).
 
 ## Validation
 
