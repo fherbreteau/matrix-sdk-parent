@@ -20,6 +20,10 @@ A JSON codec MUST decode supported parameterized types according to the complete
 - **WHEN** a caller requests a supported parameterized type
 - **THEN** decoding preserves the requested raw and generic types and applies the codec's normal model mapping
 
+#### Scenario: Generic array or concrete collection class
+- **WHEN** a caller requests a generic array, or a collection or map class the codec cannot build
+- **THEN** decoding returns the requested runtime type or fails with the codec exception, never a `ClassCastException`
+
 #### Scenario: Unsupported parameterized type shape
 - **WHEN** a caller requests an unsupported parameterized type
 - **THEN** decoding fails explicitly without silently using raw or alternate tree conversion semantics
@@ -45,6 +49,14 @@ A JSON codec MUST validate numeric token kind, exact integrality, and target ran
 - **WHEN** a JSON number with a fractional part is requested as an integral type
 - **THEN** decoding fails explicitly rather than truncating or rounding it
 
+#### Scenario: Fractional or oversized value in a record field
+- **WHEN** an integer-valued record component receives a fractional or out-of-range number
+- **THEN** decoding fails explicitly rather than truncating or overflowing
+
+#### Scenario: Huge exponent
+- **WHEN** a number with a very large exponent is requested as an integral type
+- **THEN** decoding rejects it without first expanding all its digits
+
 #### Scenario: Value exceeds target integer range
 - **WHEN** a JSON integer is outside the requested integral type's range
 - **THEN** decoding fails explicitly rather than overflowing
@@ -56,13 +68,17 @@ A JSON codec MUST limit scalar-record and numeric timestamp special handling to 
 - **WHEN** a caller requests a non-identifier one-component record from a JSON scalar
 - **THEN** the codec does not infer identifier semantics or force access to an arbitrary record constructor
 
+#### Scenario: Numeric timestamp record component
+- **WHEN** a number is decoded into an `Instant` component of a record
+- **THEN** it is read as milliseconds since the Unix epoch, the unit of Matrix timestamps
+
 #### Scenario: Numeric timestamp target has no declared unit
 - **WHEN** a numeric value is decoded for an `Instant` without a schema-defined epoch unit
 - **THEN** the codec does not silently assume milliseconds
 
 ### Requirement: Typed decoding avoids unnecessary duplicate object graphs
-A JSON codec MUST avoid materializing both a complete generic JSON tree and a complete typed result for ordinary typed responses when a direct typed path can preserve the same model semantics.
+A JSON codec MUST avoid materializing both a complete generic JSON tree and a complete typed result for ordinary typed responses when a direct typed path can preserve the same model semantics. When no such path preserves them, the decision and the measured memory cost MUST be recorded in the architecture documentation.
 
 #### Scenario: Large typed response is decoded
 - **WHEN** a large response is decoded into an ordinary typed model
-- **THEN** decoding uses a path that avoids retaining two complete object graphs, while preserving raw ordered content where required
+- **THEN** decoding either uses a path that avoids retaining two complete object graphs, or follows a recorded decision that no such path preserves the model semantics

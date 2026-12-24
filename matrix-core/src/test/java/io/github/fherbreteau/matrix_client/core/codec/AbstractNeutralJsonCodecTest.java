@@ -46,7 +46,7 @@ class AbstractNeutralJsonCodecTest {
         assertThat(convert(BigDecimal.ONE, Float.class)).isEqualTo(1f);
         assertThat(convert(BigDecimal.ONE, Double.class)).isEqualTo(1d);
         assertThat(convert("https://example.org", URI.class)).isEqualTo(URI.create("https://example.org"));
-        assertThat(convert(BigInteger.TWO, Instant.class)).isEqualTo(Instant.ofEpochMilli(2));
+        assertThatThrownBy(() -> convert(BigInteger.TWO, Instant.class)).isInstanceOf(CodecMatrixException.class);
         assertThat(convert("1970-01-01T00:00:00Z", Instant.class)).isEqualTo(Instant.EPOCH);
         assertThat(convert(BigInteger.TWO, Duration.class)).isEqualTo(Duration.ofMillis(2));
         assertThat(convert("PT1S", Duration.class)).isEqualTo(Duration.ofSeconds(1));

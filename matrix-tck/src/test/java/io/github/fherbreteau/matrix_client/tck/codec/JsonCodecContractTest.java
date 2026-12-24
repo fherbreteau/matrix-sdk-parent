@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import java.util.Set;
+import java.util.HashMap;
+import java.time.Instant;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.URI;
@@ -13,8 +16,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.Test;
 
+import io.github.fherbreteau.matrix_client.model.push.PushValue;
+import io.github.fherbreteau.matrix_client.model.push.PushCondition;
+import io.github.fherbreteau.matrix_client.model.message.TimestampToEventResponse;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
@@ -395,6 +402,69 @@ public abstract class JsonCodecContractTest {
                 number -> assertThat(number.intValue()).isEqualTo(1));
         assertThat(list.get(1)).isNull();
         assertThat(catchThrowableOfType(UnsupportedOperationException.class, () -> list.add(2))).isNotNull();
+    }
+
+    @Test
+    void rejectsFractionalAndOversizedNumbersInRecordFields() {
+        JsonCodec codec = codec();
+        String condition = "{\"kind\":\"event_property_is\",\"key\":\"k\",\"value\":";
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize(condition + "1.5}", PushCondition.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize(condition + "18446744073709551617}", PushCondition.class));
+        assertThat(codec.deserialize(condition + "2.0}", PushCondition.class).value())
+                .isEqualTo(new PushValue.IntegerValue(2));
+    }
+
+    @Test
+    @Timeout(2)
+    void rejectsHugeExponentsWithoutExpandingThem() {
+        JsonCodec codec = codec();
+        for (String number : List.of("1e50000000", "-1e50000000", "1e-50000000")) {
+            assertThatExceptionOfType(CodecMatrixException.class)
+                    .isThrownBy(() -> codec.deserialize(number, Integer.class));
+            assertThatExceptionOfType(CodecMatrixException.class)
+                    .isThrownBy(() -> codec.deserialize(number, BigInteger.class));
+        }
+    }
+
+    @Test
+    void readsEpochMillisecondsOnlyForTimestampRecordComponents() {
+        JsonCodec codec = codec();
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("1", Instant.class));
+        TypeRef<List<Instant>> instants = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[1]", instants));
+        TimestampToEventResponse response = codec.deserialize("{\"event_id\":\"$a:b\",\"origin_server_ts\":1}",
+                TimestampToEventResponse.class);
+        assertThat(response.originServerTs()).isEqualTo(Instant.ofEpochMilli(1));
+        GenericHolderOfInstant generic = codec.deserialize("{\"box\":{\"value\":1,\"items\":[2]}}",
+                GenericHolderOfInstant.class);
+        assertThat(generic.box().value()).isEqualTo(Instant.ofEpochMilli(1));
+        assertThat(generic.box().items()).containsExactly(Instant.ofEpochMilli(2));
+    }
+
+    @Test
+    void buildsGenericArraysWithTheRequestedComponentType() {
+        List<String>[] lists = codec().deserialize("[[\"a\"]]", new TypeRef<List<String>[]>() {
+        });
+        assertThat(lists).hasSize(1);
+        assertThat(lists[0]).containsExactly("a");
+    }
+
+    @Test
+    void rejectsCollectionClassesItCannotBuild() {
+        JsonCodec codec = codec();
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[1]", Map.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", List.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", HashMap.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("[]", ArrayList.class));
+        assertThat(codec.deserialize("[\"a\"]", Set.class)).isInstanceOf(Set.class);
+    }
+
+    /** A record declaring a generic record of timestamps. */
+    public record GenericHolderOfInstant(GenericBox<Instant> box) {
     }
 
     /** A generic record, standing for the types declared by applications and add-ons. */

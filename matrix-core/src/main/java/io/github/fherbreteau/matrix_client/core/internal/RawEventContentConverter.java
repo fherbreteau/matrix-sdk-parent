@@ -332,7 +332,7 @@ public final class RawEventContentConverter {
 
     private static BigInteger integer(Object value) {
         try {
-            return decimal(value).toBigIntegerExact();
+            return ModelJsonMapper.exactInteger(decimal(value), null, null).toBigIntegerExact();
         } catch (ArithmeticException exception) {
             throw new IllegalArgumentException("Expected an integer", exception);
         }
