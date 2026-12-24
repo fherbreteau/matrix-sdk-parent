@@ -216,12 +216,12 @@ public abstract class JsonCodecContractTest {
     @Test
     void rejectsUnsupportedParameterizedShapesExplicitly() {
         JsonCodec codec = codec();
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.Optional<String>>() {
-                }));
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.Queue<String>>() {
-                }));
+        TypeRef<java.util.Optional<String>> optional = new TypeRef<>() {
+        };
+        TypeRef<java.util.Queue<String>> queue = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", optional));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", queue));
     }
 
     @Test

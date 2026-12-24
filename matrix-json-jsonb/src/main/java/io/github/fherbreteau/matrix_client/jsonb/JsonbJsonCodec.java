@@ -253,7 +253,7 @@ public final class JsonbJsonCodec implements JsonCodec {
         if (value instanceof String string)
             return Json.createValue(string);
         if (value instanceof Boolean bool)
-            return bool ? JsonValue.TRUE : JsonValue.FALSE;
+            return bool.booleanValue() ? JsonValue.TRUE : JsonValue.FALSE;
         if (value instanceof Number number)
             return Json.createValue(number instanceof java.math.BigDecimal decimal ? decimal
                     : new java.math.BigDecimal(number.toString()));

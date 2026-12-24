@@ -292,6 +292,11 @@ class Jackson3Jackson3JsonCodecTest {
         })).isNull();
         assertThat(codec.deserialize("null", new TypeRef<Map<String, String>>() {
         })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Set<String>>() {
+        })).isNull();
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("[1]", new TypeRef<Map<String, Integer>>() {
+                }));
         UnionFixture unions = codec.deserialize("{\"base_url\":null,\"value\":null}", UnionFixture.class);
         assertThat(unions.baseUrl()).isInstanceOf(IdentityServer.BaseUrl.NoIdentityServer.class);
         assertThat(unions.value()).isInstanceOf(PushValue.NullValue.class);

@@ -18,6 +18,7 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
+import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.presence.Presence;
@@ -146,9 +147,15 @@ class JsonbJsonCodecTest {
         })).containsExactly("x");
         assertThat(codec.deserialize("{\"k\":1}", new TypeRef<Map<String, Integer>>() {
         })).containsEntry("k", 1);
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.Optional<String>>() {
-                }));
+        TypeRef<java.util.Optional<String>> optional = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", optional));
+        assertThat(codec.deserialize("null", new TypeRef<java.util.List<String>>() {
+        })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Map<String, String>>() {
+        })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Set<String>>() {
+        })).isNull();
     }
 
     @Test
@@ -160,7 +167,7 @@ class JsonbJsonCodecTest {
         assertThat(codec.deserialize("true", Boolean.class)).isEqualTo(true);
         assertThat(codec.deserialize("1.5", Double.class)).isEqualTo(1.5d);
         assertThat(codec.deserialize("1.5", Float.class)).isEqualTo(1.5f);
-        assertThat(codec.deserialize("\"ready\"", WireState.class)).isEqualTo(WireState.READY);
+        assertThat(codec.deserialize("\"ready\"", WireState.class).wireValue()).isEqualTo("ready");
         Fixture withExtras = codec.deserialize("{\"display_name\":\"Room\",\"custom\":7,\"nested\":{\"x\":1}}",
                 Fixture.class);
         assertThat(withExtras.displayName()).isEqualTo("Room");
@@ -176,9 +183,30 @@ class JsonbJsonCodecTest {
         Wrapper wrapper = codec.deserialize("{\"name\":\"w\",\"count\":3}", new TypeRef<Wrapper>() {
         });
         assertThat(wrapper).isEqualTo(new Wrapper("w", 3));
+        record GenericWrapper(java.util.List<String> items) {
+        }
+        GenericWrapper generic = codec.deserialize("{\"items\":[\"a\",\"b\"]}", new TypeRef<GenericWrapper>() {
+        });
+        assertThat(generic.items()).containsExactly("a", "b");
         var nested = new java.util.LinkedHashMap<String, Object>();
         nested.put("k", java.util.Arrays.asList(1, true, "s", null));
         assertThat(codec.serialize(Map.of("nested", nested))).isEqualTo("{\"nested\":{\"k\":[1,true,\"s\",null]}}");
+        assertThat(codec.serialize(Map.of("n", new BigDecimal("2.5")))).isEqualTo("{\"n\":2.5}");
+        assertThat(codec.serialize(Map.of("n", 2.5d))).isEqualTo("{\"n\":2.5}");
+        assertThat(codec.serialize(Map.of("o", Map.of("deep", List.of(1L))))).isEqualTo("{\"o\":{\"deep\":[1]}}");
+        assertThat(codec.serialize(Map.of("e", java.time.Duration.ofMillis(123)))).isEqualTo("{\"e\":123}");
+        assertThat(codec.serialize(Map.of("u", java.net.URI.create("https://example.org"))))
+                .isEqualTo("{\"u\":\"https://example.org\"}");
+        assertThat(codec.serialize(Map.of("i", java.time.Instant.parse("2025-01-01T00:00:00Z"))))
+                .isEqualTo("{\"i\":\"2025-01-01T00:00:00Z\"}");
+        assertThat(codec.serialize(Map.of("r", new RoomId("!r:example.org")))).isEqualTo("{\"r\":\"!r:example.org\"}");
+        assertThat(codec.serialize(Map.of("p", Presence.ONLINE))).isEqualTo("{\"p\":\"online\"}");
+        assertThat(codec.serialize(Map.of("arr", new int[] { 1, 2 }))).isEqualTo("{\"arr\":[1,2]}");
+        assertThat(codec.serialize(Map.of("s", "text"))).isEqualTo("{\"s\":\"text\"}");
+        assertThat(codec.serialize(Map.of("b", Boolean.TRUE))).isEqualTo("{\"b\":true}");
+        var withNull = new java.util.LinkedHashMap<String, Object>();
+        withNull.put("z", null);
+        assertThat(codec.serialize(withNull)).isEqualTo("{\"z\":null}");
     }
 
     @Test
@@ -192,9 +220,9 @@ class JsonbJsonCodecTest {
         assertThat(codec.deserialize("{\"displayName\":\"camel\"}", Fixture.class).displayName()).isEqualTo("camel");
         assertThat(codec.deserialize("{\"display_name\":\"snake\",\"custom\":1}", Fixture.class).displayName())
                 .isEqualTo("snake");
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("[1]", new TypeRef<Map<String, Integer>>() {
-                }));
+        TypeRef<Map<String, Integer>> mapOfInt = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[1]", mapOfInt));
     }
 
     @Test

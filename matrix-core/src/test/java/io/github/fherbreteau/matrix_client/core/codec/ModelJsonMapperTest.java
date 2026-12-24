@@ -582,6 +582,8 @@ class ModelJsonMapperTest {
                 .isThrownBy(() -> ModelJsonMapper.fromJsonValue(Map.of(), optionalOfString(), passthrough));
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> ModelJsonMapper.fromJsonValue("x", customType(), passthrough));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelJsonMapper.fromJsonValue("x", parameterizedRecord(), passthrough));
     }
 
     @Test

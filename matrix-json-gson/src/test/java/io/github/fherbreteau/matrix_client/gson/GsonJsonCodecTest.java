@@ -170,15 +170,24 @@ class GsonJsonCodecTest {
                 })).containsExactly(1, 2);
         assertThat(codec.deserialize("[\"a\",\"b\"]", new TypeRef<java.util.Set<String>>() {
         })).containsExactlyInAnyOrder("a", "b");
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.Set<String>>() {
+                }));
         assertThat(codec.deserialize("[\"x\"]", new TypeRef<java.util.Collection<String>>() {
         })).containsExactly("x");
         assertThat(codec.deserialize("[\"x\"]", new TypeRef<Iterable<String>>() {
         })).containsExactly("x");
         assertThat(codec.deserialize("{\"k\":1}", new TypeRef<Map<String, Integer>>() {
         })).containsEntry("k", 1);
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.Optional<String>>() {
-                }));
+        TypeRef<java.util.Optional<String>> optional = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", optional));
+        assertThat(codec.deserialize("null", new TypeRef<java.util.List<String>>() {
+        })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Map<String, String>>() {
+        })).isNull();
+        assertThat(codec.deserialize("null", new TypeRef<java.util.Set<String>>() {
+        })).isNull();
     }
 
     @Test
@@ -188,9 +197,14 @@ class GsonJsonCodecTest {
         Wrapper wrapper = codec.deserialize("{\"name\":\"w\",\"count\":3}", new TypeRef<Wrapper>() {
         });
         assertThat(wrapper).isEqualTo(new Wrapper("w", 3));
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("[1]", new TypeRef<Map<String, Integer>>() {
-                }));
+        record GenericWrapper(java.util.List<String> items) {
+        }
+        GenericWrapper generic = codec.deserialize("{\"items\":[\"a\",\"b\"]}", new TypeRef<GenericWrapper>() {
+        });
+        assertThat(generic.items()).containsExactly("a", "b");
+        TypeRef<Map<String, Integer>> mapOfInt = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[1]", mapOfInt));
     }
 
     @Test
