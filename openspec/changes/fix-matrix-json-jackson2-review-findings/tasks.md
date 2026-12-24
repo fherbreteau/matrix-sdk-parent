@@ -33,3 +33,9 @@
 - [x] 5.3 Build generic arrays with their requested component type and reject unsupported collection and map classes.
 - [x] 5.4 Measure the memory cost of decoding a large response and record the direct typed decoding decision.
 - [x] 5.5 Run `./mvnw clean verify` and validate the change.
+
+## 6. Open Points
+
+- [x] 6.1 Serialize `Instant` record components as epoch milliseconds; keep standalone values as ISO-8601 strings.
+- [x] 6.2 Reject enums without a declared wire value when serializing and decoding.
+- [x] 6.3 Run `./mvnw clean verify` and validate the change.

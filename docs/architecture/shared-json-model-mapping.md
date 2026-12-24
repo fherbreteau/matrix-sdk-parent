@@ -95,6 +95,8 @@ The implementation is complete for all four providers when these checks pass and
 ## Scalar and container targets
 
 - A number is read as milliseconds since the Unix epoch only for an `Instant` record component, including in the containers of that component. A standalone `Instant` target, alone or in a collection, accepts only an ISO-8601 string.
+- Serialization mirrors this rule: an `Instant` inside a record is written as epoch milliseconds, a standalone one as an ISO-8601 string.
+- An enum that does not implement `ProtocolEnumValue` is rejected when serializing and decoding; `toString()` is never a wire value. This includes add-on enums.
 - Integral conversion checks the number of digits before expanding a number, so a huge exponent is rejected at once. Integers of more than 10,000 digits are not supported.
 - Generic arrays are built with the requested component type. The only collection and map classes accepted are `List`, `Set`, `Collection`, `Iterable` and `Map`; an implementation class such as `HashMap` is rejected.
 

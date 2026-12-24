@@ -35,6 +35,10 @@ A JSON codec MUST encode and decode closed-enum protocol values using a stable e
 - **WHEN** a model enum constant has an explicit protocol token different from its Java name or `toString()`
 - **THEN** serialization emits and deserialization accepts that protocol token
 
+#### Scenario: Enum has no declared wire value
+- **WHEN** an enum that declares no wire value is serialized or requested
+- **THEN** the codec fails explicitly in both directions
+
 ### Requirement: Extra-property capture excludes all declared model fields
 A JSON codec MUST treat every declared model wire property as known even when the property is absent from the input object.
 
@@ -71,6 +75,10 @@ A JSON codec MUST limit scalar-record and numeric timestamp special handling to 
 #### Scenario: Numeric timestamp record component
 - **WHEN** a number is decoded into an `Instant` component of a record
 - **THEN** it is read as milliseconds since the Unix epoch, the unit of Matrix timestamps
+
+#### Scenario: Timestamp record component is serialized
+- **WHEN** a record with an `Instant` component, alone or in a container, is serialized
+- **THEN** the timestamp is written as an integer number of milliseconds since the Unix epoch
 
 #### Scenario: Numeric timestamp target has no declared unit
 - **WHEN** a numeric value is decoded for an `Instant` without a schema-defined epoch unit

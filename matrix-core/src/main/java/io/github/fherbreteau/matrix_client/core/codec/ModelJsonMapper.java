@@ -121,20 +121,31 @@ public final class ModelJsonMapper {
 
     /**
      * Converts a supported model value to null, a JSON scalar, an insertion-ordered map, or a list. Record component
-     * names are mapped to Matrix wire names and {@code otherProperties}/{@code other} are flattened.
+     * names are mapped to Matrix wire names and {@code otherProperties}/{@code other} are flattened. An {@link Instant}
+     * inside a record is written as milliseconds since the Unix epoch, the unit of Matrix timestamps; outside a record
+     * it has no declared unit and is written as an ISO-8601 string.
      *
      * @param value value to convert
      * @return a neutral JSON-compatible value
      * @throws IllegalArgumentException if the value cannot be represented as JSON
      */
-    @SuppressWarnings("java:S3011")
     public static Object toJsonValue(Object value) {
+        return toJsonValue(value, false);
+    }
+
+    @SuppressWarnings("java:S3011")
+    private static Object toJsonValue(Object value, boolean inRecord) {
         if (value == null || value instanceof String || value instanceof Boolean || value instanceof Number) {
             return value;
         }
-        if (value instanceof URI || value instanceof Instant || value instanceof UserId || value instanceof RoomId
-                || value instanceof EventId || value instanceof DeviceId || value instanceof RoomAlias
-                || value instanceof RoomIdOrAlias || value instanceof EmailAddress) {
+        if (value instanceof Instant instant) {
+            if (inRecord)
+                return instant.toEpochMilli();
+            return instant.toString();
+        }
+        if (value instanceof URI || value instanceof UserId || value instanceof RoomId || value instanceof EventId
+                || value instanceof DeviceId || value instanceof RoomAlias || value instanceof RoomIdOrAlias
+                || value instanceof EmailAddress) {
             return value.toString();
         }
         if (value instanceof Duration duration) {
@@ -143,8 +154,8 @@ public final class ModelJsonMapper {
         if (value instanceof ProtocolEnumValue enumValue) {
             return enumValue.wireValue();
         }
-        if (value instanceof Enum<?> enumValue) {
-            return enumValue.toString();
+        if (value instanceof Enum<?>) {
+            throw new IllegalArgumentException("Enum declares no wire value: " + value.getClass().getName());
         }
         if (value instanceof Map<?, ?> map) {
             Map<String, Object> result = new LinkedHashMap<>();
@@ -152,19 +163,19 @@ public final class ModelJsonMapper {
                 if (!(key instanceof String)) {
                     throw new IllegalArgumentException("JSON object keys must be strings");
                 }
-                result.put((String) key, toJsonValue(item));
+                result.put((String) key, toJsonValue(item, inRecord));
             });
             return result;
         }
         if (value instanceof Iterable<?> iterable) {
             ArrayList<Object> result = new ArrayList<>();
-            iterable.forEach(item -> result.add(toJsonValue(item)));
+            iterable.forEach(item -> result.add(toJsonValue(item, inRecord)));
             return result;
         }
         if (value.getClass().isArray()) {
             ArrayList<Object> result = new ArrayList<>(Array.getLength(value));
             for (int i = 0; i < Array.getLength(value); i++) {
-                result.add(toJsonValue(Array.get(value, i)));
+                result.add(toJsonValue(Array.get(value, i), inRecord));
             }
             return result;
         }
@@ -208,7 +219,7 @@ public final class ModelJsonMapper {
                 } else {
                     String explicitName = explicitWireName(component.getName());
                     properties.put(explicitName == null ? toWireName(component.getName()) : explicitName,
-                            toJsonValue(componentValue));
+                            toJsonValue(componentValue, true));
                 }
             } catch (ReflectiveOperationException e) {
                 throw new IllegalArgumentException("Could not read record component", e);
@@ -218,7 +229,7 @@ public final class ModelJsonMapper {
             if (!(key instanceof String)) {
                 throw new IllegalArgumentException("JSON object keys must be strings");
             }
-            properties.put((String) key, toJsonValue(item));
+            properties.put((String) key, toJsonValue(item, true));
         });
         return properties;
     }

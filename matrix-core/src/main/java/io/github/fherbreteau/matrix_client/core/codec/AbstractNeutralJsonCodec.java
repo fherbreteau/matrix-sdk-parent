@@ -217,7 +217,7 @@ public abstract class AbstractNeutralJsonCodec implements JsonCodec {
         if (!(value instanceof String text))
             throw new IllegalArgumentException("Expected an enum identifier string");
         for (Object constant : type.getEnumConstants()) {
-            if (((ProtocolEnumValue) constant).wireValue().equals(text))
+            if (constant instanceof ProtocolEnumValue protocolEnum && protocolEnum.wireValue().equals(text))
                 return constant;
         }
         throw new IllegalArgumentException("Unknown enum value");

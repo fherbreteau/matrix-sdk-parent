@@ -19,6 +19,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.Test;
 
+import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
 import io.github.fherbreteau.matrix_client.model.push.PushCondition;
 import io.github.fherbreteau.matrix_client.model.message.TimestampToEventResponse;
@@ -461,6 +462,33 @@ public abstract class JsonCodecContractTest {
         assertThatExceptionOfType(CodecMatrixException.class)
                 .isThrownBy(() -> codec.deserialize("[]", ArrayList.class));
         assertThat(codec.deserialize("[\"a\"]", Set.class)).isInstanceOf(Set.class);
+    }
+
+    @Test
+    void writesTimestampRecordComponentsAsEpochMilliseconds() {
+        JsonCodec codec = codec();
+        TimestampToEventResponse response = new TimestampToEventResponse(new EventId("$a:b"),
+                Instant.ofEpochMilli(1000));
+        assertThat(codec.serialize(response)).isEqualTo("{\"event_id\":\"$a:b\",\"origin_server_ts\":1000}");
+        GenericHolderOfInstant holder = new GenericHolderOfInstant(new GenericBox<>(Instant.ofEpochMilli(1),
+                List.of(Instant.ofEpochMilli(2)), Map.of("k", Instant.ofEpochMilli(3))));
+        String json = codec.serialize(holder);
+        assertThat(json).isEqualTo("{\"box\":{\"items\":[2],\"named\":{\"k\":3},\"value\":1}}");
+        assertThat(codec.deserialize(json, GenericHolderOfInstant.class)).isEqualTo(holder);
+        assertThat(codec.serialize(Instant.EPOCH)).isEqualTo("\"1970-01-01T00:00:00Z\"");
+    }
+
+    @Test
+    void rejectsEnumsWithoutDeclaredWireValueInBothDirections() {
+        JsonCodec codec = codec();
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.serialize(UndeclaredEnum.VALUE));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"VALUE\"", UndeclaredEnum.class));
+    }
+
+    /** An enum which does not declare its wire value. */
+    public enum UndeclaredEnum {
+        VALUE
     }
 
     /** A record declaring a generic record of timestamps. */

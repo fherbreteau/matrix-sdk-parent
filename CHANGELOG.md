@@ -15,6 +15,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🚀 Features
 
+- **JSON codecs**: Timestamps of records are serialized as epoch milliseconds instead of ISO-8601 strings, and enums without a `ProtocolEnumValue` wire value are rejected
 - **JSON codecs**: Fractional or oversized push values in records and huge exponents are now rejected, numbers are read as timestamps only in record components, generic arrays get the requested component type and collection implementation classes are rejected
 - **JSON codecs**: New `AbstractNeutralJsonCodec` base class in `matrix-core` shares the SPI overloads and type binding between the Jackson 2, Jackson 3, Gson and JSON-B codecs
 - **JSON codecs**: Shared strict Canonical JSON mode with negative-zero rejection, explicit `ProtocolEnumValue.wireValue()` enum encoding, declared-property tracking for extra-property capture, exact integral range validation, schema-scoped scalar-record and timestamp conversion, explicit rejection of unsupported parameterized types, and extended shared codec TCK (see `openspec/changes/fix-matrix-json-jackson2-review-findings`)

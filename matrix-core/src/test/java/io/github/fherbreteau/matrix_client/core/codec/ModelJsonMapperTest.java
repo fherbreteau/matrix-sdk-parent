@@ -513,7 +513,7 @@ class ModelJsonMapperTest {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> ModelJsonMapper.toJsonValue(new ThrowingExtrasFixture(Map.of())));
         assertThat(ModelJsonMapper.toJsonValue(Duration.ofMillis(123))).isEqualTo(123L);
-        assertThat(ModelJsonMapper.toJsonValue(TestState.JOINED)).isEqualTo("JOINED");
+        assertThatIllegalArgumentException().isThrownBy(() -> ModelJsonMapper.toJsonValue(TestState.JOINED));
         assertThat(ModelJsonMapper.toJsonValue(new int[] { 1, 2 })).isEqualTo(List.of(1, 2));
         assertThat(ModelJsonMapper.toJsonValue(List.of("one", "two"))).isEqualTo(List.of("one", "two"));
         assertThat(ModelJsonMapper.toJsonValue(Map.of("time", Instant.parse("2024-01-01T00:00:00Z"))))
