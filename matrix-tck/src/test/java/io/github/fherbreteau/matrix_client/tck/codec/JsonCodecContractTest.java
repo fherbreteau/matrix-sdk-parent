@@ -297,6 +297,36 @@ public abstract class JsonCodecContractTest {
     }
 
     @Test
+    void decodesGenericRecordsWithTheirTypeArguments() {
+        JsonCodec codec = codec();
+
+        GenericBox<Integer> simple = codec.deserialize("{\"value\":1,\"items\":[2],\"named\":{\"a\":3}}",
+                new TypeRef<GenericBox<Integer>>() {
+                });
+        assertThat(simple).isEqualTo(new GenericBox<>(1, List.of(2), Map.of("a", 3)));
+
+        GenericBox<GenericBox<UserId>> nested = codec.deserialize("{\"value\":{\"value\":\"@a:example.org\"}}",
+                new TypeRef<GenericBox<GenericBox<UserId>>>() {
+                });
+        assertThat(nested.value().value()).isEqualTo(new UserId("@a:example.org"));
+
+        GenericHolder holder = codec.deserialize("{\"box\":{\"value\":true}}", GenericHolder.class);
+        assertThat(holder.box().value()).isTrue();
+    }
+
+    @Test
+    void rejectsValuesWhichDoNotMatchTheTypeArgumentsOfGenericRecords() {
+        JsonCodec codec = codec();
+        TypeRef<GenericBox<Integer>> type = new TypeRef<>() {
+        };
+
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("{\"value\":\"x\"}", type));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("{\"items\":[\"x\"]}", type));
+    }
+
+    @Test
     void boxedBooleanAcceptsJsonNullAndTrueFalseButRejectsOtherKinds() {
         JsonCodec codec = codec();
         assertThat(codec.deserialize("null", Boolean.class)).isNull();
@@ -365,6 +395,14 @@ public abstract class JsonCodecContractTest {
                 number -> assertThat(number.intValue()).isEqualTo(1));
         assertThat(list.get(1)).isNull();
         assertThat(catchThrowableOfType(UnsupportedOperationException.class, () -> list.add(2))).isNotNull();
+    }
+
+    /** A generic record, standing for the types declared by applications and add-ons. */
+    public record GenericBox<T>(T value, List<T> items, Map<String, T> named) {
+    }
+
+    /** A record declaring a generic record with a fixed type argument. */
+    public record GenericHolder(GenericBox<Boolean> box) {
     }
 
     /** A one-component record that is not an SDK identifier: scalar decoding must not construct it. */
