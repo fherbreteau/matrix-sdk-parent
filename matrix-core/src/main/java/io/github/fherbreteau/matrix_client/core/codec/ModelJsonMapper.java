@@ -5,6 +5,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
 import java.lang.reflect.GenericArrayType;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -230,14 +231,21 @@ public final class ModelJsonMapper {
      */
     public static Object fromJsonRecord(Map<?, ?> source, Class<?> recordType,
             BiFunction<Object, Type, Object> fallback) {
+        return fromJsonRecord(source, recordType, Map.of(), fallback);
+    }
+
+    private static Object fromJsonRecord(Map<?, ?> source, Class<?> recordType, Map<TypeVariable<?>, Type> bindings,
+            BiFunction<Object, Type, Object> fallback) {
         RecordComponent[] components = recordType.getRecordComponents();
         Class<?>[] constructorTypes = new Class<?>[components.length];
         Object[] arguments = new Object[components.length];
+        Type[] componentTypes = new Type[components.length];
         Set<String> consumed = declaredWireNames(components);
         List<Integer> extrasIndexes = new ArrayList<>();
         for (int index = 0; index < components.length; index++) {
             RecordComponent component = components[index];
             constructorTypes[index] = component.getType();
+            componentTypes[index] = GenericTypes.resolve(component.getGenericType(), bindings);
             if (isExtras(component.getName())) {
                 extrasIndexes.add(index);
                 continue;
@@ -273,13 +281,13 @@ public final class ModelJsonMapper {
                 raw = normalizeField(component.getName(), raw);
                 boolean explicitNull = (source.containsKey(wireName) && source.get(wireName) == null)
                         || (source.containsKey(component.getName()) && source.get(component.getName()) == null);
-                arguments[index] = explicitNull ? fallback.apply(ExplicitNull.INSTANCE, component.getGenericType())
-                        : fallback.apply(raw, component.getGenericType());
-                if (!explicitNull && requiresImmutableCopy(component.getGenericType()))
+                arguments[index] = explicitNull ? fallback.apply(ExplicitNull.INSTANCE, componentTypes[index])
+                        : fallback.apply(raw, componentTypes[index]);
+                if (!explicitNull && requiresImmutableCopy(componentTypes[index]))
                     arguments[index] = immutableCopy(arguments[index]);
             }
         }
-        assignExtras(source, components, arguments, extrasIndexes, consumed, fallback);
+        assignExtras(source, componentTypes, arguments, extrasIndexes, consumed, fallback);
         return invokeConstructor(recordType, constructorTypes, arguments);
     }
 
@@ -294,8 +302,11 @@ public final class ModelJsonMapper {
     public static Object fromJsonValue(Object value, Type type, BiFunction<Object, Type, Object> fallback) {
         if (isExplicitNull(value))
             return fallback.apply(value, type);
-        if (value == null)
+        if (value == null) {
+            if (type == boolean.class)
+                throw new IllegalArgumentException("JSON null is not a valid primitive boolean");
             return null;
+        }
         if (type instanceof Class<?> targetClass)
             return fromJsonClass(value, targetClass, fallback);
         if (type instanceof ParameterizedType parameterized)
@@ -422,7 +433,8 @@ public final class ModelJsonMapper {
         if (raw == Map.class)
             return fromJsonMap(value, arguments, fallback);
         if (raw instanceof Class<?> rawClass && rawClass.isRecord())
-            return fromJsonRecord(asMap(value), rawClass, fallback);
+            return fromJsonRecord(asMap(value), rawClass, GenericTypes.bindings(rawClass, parameterized),
+                    (field, fieldType) -> fromJsonRecordField(field, fieldType, fallback));
         throw new IllegalArgumentException("Unsupported parameterized target type: " + parameterized.getTypeName());
     }
 
@@ -488,6 +500,8 @@ public final class ModelJsonMapper {
         if (targetClass == boolean.class || targetClass == Boolean.class) {
             if (value instanceof Boolean)
                 return value;
+            if (value == null && targetClass == Boolean.class)
+                return null;
             throw new IllegalArgumentException("Expected a boolean");
         }
         if (isIntegerType(targetClass))
@@ -635,7 +649,7 @@ public final class ModelJsonMapper {
         return value;
     }
 
-    private static void assignExtras(Map<?, ?> source, RecordComponent[] components, Object[] arguments,
+    private static void assignExtras(Map<?, ?> source, Type[] componentTypes, Object[] arguments,
             List<Integer> extraIndexes, Set<String> consumed, BiFunction<Object, Type, Object> fallback) {
         if (extraIndexes.isEmpty())
             return;
@@ -645,7 +659,7 @@ public final class ModelJsonMapper {
                 extras.put(text, item);
         });
         for (Integer index : extraIndexes) {
-            Type generic = components[index].getGenericType();
+            Type generic = componentTypes[index];
             if (generic instanceof ParameterizedType parameterized
                     && parameterized.getActualTypeArguments()[1] != Object.class) {
                 Map<String, Object> typedExtras = new LinkedHashMap<>();

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.net.URI;
+import java.time.Duration;
 import java.time.Instant;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -18,10 +19,14 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
+import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
+import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
+import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
 import io.github.fherbreteau.matrix_client.model.presence.Presence;
+import io.github.fherbreteau.matrix_client.model.push.PushValue;
 
 class JsonbJsonCodecTest {
 
@@ -242,7 +247,7 @@ class JsonbJsonCodecTest {
         }
         GenericNullBox<String> nullBox = codec.deserialize("{\"text\":null}", new TypeRef<GenericNullBox<String>>() {
         });
-        assertThat(nullBox.text()).isEqualTo("INSTANCE");
+        assertThat(nullBox.text()).isNull();
     }
 
     @Test
@@ -297,5 +302,90 @@ class JsonbJsonCodecTest {
         deep.put("map", Map.of("inner", "v"));
         assertThat(codec.serialize(deep)).isEqualTo("{\"bool\":true,\"list\":[\"a\",1,false],\"map\":{\"inner\":\"v\"},"
                 + "\"nil\":null,\"num\":42,\"str\":\"s\"}");
+    }
+
+    @Test
+    void coversScalarTargetsNullsAndSpecialUnions() {
+        assertThat(codec.deserialize("null", PushValue.class)).isInstanceOf(PushValue.NullValue.class);
+        assertThat(codec.deserialize("null", IdentityServer.BaseUrl.class))
+                .isInstanceOf(IdentityServer.BaseUrl.NoIdentityServer.class);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("null", boolean.class));
+        assertThat(codec.deserialize("null", Boolean.class)).isNull();
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"true\"", Boolean.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("1", Boolean.class));
+        assertThat(codec.deserialize("\"https://is.example\"", IdentityServer.BaseUrl.class))
+                .isInstanceOf(IdentityServer.BaseUrl.Url.class);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"\"", RoomAlias.class));
+        assertThat(codec.deserialize("1", CallVersion.class)).isEqualTo(new CallVersion.IntegerVersion(1));
+        assertThat(codec.deserialize("\"v1\"", CallVersion.class)).isEqualTo(new CallVersion.StringVersion("v1"));
+        assertThat(codec.deserialize("\"text\"", PushValue.class)).isInstanceOf(PushValue.StringValue.class);
+        assertThat(codec.deserialize("true", PushValue.class)).isInstanceOf(PushValue.BooleanValue.class);
+        assertThat(codec.deserialize("false", PushValue.class)).isInstanceOf(PushValue.BooleanValue.class);
+        assertThat(codec.deserialize("7", PushValue.class)).isInstanceOf(PushValue.IntegerValue.class);
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("{}", PushValue.class));
+    }
+
+    @Test
+    void coversTemporalNumericAndArrayTargets() {
+        assertThat(codec.deserialize("1704067200000", Instant.class)).isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
+        assertThat(codec.deserialize("\"2024-01-01T00:00:00Z\"", Instant.class))
+                .isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
+        assertThat(codec.deserialize("123", Duration.class)).isEqualTo(Duration.ofMillis(123));
+        assertThat(codec.deserialize("\"PT1.5S\"", Duration.class)).isEqualTo(Duration.ofMillis(1500));
+        assertThat(codec.deserialize("\"https://example.org\"", URI.class))
+                .isEqualTo(URI.create("https://example.org"));
+        assertThat(codec.deserialize("5", java.lang.Byte.class)).isEqualTo((byte) 5);
+        assertThat(codec.deserialize("5", java.lang.Short.class)).isEqualTo((short) 5);
+        assertThat(codec.deserialize("1.25", BigDecimal.class)).isEqualByComparingTo("1.25");
+        assertThat(codec.deserialize("1", BigInteger.class)).isEqualTo(BigInteger.ONE);
+        assertThat(codec.deserialize("1.5", Float.class)).isEqualTo(1.5f);
+        assertThat(codec.deserialize("[\"a\",\"b\"]", String[].class)).containsExactly("a", "b");
+    }
+
+    @Test
+    void rejectsMismatchedTargets() {
+        TypeRef<List<String>> list = new TypeRef<>() {
+        };
+        TypeRef<Map<String, String>> map = new TypeRef<>() {
+        };
+        TypeRef<java.util.Set<String>> set = new TypeRef<>() {
+        };
+        TypeRef<java.util.Optional<String>> optional = new TypeRef<>() {
+        };
+        TypeRef<java.util.Queue<String>> queue = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"value\"", Fixture.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", String.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("1", URI.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"x\"", Instant.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"x\"", Duration.class));
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("\"x\"", java.lang.Integer.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", list));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[]", map));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", set));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", optional));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("\"x\"", queue));
+    }
+
+    @Test
+    void coversSealedAndRecordObjectTargets() {
+        record SealedHolder(PushValue value) {
+        }
+        SealedHolder holder = codec.deserialize("{\"value\":\"text\"}", SealedHolder.class);
+        assertThat(holder.value()).isInstanceOf(PushValue.StringValue.class);
+        record NestedRecord(String name, List<Integer> counts) {
+        }
+        NestedRecord nested = codec.deserialize("{\"name\":\"n\",\"counts\":[1,2]}", NestedRecord.class);
+        assertThat(nested.counts()).containsExactly(1, 2);
+        Map<String, Object> raw = codec.deserialize("{\"a\":[1,true,null]}", Map.class);
+        assertThat(raw.get("a")).isInstanceOf(List.class);
     }
 }

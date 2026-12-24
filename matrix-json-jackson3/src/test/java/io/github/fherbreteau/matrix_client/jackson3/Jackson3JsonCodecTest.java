@@ -477,4 +477,9 @@ class Jackson3Jackson3JsonCodecTest {
         assertThat(codec.deserialize("\"@alice:example.org\"", UserId.class))
                 .isEqualTo(new UserId("@alice:example.org"));
     }
+
+    @Test
+    void rejectsAnEmptyDocument() {
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("", Object.class));
+    }
 }

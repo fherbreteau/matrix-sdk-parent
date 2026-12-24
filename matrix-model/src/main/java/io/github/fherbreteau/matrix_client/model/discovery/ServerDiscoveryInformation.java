@@ -26,15 +26,14 @@ public record ServerDiscoveryInformation(HomeServerInfo homeServer, IdentityServ
      * @param homeServer     the homeserver to use
      * @param identityServer the identity server to use
      * @param other          the other properties of the document; {@code null} is replaced by an empty map, and the map
-     *                           is copied
-     * @throws NullPointerException if {@code homeServer} is {@code null}, or if {@code other} contains a {@code null}
-     *                                  key or value
+     *                           is recursively copied into an immutable map
+     * @throws NullPointerException if {@code homeServer} is {@code null}
      */
     public ServerDiscoveryInformation {
         other = ModelValues.immutableValue(other);
 
         requireNonNull(homeServer);
-        other = other != null ? Map.copyOf(other) : Map.of();
+        other = other != null ? ModelValues.immutableValue(other) : Map.of();
     }
 
     /**
