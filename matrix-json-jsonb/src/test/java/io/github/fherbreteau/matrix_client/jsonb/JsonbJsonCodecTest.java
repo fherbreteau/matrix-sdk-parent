@@ -164,7 +164,7 @@ class JsonbJsonCodecTest {
                 .isEqualTo(new UserId("@alice:example.org"));
         assertThat(codec.deserialize("42", Integer.class)).isEqualTo(42);
         assertThat(codec.deserialize("42", Long.class)).isEqualTo(42L);
-        assertThat(codec.deserialize("true", Boolean.class)).isEqualTo(true);
+        assertThat(codec.deserialize("true", Boolean.class)).isTrue();
         assertThat(codec.deserialize("1.5", Double.class)).isEqualTo(1.5d);
         assertThat(codec.deserialize("1.5", Float.class)).isEqualTo(1.5f);
         assertThat(codec.deserialize("\"ready\"", WireState.class).wireValue()).isEqualTo("ready");
@@ -213,8 +213,8 @@ class JsonbJsonCodecTest {
     void coversNullNodePrimitiveFallbackAndRecordFieldLookupBranches() {
         assertThat(codec.deserialize("null", Object.class)).isNull();
         assertThat(codec.deserialize("null", String.class)).isNull();
-        assertThat(codec.deserialize("false", Boolean.class)).isEqualTo(false);
-        assertThat(codec.deserialize("false", boolean.class)).isEqualTo(false);
+        assertThat(codec.deserialize("false", Boolean.class)).isFalse();
+        assertThat(codec.deserialize("false", boolean.class)).isFalse();
         assertThat(codec.deserialize("42", int.class)).isEqualTo(42);
         assertThat(codec.deserialize("42", long.class)).isEqualTo(42L);
         assertThat(codec.deserialize("{\"displayName\":\"camel\"}", Fixture.class).displayName()).isEqualTo("camel");

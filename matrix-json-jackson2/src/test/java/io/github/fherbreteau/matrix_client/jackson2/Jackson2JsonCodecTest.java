@@ -345,8 +345,9 @@ class Jackson2JsonCodecTest {
 
     @Test
     void supportsClassTokensAndJsonNull() {
+        TypeRef<SimpleRecord> simpleRecord = TypeRef.of(SimpleRecord.class);
         assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("\"value\"", TypeRef.of(SimpleRecord.class)));
+                .isThrownBy(() -> codec.deserialize("\"value\"", simpleRecord));
         assertThat(codec.deserialize("\"@alice:example.org\"", UserId.class))
                 .isEqualTo(new UserId("@alice:example.org"));
         assertThatExceptionOfType(CodecMatrixException.class)
@@ -362,9 +363,9 @@ class Jackson2JsonCodecTest {
         })).isNull();
         assertThat(codec.deserialize("null", new TypeRef<java.util.Set<String>>() {
         })).isNull();
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("[1]", new TypeRef<Map<String, Integer>>() {
-                }));
+        TypeRef<Map<String, Integer>> mapOfInt = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("[1]", mapOfInt));
         UnionFixture unions = codec.deserialize("{\"base_url\":null,\"value\":null}", UnionFixture.class);
         assertThat(unions.baseUrl()).isInstanceOf(IdentityServer.BaseUrl.NoIdentityServer.class);
         assertThat(unions.value()).isInstanceOf(PushValue.NullValue.class);

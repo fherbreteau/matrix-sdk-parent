@@ -170,9 +170,9 @@ class GsonJsonCodecTest {
                 })).containsExactly(1, 2);
         assertThat(codec.deserialize("[\"a\",\"b\"]", new TypeRef<java.util.Set<String>>() {
         })).containsExactlyInAnyOrder("a", "b");
-        assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec.deserialize("{}", new TypeRef<java.util.Set<String>>() {
-                }));
+        TypeRef<java.util.Set<String>> setOfString = new TypeRef<>() {
+        };
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("{}", setOfString));
         assertThat(codec.deserialize("[\"x\"]", new TypeRef<java.util.Collection<String>>() {
         })).containsExactly("x");
         assertThat(codec.deserialize("[\"x\"]", new TypeRef<Iterable<String>>() {
