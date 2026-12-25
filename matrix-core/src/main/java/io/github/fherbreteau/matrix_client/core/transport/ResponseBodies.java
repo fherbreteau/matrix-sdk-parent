@@ -28,6 +28,7 @@ public final class ResponseBodies {
      * @param bytes      received bytes, or {@code null} if the client library reports no body
      * @return the body to expose in {@link Response#binaryBody()}
      */
+    @SuppressWarnings("java:S1168") // null means an absent body, which differs from an empty one
     public static byte[] binary(int statusCode, byte[] bytes) {
         if (statusCode < 200 || statusCode == 204 || statusCode == 304) {
             return null;

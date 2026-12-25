@@ -210,12 +210,9 @@ class JdkHttpTransportStreamingTest {
                 while (true) {
                     output.write(new byte[8192]);
                     output.flush();
-                    Thread.sleep(10);
                 }
             } catch (IOException e) {
                 disconnected.countDown();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
             }
         });
         try (JdkHttpTransport transport = new JdkHttpTransport()) {

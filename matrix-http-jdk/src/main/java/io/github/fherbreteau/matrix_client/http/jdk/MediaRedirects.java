@@ -13,6 +13,7 @@ import java.util.regex.Pattern;
 final class MediaRedirects {
 
     private static final int MAX_HOPS = 5;
+    private static final String HTTPS = "https";
     private static final Set<Integer> STATUSES = Set.of(301, 302, 303, 307, 308);
     private static final Set<String> CREDENTIALS = Set.of("authorization", "cookie", "proxy-authorization");
     private static final Pattern MEDIA_PATH = Pattern
@@ -43,9 +44,9 @@ final class MediaRedirects {
             return Optional.empty();
         }
         String scheme = target.getScheme();
-        boolean secure = "https".equalsIgnoreCase(scheme);
+        boolean secure = HTTPS.equalsIgnoreCase(scheme);
         if (target.getHost() == null || (!secure && !"http".equalsIgnoreCase(scheme))
-                || (!secure && "https".equalsIgnoreCase(source.getScheme()))) {
+                || (!secure && HTTPS.equalsIgnoreCase(source.getScheme()))) {
             return Optional.empty();
         }
         return Optional.of(target);
@@ -69,6 +70,6 @@ final class MediaRedirects {
         if (uri.getPort() != -1) {
             return uri.getPort();
         }
-        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+        return HTTPS.equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
     }
 }
