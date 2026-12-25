@@ -349,4 +349,27 @@ class OkHttpTransportTest {
             }
         }
     }
+
+    @Test
+    void followsMediaRedirects() throws Exception {
+        try (MockWebServer server = new MockWebServer(); OkHttpTransport transport = new OkHttpTransport()) {
+            for (int i = 0; i < 4; i++) {
+                server.enqueue(new MockResponse().setResponseCode(307).addHeader("Location", "/target"));
+                server.enqueue(new MockResponse().setBody("done"));
+            }
+            URI media = server.url("/_matrix/client/v1/media/download/example.org/id").uri();
+            Request request = new Request(Method.GET, media, Map.of("Authorization", "Bearer secret"), null);
+            StreamingRequest streaming = new StreamingRequest(Method.GET, media, Map.of(), null, -1);
+
+            assertThat(transport.execute(request).body()).isEqualTo("done");
+            assertThat(transport.executeAsync(request).get(10, TimeUnit.SECONDS).body()).isEqualTo("done");
+            try (StreamingResponse response = transport.executeStreaming(streaming)) {
+                assertThat(response.statusCode()).isEqualTo(200);
+            }
+            try (StreamingResponse response = transport.executeStreamingAsync(streaming).get(10, TimeUnit.SECONDS)) {
+                assertThat(response.statusCode()).isEqualTo(200);
+            }
+            assertThat(server.getRequestCount()).isEqualTo(8);
+        }
+    }
 }

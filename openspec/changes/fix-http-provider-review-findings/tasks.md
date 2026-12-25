@@ -30,3 +30,9 @@
 - [x] 5.1 Move the duplicated streamed response wrapper of Apache and OkHttp to `matrix-core` as `transport.ResponseBodyStream`, with its own tests.
 - [x] 5.2 Cover the provider failure and cancellation paths in the Apache and OkHttp modules, and remove unreachable code.
 - [x] 5.3 Fix the duplicated literal and the multi-invocation test lambda reported by SonarCloud.
+
+## 6. Verification Findings and Redirects
+
+- [x] 6.1 Add shared contract tests proving a streamed upload is not buffered and can be cancelled midway.
+- [x] 6.2 Move the redirect policy to `matrix-core` as `transport.MediaRedirects` and use it in the three providers, including cancellation of a followed hop.
+- [x] 6.3 Add shared contract tests for followed, refused and credential-stripped redirects, and update the transport documentation.

@@ -14,7 +14,7 @@ See [proposal.md](proposal.md) for motivation. Apache and OkHttp currently buffe
 **Non-Goals:**
 - Change Matrix JSON encoding from UTF-8.
 - Add another HTTP client dependency or change the transport provider selection model.
-- Implement general redirect policy here; that remains in the dedicated JDK/transport plan.
+- Follow redirects outside the media endpoints. `/login/sso/redirect` answers for a user agent and is returned to the caller.
 
 ## Decisions
 
@@ -24,11 +24,12 @@ See [proposal.md](proposal.md) for motivation. Apache and OkHttp currently buffe
 4. **Use one charset policy across providers.** Matrix JSON stays UTF-8. For other textual media types, use a valid declared charset; preserve raw bytes in buffered mode. If a charset is absent or invalid, decode the text convenience value as UTF-8.
 5. **Keep the existing buffered APIs during migration.** Streaming is an explicit separate API and does not change resource ownership of existing buffered responses.
 6. **Share the streamed response wrapper through `matrix-core`.** Apache and OkHttp need the same rules (abort on early close, immediate zero-length reads), so they live in a public `transport.ResponseBodyStream` next to `ResponseBodies`, where any provider can reuse them. It is an additive API.
+7. **Share one redirect policy through `matrix-core`.** The specification lets a client be redirected (307, 308) on [media download and thumbnail](https://spec.matrix.org/v1.19/client-server-api/#content-repository). The policy already implemented by the JDK provider (`GET` on those paths, statuses 301, 302, 303, 307 and 308, five hops, no `https` to `http`, credentials dropped when the origin changes) moves to a public `transport.MediaRedirects`, used by the three providers, buffered and streaming, synchronous and asynchronous. Cancellation reaches the hop in flight. An injected client configured to follow redirects applies its own rules.
 
 ## Risks / Trade-offs
 
 - [Streaming responses can leak connections if not closed] → Document caller ownership and add cleanup tests for normal consumption, exceptions, and cancellation.
-- [Apache async API behavior differs from synchronous client behavior] → Add local server tests for headers, status, errors, completion and cancellation; do not bridge to blocking calls.
+- [Apache async API behavior differs from synchronous client behavior] → Add local server tests for headers, status, errors, completion and cancellation; buffered calls of an asynchronous client never bridge to blocking calls (the classic-only and streaming paths do, on virtual threads, as decision 2 states).
 - [Injected-client ownership changes the current provider contract] → Apply the same ownership transfer rule to JDK, Apache, and OkHttp, document it prominently, and add tests proving both transport-close and MatrixClient-close boundaries.
 
 ## Migration Plan

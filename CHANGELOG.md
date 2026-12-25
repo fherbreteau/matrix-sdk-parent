@@ -16,6 +16,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🚀 Features
 
+- **HTTP transports**: Media download and thumbnail redirects are followed by the Apache HttpClient 5 and OkHttp providers too, with the policy shared as `MediaRedirects` in `matrix-core`
 - **HTTP transports**: Streaming, resource release on close and native asynchronous calls in the Apache HttpClient 5 and OkHttp providers, with a new `Apache5HttpTransport(CloseableHttpClient, CloseableHttpAsyncClient)` constructor and `ResponseBodyStream` helper in `matrix-core`
 - **HTTP transports**: Optional streaming of request and response bodies (JDK provider), safe media redirects and request cancellation in the JDK provider, shared charset rules, and `null` binary body for statuses that forbid one
 - **JSON codecs**: Timestamps of records are serialized as epoch milliseconds instead of ISO-8601 strings, and enums without a `ProtocolEnumValue` wire value are rejected

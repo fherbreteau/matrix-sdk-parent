@@ -7,10 +7,12 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.SequenceInputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -279,6 +281,108 @@ abstract class StreamingTransportContractTest {
             client.close();
 
             assertThat(transport.execute(buffered("/ok")).body()).isEqualTo("ok");
+        }
+    }
+
+    @Test
+    void uploadsWithoutBufferingTheWholeBody() throws Exception {
+        CountDownLatch firstChunkReceived = new CountDownLatch(1);
+        server.createContext("/upload", exchange -> {
+            InputStream body = exchange.getRequestBody();
+            body.readNBytes(CHUNK / 2);
+            firstChunkReceived.countDown();
+            body.transferTo(OutputStream.nullOutputStream());
+            reply(exchange, 200, "ok");
+        });
+        try (Transport transport = createTransport()) {
+            for (long length : new long[] { 2L * CHUNK, -1 }) {
+                // The second half is only produced once the server has the first one
+                InputStream body = new SequenceInputStream(new ByteArrayInputStream(new byte[CHUNK]),
+                        gated(firstChunkReceived, CHUNK));
+                try (body;
+                        StreamingResponse response = transport.executeStreaming(
+                                new StreamingRequest(Method.POST, url("/upload"), Map.of(), body, length))) {
+                    assertThat(response.statusCode()).isEqualTo(200);
+                }
+            }
+        }
+    }
+
+    @Test
+    void cancellingAnUploadReachesTheServer() throws Exception {
+        CountDownLatch receiving = new CountDownLatch(1);
+        CountDownLatch disconnected = new CountDownLatch(1);
+        server.createContext("/upload", exchange -> {
+            try {
+                InputStream body = exchange.getRequestBody();
+                body.readNBytes(1024);
+                receiving.countDown();
+                body.transferTo(OutputStream.nullOutputStream());
+            } finally {
+                // The body never ends, so reading stops only when the client abandons it
+                disconnected.countDown();
+            }
+        });
+        InputStream endlessBody = new InputStream() {
+            @Override
+            public int read() {
+                return 0;
+            }
+
+            @Override
+            public int read(byte[] buffer, int offset, int count) {
+                // Paced: an abortive close while data is in flight may never reach the peer (see the contract doc)
+                try {
+                    Thread.sleep(1);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return Math.min(count, 1024);
+            }
+        };
+        try (Transport transport = createTransport()) {
+            CompletableFuture<StreamingResponse> future = transport.executeStreamingAsync(
+                    new StreamingRequest(Method.POST, url("/upload"), Map.of(), endlessBody, -1));
+            assertThat(receiving.await(10, TimeUnit.SECONDS)).isTrue();
+
+            assertThat(future.cancel(true)).isTrue();
+
+            assertThat(disconnected.await(10, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    /** Zeros produced once the latch opens; only reads are overridden, so no transfer shortcut skips the gate. */
+    private static InputStream gated(CountDownLatch gate, int size) {
+        return new InputStream() {
+            private int remaining = size;
+
+            @Override
+            public int read() {
+                byte[] single = new byte[1];
+                return read(single, 0, 1) < 0 ? -1 : 0;
+            }
+
+            @Override
+            public int read(byte[] buffer, int offset, int count) {
+                awaitUpload(gate);
+                if (remaining == 0) {
+                    return -1;
+                }
+                int produced = Math.min(count, remaining);
+                Arrays.fill(buffer, offset, offset + produced, (byte) 0);
+                remaining -= produced;
+                return produced;
+            }
+        };
+    }
+
+    private static void awaitUpload(CountDownLatch received) {
+        try {
+            if (!received.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("The body was not sent while it was produced");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

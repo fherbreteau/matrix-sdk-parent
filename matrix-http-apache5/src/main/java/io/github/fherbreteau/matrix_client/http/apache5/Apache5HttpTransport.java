@@ -1,5 +1,8 @@
 package io.github.fherbreteau.matrix_client.http.apache5;
 
+import java.net.URISyntaxException;
+import java.util.Optional;
+import io.github.fherbreteau.matrix_client.core.transport.MediaRedirects;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
@@ -57,6 +60,10 @@ import io.github.fherbreteau.matrix_client.core.transport.Transport;
  * <p>
  * Buffered asynchronous calls use the asynchronous client when the transport has one. Otherwise, and for streaming
  * calls, the classic client runs on virtual threads owned by the transport.
+ *
+ * <p>
+ * Redirects are followed for media downloads and thumbnails only, as described by {@link MediaRedirects}. An injected
+ * client configured to follow redirects itself applies its own rules instead.
  *
  * <p>
  * This SDK transport implementation has no direct Matrix specification counterpart.
@@ -127,7 +134,7 @@ public final class Apache5HttpTransport implements Transport {
     @Override
     public CompletableFuture<Response> executeAsync(Request request) {
         if (asyncClient != null) {
-            return sendAsync(toSimpleRequest(request));
+            return sendAsync(request);
         }
         HttpUriRequestBase apacheRequest = toApacheRequest(request);
         return onVirtualThread(apacheRequest, () -> send(apacheRequest), response -> {
@@ -151,7 +158,7 @@ public final class Apache5HttpTransport implements Transport {
     }
 
     private Response send(HttpUriRequestBase apacheRequest) {
-        try (var apacheResponse = client.execute(apacheRequest)) {
+        try (var apacheResponse = executeFollowingRedirects(apacheRequest)) {
             HttpEntity entity = apacheResponse.getEntity();
             return toSdkResponse(apacheResponse,
                     entity == null ? null : EntityUtils.toByteArray(entity, Integer.MAX_VALUE));
@@ -163,7 +170,7 @@ public final class Apache5HttpTransport implements Transport {
     private StreamingResponse open(HttpUriRequestBase apacheRequest) {
         ClassicHttpResponse response = null;
         try {
-            response = client.executeOpen(null, apacheRequest, null);
+            response = executeFollowingRedirects(apacheRequest);
             HttpEntity entity = response.getEntity();
             InputStream body = entity == null ? InputStream.nullInputStream() : entity.getContent();
             return new StreamingResponse(response.getCode(), toHeaders(response.getHeaders()),
@@ -173,6 +180,45 @@ public final class Apache5HttpTransport implements Transport {
             closeAfterFailure(response, e);
             throw new TransportMatrixException(HTTP_COMMUNICATION_FAILED, e);
         }
+    }
+
+    /**
+     * Sends the request, retargeting it at each followed redirect so that cancelling it always reaches the hop in
+     * flight.
+     */
+    private ClassicHttpResponse executeFollowingRedirects(HttpUriRequestBase apacheRequest) throws IOException {
+        for (int hop = 0;; hop++) {
+            ClassicHttpResponse response = client.executeOpen(null, apacheRequest, null);
+            // A request with a body is not resent
+            URI url = apacheRequest.getEntity() == null ? requestUri(apacheRequest) : null;
+            Optional<URI> target = url == null ? Optional.empty()
+                    : redirectTarget(Method.valueOf(apacheRequest.getMethod()), url, response, hop);
+            if (target.isEmpty()) {
+                return response;
+            }
+            EntityUtils.consume(response.getEntity());
+            response.close();
+            for (Header header : apacheRequest.getHeaders()) {
+                if (!MediaRedirects.forwards(header.getName(), url, target.get())) {
+                    apacheRequest.removeHeader(header);
+                }
+            }
+            apacheRequest.setUri(target.get());
+        }
+    }
+
+    private URI requestUri(HttpUriRequestBase apacheRequest) throws IOException {
+        try {
+            return apacheRequest.getUri();
+        } catch (URISyntaxException e) {
+            throw new IOException(e);
+        }
+    }
+
+    private Optional<URI> redirectTarget(Method method, URI url, HttpResponse response, int hop) {
+        Header location = response.getFirstHeader("Location");
+        return MediaRedirects.target(method, url, response.getCode(), location == null ? null : location.getValue(),
+                hop);
     }
 
     private void closeAfterFailure(ClassicHttpResponse response, IOException failure) {
@@ -185,16 +231,27 @@ public final class Apache5HttpTransport implements Transport {
         }
     }
 
-    private CompletableFuture<Response> sendAsync(SimpleHttpRequest request) {
+    private CompletableFuture<Response> sendAsync(Request request) {
         AtomicReference<Future<?>> inFlight = new AtomicReference<>();
         // Set before the future is returned, so before it can be cancelled
         CompletableFuture<Response> result = cancellable(() -> inFlight.get().cancel(true));
+        sendHop(request, 0, inFlight, result);
+        return result;
+    }
+
+    private void sendHop(Request request, int hop, AtomicReference<Future<?>> inFlight,
+            CompletableFuture<Response> result) {
         FutureCallback<SimpleHttpResponse> callback = new FutureCallback<>() {
             @Override
             public void completed(SimpleHttpResponse response) {
                 dispatch(() -> {
                     try {
-                        result.complete(toSdkResponse(response, response.getBodyBytes()));
+                        Optional<Request> redirect = redirect(request, response, hop);
+                        if (redirect.isPresent()) {
+                            sendHop(redirect.get(), hop + 1, inFlight, result);
+                        } else {
+                            result.complete(toSdkResponse(response, response.getBodyBytes()));
+                        }
                     } catch (RuntimeException e) {
                         result.completeExceptionally(e);
                     }
@@ -213,11 +270,32 @@ public final class Apache5HttpTransport implements Transport {
             }
         };
         try {
-            inFlight.set(asyncClient.execute(request, callback));
+            inFlight.set(asyncClient.execute(toSimpleRequest(request), callback));
+        } catch (IllegalArgumentException e) {
+            // An invalid request of the caller is reported synchronously, like the other providers
+            if (hop == 0) {
+                throw e;
+            }
+            result.completeExceptionally(toTransportFailure(e));
         } catch (RuntimeException e) {
             result.completeExceptionally(toTransportFailure(e));
         }
-        return result;
+        // cancel() may have run before the new hop was published
+        if (hop > 0 && result.isCancelled()) {
+            inFlight.get().cancel(true);
+        }
+    }
+
+    private Optional<Request> redirect(Request request, HttpResponse response, int hop) {
+        // A request with a body is not resent
+        if (request.body() != null || request.binaryBody() != null) {
+            return Optional.empty();
+        }
+        return redirectTarget(request.method(), request.url(), response, hop).map(target -> {
+            Map<String, String> headers = new LinkedHashMap<>(request.headers());
+            headers.keySet().removeIf(name -> !MediaRedirects.forwards(name, request.url(), target));
+            return new Request(request.method(), target, headers, null);
+        });
     }
 
     /** Keeps caller code chained on a future off the I/O reactor threads of the asynchronous client. */

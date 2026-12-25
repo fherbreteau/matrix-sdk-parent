@@ -1,5 +1,9 @@
 package io.github.fherbreteau.matrix_client.http.okhttp;
 
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import io.github.fherbreteau.matrix_client.core.transport.MediaRedirects;
+import okhttp3.HttpUrl;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -38,6 +42,10 @@ import okio.BufferedSink;
  * already configured or externally instrumented client through {@link #OkHttpTransport(OkHttpClient)}. An injected
  * client is owned by the transport: {@link #close()} releases its resources, including the dispatcher and connection
  * pool it may share with clients derived from it.
+ *
+ * <p>
+ * Redirects are followed for media downloads and thumbnails only, as described by {@link MediaRedirects}. An injected
+ * client configured to follow redirects itself applies its own rules instead.
  *
  * <p>
  * This SDK transport implementation has no direct Matrix specification counterpart.
@@ -86,7 +94,7 @@ public final class OkHttpTransport implements Transport {
     @Override
     public Response execute(Request request) {
         okhttp3.Request okhttpRequest = toOkHttpRequest(request);
-        try (okhttp3.Response response = client.newCall(okhttpRequest).execute()) {
+        try (okhttp3.Response response = send(okhttpRequest).response()) {
             return toSdkResponse(response);
         } catch (IOException e) {
             throw new TransportMatrixException(HTTP_COMMUNICATION_FAILED, e);
@@ -110,9 +118,10 @@ public final class OkHttpTransport implements Transport {
 
     @Override
     public StreamingResponse executeStreaming(StreamingRequest request) {
-        Call call = client.newCall(toOkHttpRequest(request));
+        okhttp3.Request okhttpRequest = toOkHttpRequest(request);
         try {
-            return toStreamingResponse(call, call.execute());
+            Exchange exchange = send(okhttpRequest);
+            return toStreamingResponse(exchange.call(), exchange.response());
         } catch (IOException e) {
             throw new TransportMatrixException(HTTP_COMMUNICATION_FAILED, e);
         }
@@ -123,16 +132,70 @@ public final class OkHttpTransport implements Transport {
         return enqueue(toOkHttpRequest(request), this::toStreamingResponse, StreamingResponse::close);
     }
 
+    /** A call and its response, the last ones when redirects were followed. */
+    private record Exchange(Call call, okhttp3.Response response) {
+    }
+
+    private Exchange send(okhttp3.Request request) throws IOException {
+        okhttp3.Request current = request;
+        for (int hop = 0;; hop++) {
+            Call call = client.newCall(current);
+            okhttp3.Response response = call.execute();
+            Optional<okhttp3.Request> redirect = redirect(response, hop);
+            if (redirect.isEmpty()) {
+                return new Exchange(call, response);
+            }
+            response.close();
+            current = redirect.get();
+        }
+    }
+
+    private Optional<okhttp3.Request> redirect(okhttp3.Response response, int hop) {
+        okhttp3.Request request = response.request();
+        // A request with a body is not resent
+        if (request.body() != null) {
+            return Optional.empty();
+        }
+        URI url = request.url().uri();
+        return MediaRedirects
+                .target(Method.valueOf(request.method()), url, response.code(), response.header("Location"), hop)
+                .flatMap(target -> {
+                    HttpUrl next = HttpUrl.parse(target.toString());
+                    if (next == null) {
+                        return Optional.empty();
+                    }
+                    okhttp3.Request.Builder builder = request.newBuilder().url(next);
+                    request.headers().names().stream().filter(name -> !MediaRedirects.forwards(name, url, target))
+                            .forEach(builder::removeHeader);
+                    return Optional.of(builder.build());
+                });
+    }
+
     private <T> CompletableFuture<T> enqueue(okhttp3.Request request, BiFunction<Call, okhttp3.Response, T> mapper,
             Consumer<T> release) {
-        Call call = client.newCall(request);
+        AtomicReference<Call> inFlight = new AtomicReference<>();
         CompletableFuture<T> result = new CompletableFuture<>() {
             @Override
             public boolean cancel(boolean mayInterruptIfRunning) {
-                call.cancel();
-                return super.cancel(mayInterruptIfRunning);
+                boolean cancelled = super.cancel(mayInterruptIfRunning);
+                if (cancelled) {
+                    inFlight.get().cancel();
+                }
+                return cancelled;
             }
         };
+        enqueueHop(request, 0, inFlight, result, mapper, release);
+        return result;
+    }
+
+    private <T> void enqueueHop(okhttp3.Request request, int hop, AtomicReference<Call> inFlight,
+            CompletableFuture<T> result, BiFunction<Call, okhttp3.Response, T> mapper, Consumer<T> release) {
+        Call call = client.newCall(request);
+        inFlight.set(call);
+        // cancel() may have run before the new hop was published
+        if (result.isCancelled()) {
+            call.cancel();
+        }
         call.enqueue(new Callback() {
             @Override
             public void onFailure(Call failedCall, IOException exception) {
@@ -142,6 +205,12 @@ public final class OkHttpTransport implements Transport {
             @Override
             public void onResponse(Call completedCall, okhttp3.Response response) {
                 try {
+                    Optional<okhttp3.Request> redirect = redirect(response, hop);
+                    if (redirect.isPresent()) {
+                        response.close();
+                        enqueueHop(redirect.get(), hop + 1, inFlight, result, mapper, release);
+                        return;
+                    }
                     T mapped = mapper.apply(completedCall, response);
                     if (!result.complete(mapped)) {
                         release.accept(mapped);
@@ -152,7 +221,6 @@ public final class OkHttpTransport implements Transport {
                 }
             }
         });
-        return result;
     }
 
     private StreamingResponse toStreamingResponse(Call call, okhttp3.Response response) {
