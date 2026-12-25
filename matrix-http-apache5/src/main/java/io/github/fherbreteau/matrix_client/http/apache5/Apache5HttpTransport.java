@@ -2,13 +2,8 @@ package io.github.fherbreteau.matrix_client.http.apache5;
 
 import java.io.IOException;
 import java.net.URI;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CharsetDecoder;
-import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -27,6 +22,7 @@ import io.github.fherbreteau.matrix_client.core.exception.TransportMatrixExcepti
 import io.github.fherbreteau.matrix_client.core.transport.Method;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.ResponseBodies;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 
 /**
@@ -65,11 +61,12 @@ public final class Apache5HttpTransport implements Transport {
         HttpUriRequestBase apacheRequest = toApacheRequest(request);
         try (var apacheResponse = client.execute(apacheRequest)) {
             HttpEntity entity = apacheResponse.getEntity();
-            byte[] bytes = entity == null ? new byte[0] : EntityUtils.toByteArray(entity, Integer.MAX_VALUE);
+            byte[] bytes = ResponseBodies.binary(apacheResponse.getCode(),
+                    entity == null ? null : EntityUtils.toByteArray(entity, Integer.MAX_VALUE));
             Map<String, String> headers = toHeaders(apacheResponse.getHeaders());
             Header contentTypeHeader = apacheResponse.getHeader("Content-Type");
             String contentType = contentTypeHeader == null ? null : contentTypeHeader.getValue();
-            String body = isTextual(contentType, bytes) ? new String(bytes, StandardCharsets.UTF_8) : null;
+            String body = ResponseBodies.text(contentType, bytes);
             return new Response(apacheResponse.getCode(), headers, body, bytes);
         } catch (IOException e) {
             throw new TransportMatrixException(HTTP_COMMUNICATION_FAILED, e);
@@ -117,25 +114,5 @@ public final class Apache5HttpTransport implements Transport {
             headers.merge(header.getName(), header.getValue(), (first, second) -> first + ", " + second);
         }
         return headers;
-    }
-
-    private boolean isTextual(String contentType, byte[] bytes) {
-        if (bytes.length == 0) {
-            return false;
-        }
-        if (contentType != null) {
-            String type = contentType.toLowerCase(Locale.ROOT).split(";", 2)[0].trim();
-            return type.startsWith("text/") || type.equals("application/json") || type.endsWith("+json")
-                    || type.equals("application/xml") || type.endsWith("+xml") || type.equals("application/javascript")
-                    || type.equals("application/x-www-form-urlencoded");
-        }
-        CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT);
-        try {
-            decoder.decode(ByteBuffer.wrap(bytes));
-            return true;
-        } catch (CharacterCodingException e) {
-            return false;
-        }
     }
 }

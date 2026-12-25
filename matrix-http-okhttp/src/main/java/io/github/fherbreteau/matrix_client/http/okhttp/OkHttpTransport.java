@@ -2,13 +2,7 @@ package io.github.fherbreteau.matrix_client.http.okhttp;
 
 import java.io.IOException;
 import java.net.URI;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CharsetDecoder;
-import java.nio.charset.CodingErrorAction;
-import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -17,6 +11,7 @@ import io.github.fherbreteau.matrix_client.core.exception.TransportMatrixExcepti
 import io.github.fherbreteau.matrix_client.core.transport.Method;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.ResponseBodies;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -144,29 +139,9 @@ public final class OkHttpTransport implements Transport {
         for (String name : responseHeaders.names()) {
             headers.put(name, String.join(", ", responseHeaders.values(name)));
         }
-        String contentType = responseHeaders.get("Content-Type");
-        String body = isTextual(contentType, bytes) ? new String(bytes, StandardCharsets.UTF_8) : null;
-        return new Response(response.code(), headers, body, bytes);
-    }
-
-    private boolean isTextual(String contentType, byte[] bytes) {
-        if (bytes.length == 0) {
-            return false;
-        }
-        if (contentType != null) {
-            String type = contentType.toLowerCase(Locale.ROOT).split(";", 2)[0].trim();
-            return type.startsWith("text/") || type.equals("application/json") || type.endsWith("+json")
-                    || type.equals("application/xml") || type.endsWith("+xml") || type.equals("application/javascript")
-                    || type.equals("application/x-www-form-urlencoded");
-        }
-        CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT);
-        try {
-            decoder.decode(ByteBuffer.wrap(bytes));
-            return true;
-        } catch (CharacterCodingException e) {
-            return false;
-        }
+        byte[] body = ResponseBodies.binary(response.code(), bytes);
+        return new Response(response.code(), headers, ResponseBodies.text(responseHeaders.get("Content-Type"), body),
+                body);
     }
 
 }

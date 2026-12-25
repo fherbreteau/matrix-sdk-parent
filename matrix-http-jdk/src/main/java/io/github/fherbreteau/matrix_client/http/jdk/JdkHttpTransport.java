@@ -1,18 +1,22 @@
 package io.github.fherbreteau.matrix_client.http.jdk;
 
+import java.io.FilterInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.nio.charset.CharsetDecoder;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
@@ -21,10 +25,11 @@ import io.github.fherbreteau.matrix_client.core.exception.TransportMatrixExcepti
 import io.github.fherbreteau.matrix_client.core.transport.Method;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.ResponseBodies;
+import io.github.fherbreteau.matrix_client.core.transport.StreamingRequest;
+import io.github.fherbreteau.matrix_client.core.transport.StreamingResponse;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import java.net.http.HttpHeaders;
-import java.nio.ByteBuffer;
-import java.util.Locale;
 
 /**
  * HTTP transport implementation backed by the JDK {@link HttpClient}.
@@ -32,6 +37,12 @@ import java.util.Locale;
  * <p>
  * The no-argument constructor creates a standard JDK client for service-loader discovery. Applications may inject an
  * already configured or externally instrumented client through {@link #JdkHttpTransport(HttpClient)}.
+ *
+ * <p>
+ * Redirects are followed for media downloads and thumbnails only: {@code GET} requests answered with 301, 302, 303, 307
+ * or 308, at most five times, never from {@code https} to {@code http}. {@code Authorization}, {@code Cookie} and
+ * {@code Proxy-Authorization} are dropped as soon as the scheme, host or port changes. Any other 3xx response is
+ * returned to the caller. An injected client configured to follow redirects itself applies its own rules instead.
  *
  * <p>
  * This SDK transport implementation has no direct Matrix specification counterpart.
@@ -68,10 +79,44 @@ public final class JdkHttpTransport implements Transport {
 
     @Override
     public Response execute(Request request) {
-        HttpRequest jdkRequest = toJdkRequest(request);
+        return toSdkResponse(send(toJdkRequest(request), HttpResponse.BodyHandlers.ofByteArray()));
+    }
+
+    @Override
+    public CompletableFuture<Response> executeAsync(Request request) {
+        return sendAsync(toJdkRequest(request), HttpResponse.BodyHandlers.ofByteArray(), this::toSdkResponse,
+                response -> {
+                });
+    }
+
+    @Override
+    public boolean supportsStreaming() {
+        return true;
+    }
+
+    @Override
+    public StreamingResponse executeStreaming(StreamingRequest request) {
+        return toStreamingResponse(send(toJdkRequest(request), HttpResponse.BodyHandlers.ofInputStream()));
+    }
+
+    @Override
+    public CompletableFuture<StreamingResponse> executeStreamingAsync(StreamingRequest request) {
+        return sendAsync(toJdkRequest(request), HttpResponse.BodyHandlers.ofInputStream(), this::toStreamingResponse,
+                StreamingResponse::close);
+    }
+
+    private <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> handler) {
         try {
-            HttpResponse<byte[]> response = client.send(jdkRequest, HttpResponse.BodyHandlers.ofByteArray());
-            return toSdkResponse(response);
+            HttpRequest current = request;
+            for (int hop = 0;; hop++) {
+                HttpResponse<T> response = client.send(current, handler);
+                Optional<HttpRequest> redirect = MediaRedirects.next(response, hop);
+                if (redirect.isEmpty()) {
+                    return response;
+                }
+                discard(response);
+                current = redirect.get();
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new TransportMatrixException("HTTP request was interrupted", new IOException("Interrupted", e));
@@ -80,30 +125,87 @@ public final class JdkHttpTransport implements Transport {
         }
     }
 
-    @Override
-    public CompletableFuture<Response> executeAsync(Request request) {
-        HttpRequest jdkRequest = toJdkRequest(request);
-        CompletableFuture<HttpResponse<byte[]>> sent = client.sendAsync(jdkRequest,
-                HttpResponse.BodyHandlers.ofByteArray());
-        return sent.thenApply(this::toSdkResponse).exceptionally(throwable -> {
-            throw toTransportFailure(throwable);
+    private <T, R> CompletableFuture<R> sendAsync(HttpRequest request, HttpResponse.BodyHandler<T> handler,
+            Function<HttpResponse<T>, R> mapper, Consumer<R> release) {
+        AtomicReference<CompletableFuture<?>> inFlight = new AtomicReference<>();
+        CompletableFuture<R> result = new CompletableFuture<>() {
+            @Override
+            public boolean cancel(boolean mayInterruptIfRunning) {
+                boolean cancelled = super.cancel(mayInterruptIfRunning);
+                if (cancelled) {
+                    inFlight.get().cancel(true);
+                }
+                return cancelled;
+            }
+        };
+        sendHop(request, handler, 0, inFlight, result, mapper, release);
+        return result;
+    }
+
+    private <T, R> void sendHop(HttpRequest request, HttpResponse.BodyHandler<T> handler, int hop,
+            AtomicReference<CompletableFuture<?>> inFlight, CompletableFuture<R> result,
+            Function<HttpResponse<T>, R> mapper, Consumer<R> release) {
+        CompletableFuture<HttpResponse<T>> sent = client.sendAsync(request, handler);
+        inFlight.set(sent);
+        // cancel() may have run before the new hop was published
+        if (result.isCancelled()) {
+            sent.cancel(true);
+        }
+        sent.whenComplete((response, failure) -> {
+            if (failure != null) {
+                result.completeExceptionally(toTransportFailure(failure));
+                return;
+            }
+            try {
+                Optional<HttpRequest> redirect = MediaRedirects.next(response, hop);
+                if (redirect.isPresent()) {
+                    discard(response);
+                    sendHop(redirect.get(), handler, hop + 1, inFlight, result, mapper, release);
+                    return;
+                }
+                R mapped = mapper.apply(response);
+                if (!result.complete(mapped)) {
+                    release.accept(mapped);
+                }
+            } catch (RuntimeException e) {
+                result.completeExceptionally(toTransportFailure(e));
+            }
         });
+    }
+
+    private void discard(HttpResponse<?> response) {
+        if (response.body() instanceof InputStream stream) {
+            try {
+                stream.close();
+            } catch (IOException e) {
+                throw new TransportMatrixException(HTTP_COMMUNICATION_FAILED, e);
+            }
+        }
     }
 
     private HttpRequest toJdkRequest(Request request) {
         Objects.requireNonNull(request, "request");
-        URI url = Objects.requireNonNull(request.url(), "request URL");
+        return builder(request.url(), request.headers()).method(toJdkMethod(request.method()), toBodyPublisher(request))
+                .build();
+    }
+
+    private HttpRequest toJdkRequest(StreamingRequest request) {
+        Objects.requireNonNull(request, "request");
+        return builder(request.url(), request.headers()).method(toJdkMethod(request.method()), toBodyPublisher(request))
+                .build();
+    }
+
+    private HttpRequest.Builder builder(URI url, Map<String, String> headers) {
+        Objects.requireNonNull(url, "request URL");
         if (!url.isAbsolute()) {
             throw new IllegalArgumentException("HTTP request URL must be absolute");
         }
         if (!"http".equalsIgnoreCase(url.getScheme()) && !"https".equalsIgnoreCase(url.getScheme())) {
             throw new IllegalArgumentException("HTTP request URL must use http or https");
         }
-
         HttpRequest.Builder builder = HttpRequest.newBuilder(url);
-        request.headers().forEach(builder::header);
-        builder.method(toJdkMethod(request.method()), toBodyPublisher(request));
-        return builder.build();
+        headers.forEach(builder::header);
+        return builder;
     }
 
     private String toJdkMethod(Method method) {
@@ -130,46 +232,46 @@ public final class JdkHttpTransport implements Transport {
         return BodyPublishers.noBody();
     }
 
+    private HttpRequest.BodyPublisher toBodyPublisher(StreamingRequest request) {
+        if (request.body() == null) {
+            return BodyPublishers.noBody();
+        }
+        // The JDK closes the streams it reads, but this one belongs to the caller.
+        InputStream unclosable = new FilterInputStream(request.body()) {
+            @Override
+            public void close() {
+                // Closed by the caller
+            }
+        };
+        AtomicBoolean consumed = new AtomicBoolean();
+        HttpRequest.BodyPublisher publisher = BodyPublishers.ofInputStream(() -> {
+            if (consumed.getAndSet(true)) {
+                throw new IllegalStateException("A streamed request body can only be sent once");
+            }
+            return unclosable;
+        });
+        if (request.contentLength() < 0) {
+            return publisher;
+        }
+        return request.contentLength() == 0 ? BodyPublishers.noBody()
+                : BodyPublishers.fromPublisher(publisher, request.contentLength());
+    }
+
     private Response toSdkResponse(HttpResponse<byte[]> response) {
-        byte[] bytes = response.body() == null ? new byte[0] : response.body();
-        Map<String, String> headers = toSdkHeaders(response.headers());
+        byte[] bytes = ResponseBodies.binary(response.statusCode(), response.body());
         String contentType = response.headers().firstValue("Content-Type").orElse(null);
-        String body = isTextual(contentType, bytes) ? decodeUtf8(bytes) : null;
-        return new Response(response.statusCode(), headers, body, bytes);
+        return new Response(response.statusCode(), toSdkHeaders(response.headers()),
+                ResponseBodies.text(contentType, bytes), bytes);
+    }
+
+    private StreamingResponse toStreamingResponse(HttpResponse<InputStream> response) {
+        return new StreamingResponse(response.statusCode(), toSdkHeaders(response.headers()), response.body());
     }
 
     private Map<String, String> toSdkHeaders(HttpHeaders headers) {
         Map<String, String> result = new LinkedHashMap<>();
         headers.map().forEach((name, values) -> result.put(name, values == null ? null : String.join(", ", values)));
         return result;
-    }
-
-    private boolean isTextual(String contentType, byte[] bytes) {
-        if (bytes.length == 0) {
-            return false;
-        }
-        if (contentType != null) {
-            String type = contentType.toLowerCase(Locale.ROOT).split(";", 2)[0].trim();
-            return type.startsWith("text/") || type.equals("application/json") || type.endsWith("+json")
-                    || type.equals("application/xml") || type.endsWith("+xml") || type.equals("application/javascript")
-                    || type.equals("application/x-www-form-urlencoded");
-        }
-        return isUtf8(bytes);
-    }
-
-    private boolean isUtf8(byte[] bytes) {
-        CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT);
-        try {
-            decoder.decode(ByteBuffer.wrap(bytes));
-            return true;
-        } catch (CharacterCodingException e) {
-            return false;
-        }
-    }
-
-    private String decodeUtf8(byte[] bytes) {
-        return new String(bytes, StandardCharsets.UTF_8);
     }
 
     private TransportMatrixException toTransportFailure(Throwable throwable) {

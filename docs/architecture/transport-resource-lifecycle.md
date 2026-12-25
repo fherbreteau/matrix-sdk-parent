@@ -16,7 +16,8 @@ Providers may also be injected directly through `MatrixClientFactory.transport(.
 4. `MatrixClientFactory` marks a transport loaded by `ServiceLoader` as SDK-owned. The resulting `MatrixClient.close()` closes the owned transport.
 5. A transport supplied through `MatrixClientFactory.transport(...)` is caller-owned. Closing the resulting client does not close that transport.
 6. Decorators that wrap a transport forward `close()` to their delegate. This keeps the actual provider's resources reachable through SDK wrappers.
-7. Applications should stop submitting work and wait for outstanding asynchronous operations before closing the client. The lifecycle API does not promise that close drains or waits for pending operations.
+7. Streaming responses must be closed before the transport: see the [HTTP transport contract](http-transport-contract.md#streaming).
+8. Applications should stop submitting work and wait for outstanding asynchronous operations before closing the client. The lifecycle API does not promise that close drains or waits for pending operations.
 
 ## Usage
 
