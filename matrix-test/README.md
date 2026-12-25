@@ -29,7 +29,7 @@ Each exact, normalized configuration shares one container across the JUnit launc
 The extension requires Docker. Run Docker-backed tests explicitly with:
 
 ```shell
-./mvnw -pl matrix-test -P synapse-integration test
+./mvnw -pl matrix-test -am -P synapse-integration test
 ```
 
 The regular `./mvnw clean verify` does not run the Synapse integration test. Use a pinned image tag; `latest` is rejected. Synapse configuration options are intentionally constrained to the options exposed by the extension.
