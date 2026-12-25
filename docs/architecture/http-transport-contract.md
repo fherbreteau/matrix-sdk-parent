@@ -39,6 +39,7 @@ The redirect row describes the clients built by the no-argument constructors. An
 - `OkHttpTransport` rejects a body on a `GET` request.
 - The caller owns the response and must close it. Closing it early abandons the transfer. Close every response before closing the transport: `HttpClient.close()` waits for unfinished exchanges.
 - Cancelling the future returned by `executeStreamingAsync` cancels the request before the response is delivered. Afterwards, close the response.
+- Providers whose client needs an abort to abandon a transfer wrap the body in `ResponseBodyStream`, which also makes zero-length reads return immediately.
 - Cancellation and closing abort the local transfer. An upload blocked reading the caller's stream stops only once that read returns.
 
 Limitation: `MatrixClient` media operations still use buffered responses, which hold the whole body in memory. Streaming is only available through a `Transport`.

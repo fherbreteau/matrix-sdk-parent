@@ -1,5 +1,16 @@
 package io.github.fherbreteau.matrix_client.http.apache5;
 
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.core5.http.ClassicHttpResponse;
+import org.apache.hc.core5.http.HttpResponseInterceptor;
+import org.apache.hc.core5.http.io.entity.HttpEntityWrapper;
+import org.apache.hc.core5.http.io.entity.StringEntity;
+import okhttp3.mockwebserver.SocketPolicy;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -126,8 +137,9 @@ class Apache5HttpTransportTest {
             transport.close();
 
             assertThat(asyncClient.getStatus()).isEqualTo(IOReactorStatus.SHUT_DOWN);
-            assertThatExceptionOfType(IllegalStateException.class).isThrownBy(() -> client
-                    .execute(new org.apache.hc.client5.http.classic.methods.HttpGet(request.url()), response -> null));
+            HttpGet get = new HttpGet(request.url());
+            assertThatExceptionOfType(IllegalStateException.class)
+                    .isThrownBy(() -> client.execute(get, response -> null));
             assertThat(transport.executeAsync(request)).failsWithin(10, TimeUnit.SECONDS);
         }
     }
@@ -235,5 +247,119 @@ class Apache5HttpTransportTest {
             assertThatExceptionOfType(IllegalArgumentException.class)
                     .isThrownBy(() -> transport.executeStreaming(relative));
         }
+    }
+
+    @Test
+    void reportsAndCancelsAsynchronousRequests() throws Exception {
+        try (MockWebServer server = new MockWebServer(); Apache5HttpTransport transport = new Apache5HttpTransport()) {
+            server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE));
+            Request unreachable = new Request(Method.GET, URI.create("http://127.0.0.1:1/"), Map.of(), null);
+            Request relative = new Request(Method.GET, URI.create("/relative"), Map.of(), null);
+
+            assertThat(transport.executeAsync(unreachable)).failsWithin(10, TimeUnit.SECONDS).withThrowableThat()
+                    .withCauseInstanceOf(TransportMatrixException.class);
+            assertThatExceptionOfType(IllegalArgumentException.class)
+                    .isThrownBy(() -> transport.executeAsync(relative));
+            CompletableFuture<Response> pending = transport
+                    .executeAsync(new Request(Method.GET, server.url("/").uri(), Map.of(), null));
+            assertThat(server.takeRequest(10, TimeUnit.SECONDS)).isNotNull();
+            assertThat(pending.cancel(true)).isTrue();
+        }
+    }
+
+    @Test
+    void sendsBinaryBodiesAsynchronously() throws Exception {
+        try (MockWebServer server = new MockWebServer(); Apache5HttpTransport transport = new Apache5HttpTransport()) {
+            server.enqueue(new MockResponse().setResponseCode(204));
+
+            Response response = transport
+                    .executeAsync(new Request(Method.PUT, server.url("/").uri(), Map.of(), null, new byte[] { 7 }))
+                    .get(10, TimeUnit.SECONDS);
+
+            assertThat(response.binaryBody()).isNull();
+            assertThat(server.takeRequest().getBody().readByteArray()).containsExactly(7);
+        }
+    }
+
+    @Test
+    void reportsAResponseBodyThatCannotBeOpened() throws Exception {
+        HttpResponseInterceptor unreadable = (response, entity, context) -> ((ClassicHttpResponse) response)
+                .setEntity(new HttpEntityWrapper(new StringEntity("body")) {
+                    @Override
+                    public InputStream getContent() throws IOException {
+                        throw new IOException("unreadable");
+                    }
+                });
+        try (MockWebServer server = new MockWebServer();
+                Apache5HttpTransport transport = new Apache5HttpTransport(
+                        HttpClients.custom().addResponseInterceptorLast(unreadable).build())) {
+            server.enqueue(new MockResponse().setBody("ok"));
+            StreamingRequest request = new StreamingRequest(Method.GET, server.url("/").uri(), Map.of(), null, -1);
+
+            assertThatExceptionOfType(TransportMatrixException.class)
+                    .isThrownBy(() -> transport.executeStreaming(request));
+        }
+    }
+
+    @Test
+    void releasesAResponseArrivingAfterCancellation() throws Exception {
+        CountDownLatch mapping = new CountDownLatch(1);
+        CountDownLatch cancelled = new CountDownLatch(1);
+        CountDownLatch closed = new CountDownLatch(1);
+        InputStream body = new FilterInputStream(InputStream.nullInputStream()) {
+            @Override
+            public void close() {
+                closed.countDown();
+            }
+        };
+        // Cancels while the transport is mapping a response the client has already returned
+        HttpResponseInterceptor hold = (response, entity, context) -> ((ClassicHttpResponse) response)
+                .setEntity(new HttpEntityWrapper(new StringEntity("late")) {
+                    @Override
+                    public InputStream getContent() {
+                        mapping.countDown();
+                        try {
+                            cancelled.await(10, TimeUnit.SECONDS);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                        return body;
+                    }
+                });
+        try (MockWebServer server = new MockWebServer();
+                Apache5HttpTransport transport = new Apache5HttpTransport(
+                        HttpClients.custom().addResponseInterceptorLast(hold).build())) {
+            server.enqueue(new MockResponse().setBody("late"));
+            CompletableFuture<StreamingResponse> future = transport
+                    .executeStreamingAsync(new StreamingRequest(Method.GET, server.url("/").uri(), Map.of(), null, -1));
+            assertThat(mapping.await(10, TimeUnit.SECONDS)).isTrue();
+
+            assertThat(future.cancel(true)).isTrue();
+            cancelled.countDown();
+
+            assertThat(closed.await(10, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    @Test
+    void failsAsynchronousCallsOfAClosedClassicOnlyTransport() {
+        Apache5HttpTransport transport = new Apache5HttpTransport(HttpClients.createDefault());
+        transport.close();
+        Request request = new Request(Method.GET, URI.create("http://127.0.0.1:1/"), Map.of(), null);
+
+        assertThatExceptionOfType(ExecutionException.class)
+                .isThrownBy(() -> transport.executeAsync(request).get(10, TimeUnit.SECONDS))
+                .withCauseInstanceOf(TransportMatrixException.class);
+    }
+
+    @Test
+    void reportsAsynchronousClientFailures() {
+        CloseableHttpClient client = HttpClients.createDefault();
+        Apache5HttpTransport transport = new Apache5HttpTransport(client, new BrokenAsyncClient());
+        Request request = new Request(Method.GET, URI.create("http://127.0.0.1:1/"), Map.of(), null);
+
+        assertThat(transport.executeAsync(request)).failsWithin(10, TimeUnit.SECONDS).withThrowableThat()
+                .withCauseInstanceOf(TransportMatrixException.class);
+        assertThatExceptionOfType(UncheckedIOException.class).isThrownBy(transport::close);
     }
 }

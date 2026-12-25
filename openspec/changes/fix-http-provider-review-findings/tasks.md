@@ -24,3 +24,9 @@
 - [x] 4.1 Run `./mvnw -pl matrix-http-jdk,matrix-http-apache5,matrix-http-okhttp -am test` and verify all providers and core dependencies pass the buffered and streaming tests.
 - [x] 4.2 Run targeted provider Javadocs and verify zero warnings.
 - [x] 4.3 Review transport lifecycle and streaming documentation against both implementations; verify no ownership or charset contradiction remains.
+
+## 5. SonarCloud Findings
+
+- [x] 5.1 Move the duplicated streamed response wrapper of Apache and OkHttp to `matrix-core` as `transport.ResponseBodyStream`, with its own tests.
+- [x] 5.2 Cover the provider failure and cancellation paths in the Apache and OkHttp modules, and remove unreachable code.
+- [x] 5.3 Fix the duplicated literal and the multi-invocation test lambda reported by SonarCloud.

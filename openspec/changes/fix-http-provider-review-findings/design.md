@@ -23,6 +23,7 @@ See [proposal.md](proposal.md) for motivation. Apache and OkHttp currently buffe
 3. **Add a separate streaming API rather than extending the public `Response` record.** Keep existing buffered `Request`/`Response` constructors and accessors intact. Introduce an additive streaming request/response abstraction for media bodies. Upload `InputStream`s and response `InputStream`s remain owned by the caller; caller closes them. JSON and other small bodies continue through the buffered path.
 4. **Use one charset policy across providers.** Matrix JSON stays UTF-8. For other textual media types, use a valid declared charset; preserve raw bytes in buffered mode. If a charset is absent or invalid, decode the text convenience value as UTF-8.
 5. **Keep the existing buffered APIs during migration.** Streaming is an explicit separate API and does not change resource ownership of existing buffered responses.
+6. **Share the streamed response wrapper through `matrix-core`.** Apache and OkHttp need the same rules (abort on early close, immediate zero-length reads), so they live in a public `transport.ResponseBodyStream` next to `ResponseBodies`, where any provider can reuse them. It is an additive API.
 
 ## Risks / Trade-offs
 

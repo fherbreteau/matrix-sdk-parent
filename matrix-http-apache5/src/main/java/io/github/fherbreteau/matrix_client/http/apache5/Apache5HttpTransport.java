@@ -40,6 +40,7 @@ import io.github.fherbreteau.matrix_client.core.transport.Method;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.ResponseBodies;
+import io.github.fherbreteau.matrix_client.core.transport.ResponseBodyStream;
 import io.github.fherbreteau.matrix_client.core.transport.StreamingRequest;
 import io.github.fherbreteau.matrix_client.core.transport.StreamingResponse;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
@@ -62,6 +63,7 @@ import io.github.fherbreteau.matrix_client.core.transport.Transport;
  */
 public final class Apache5HttpTransport implements Transport {
 
+    private static final String REQUEST = "request";
     private static final String HTTP_COMMUNICATION_FAILED = "HTTP communication failed";
     private static final ContentType UTF_8 = ContentType.APPLICATION_JSON.withCharset(StandardCharsets.UTF_8);
     private final CloseableHttpClient client;
@@ -165,7 +167,7 @@ public final class Apache5HttpTransport implements Transport {
             HttpEntity entity = response.getEntity();
             InputStream body = entity == null ? InputStream.nullInputStream() : entity.getContent();
             return new StreamingResponse(response.getCode(), toHeaders(response.getHeaders()),
-                    new ResponseStream(body, response, apacheRequest::cancel));
+                    new ResponseBodyStream(body, response, apacheRequest::cancel));
         } catch (IOException e) {
             apacheRequest.cancel();
             closeAfterFailure(response, e);
@@ -185,12 +187,8 @@ public final class Apache5HttpTransport implements Transport {
 
     private CompletableFuture<Response> sendAsync(SimpleHttpRequest request) {
         AtomicReference<Future<?>> inFlight = new AtomicReference<>();
-        CompletableFuture<Response> result = cancellable(() -> {
-            Future<?> sent = inFlight.get();
-            if (sent != null) {
-                sent.cancel(true);
-            }
-        });
+        // Set before the future is returned, so before it can be cancelled
+        CompletableFuture<Response> result = cancellable(() -> inFlight.get().cancel(true));
         FutureCallback<SimpleHttpResponse> callback = new FutureCallback<>() {
             @Override
             public void completed(SimpleHttpResponse response) {
@@ -218,10 +216,6 @@ public final class Apache5HttpTransport implements Transport {
             inFlight.set(asyncClient.execute(request, callback));
         } catch (RuntimeException e) {
             result.completeExceptionally(toTransportFailure(e));
-        }
-        // cancel() may have run before the request was published
-        if (result.isCancelled() && inFlight.get() != null) {
-            inFlight.get().cancel(true);
         }
         return result;
     }
@@ -280,7 +274,7 @@ public final class Apache5HttpTransport implements Transport {
     }
 
     private SimpleHttpRequest toSimpleRequest(Request request) {
-        Objects.requireNonNull(request, "request");
+        Objects.requireNonNull(request, REQUEST);
         SimpleHttpRequest simpleRequest = new SimpleHttpRequest(toMethod(request.method()), validate(request.url()));
         request.headers().forEach(simpleRequest::addHeader);
         if (request.body() != null) {
@@ -292,7 +286,7 @@ public final class Apache5HttpTransport implements Transport {
     }
 
     private HttpUriRequestBase toApacheRequest(StreamingRequest request) {
-        Objects.requireNonNull(request, "request");
+        Objects.requireNonNull(request, REQUEST);
         HttpUriRequestBase apacheRequest = new HttpUriRequestBase(toMethod(request.method()), validate(request.url()));
         request.headers().forEach(apacheRequest::addHeader);
         if (request.body() != null) {
@@ -313,7 +307,7 @@ public final class Apache5HttpTransport implements Transport {
     }
 
     private HttpUriRequestBase toApacheRequest(Request request) {
-        Objects.requireNonNull(request, "request");
+        Objects.requireNonNull(request, REQUEST);
         HttpUriRequestBase apacheRequest = new HttpUriRequestBase(toMethod(request.method()), validate(request.url()));
         request.headers().forEach(apacheRequest::addHeader);
         if (request.body() != null) {

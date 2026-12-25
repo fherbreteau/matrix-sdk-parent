@@ -16,7 +16,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🚀 Features
 
-- **HTTP transports**: Streaming, resource release on close and native asynchronous calls in the Apache HttpClient 5 and OkHttp providers, with a new `Apache5HttpTransport(CloseableHttpClient, CloseableHttpAsyncClient)` constructor
+- **HTTP transports**: Streaming, resource release on close and native asynchronous calls in the Apache HttpClient 5 and OkHttp providers, with a new `Apache5HttpTransport(CloseableHttpClient, CloseableHttpAsyncClient)` constructor and `ResponseBodyStream` helper in `matrix-core`
 - **HTTP transports**: Optional streaming of request and response bodies (JDK provider), safe media redirects and request cancellation in the JDK provider, shared charset rules, and `null` binary body for statuses that forbid one
 - **JSON codecs**: Timestamps of records are serialized as epoch milliseconds instead of ISO-8601 strings, and enums without a `ProtocolEnumValue` wire value are rejected
 - **JSON codecs**: Fractional or oversized push values in records and huge exponents are now rejected, numbers are read as timestamps only in record components, generic arrays get the requested component type and collection implementation classes are rejected

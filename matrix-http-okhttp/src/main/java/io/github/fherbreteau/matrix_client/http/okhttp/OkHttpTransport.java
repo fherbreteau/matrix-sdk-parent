@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
@@ -17,6 +16,7 @@ import io.github.fherbreteau.matrix_client.core.transport.Method;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.ResponseBodies;
+import io.github.fherbreteau.matrix_client.core.transport.ResponseBodyStream;
 import io.github.fherbreteau.matrix_client.core.transport.StreamingRequest;
 import io.github.fherbreteau.matrix_client.core.transport.StreamingResponse;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
@@ -157,7 +157,7 @@ public final class OkHttpTransport implements Transport {
 
     private StreamingResponse toStreamingResponse(Call call, okhttp3.Response response) {
         return new StreamingResponse(response.code(), toSdkHeaders(response.headers()),
-                new ResponseStream(response.body().byteStream(), response, call::cancel));
+                new ResponseBodyStream(response.body().byteStream(), response, call::cancel));
     }
 
     private okhttp3.Request toOkHttpRequest(StreamingRequest request) {
@@ -177,7 +177,6 @@ public final class OkHttpTransport implements Transport {
         if (length == 0) {
             return RequestBody.create(new byte[0], (MediaType) null);
         }
-        AtomicBoolean consumed = new AtomicBoolean();
         return new RequestBody() {
             @Override
             public MediaType contentType() {
@@ -197,9 +196,6 @@ public final class OkHttpTransport implements Transport {
 
             @Override
             public void writeTo(BufferedSink sink) throws IOException {
-                if (consumed.getAndSet(true)) {
-                    throw new IOException("A streamed request body can only be sent once");
-                }
                 stream.transferTo(sink.outputStream());
             }
         };
