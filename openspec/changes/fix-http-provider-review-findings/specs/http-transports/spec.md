@@ -35,8 +35,12 @@ The SDK MUST close a transport selected through service discovery when its clien
 All supported transport providers MUST perform asynchronous requests without blocking a shared common-pool worker on synchronous network I/O, and MUST propagate caller cancellation to the active request when the client library supports cancellation.
 
 #### Scenario: Apache asynchronous request is in flight
-- **WHEN** a caller starts an asynchronous request through the Apache transport
-- **THEN** network I/O proceeds through a non-blocking asynchronous client path rather than `CompletableFuture` common-pool blocking work
+- **WHEN** a caller starts a buffered asynchronous request through an Apache transport holding an asynchronous client
+- **THEN** network I/O proceeds through that non-blocking client rather than `CompletableFuture` common-pool blocking work
+
+#### Scenario: Apache transport holds only a classic client
+- **WHEN** a caller starts an asynchronous request through an Apache transport built from a `CloseableHttpClient` alone
+- **THEN** the request runs with that client on a transport-owned virtual thread and cancellation aborts it
 
 #### Scenario: Caller cancels an asynchronous request
 - **WHEN** a caller cancels an in-flight asynchronous transport future

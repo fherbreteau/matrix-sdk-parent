@@ -1,5 +1,17 @@
 package io.github.fherbreteau.matrix_client.http.apache5;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import io.github.fherbreteau.matrix_client.core.transport.StreamingRequest;
+import io.github.fherbreteau.matrix_client.core.transport.StreamingResponse;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import org.apache.hc.client5.http.impl.async.CloseableHttpAsyncClient;
+import org.apache.hc.client5.http.impl.async.HttpAsyncClients;
+import org.apache.hc.core5.http.HttpRequestInterceptor;
+import org.apache.hc.core5.reactor.IOReactorStatus;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
@@ -98,6 +110,130 @@ class Apache5HttpTransportTest {
         assertThatExceptionOfType(NullPointerException.class).isThrownBy(() -> new Apache5HttpTransport(null));
         try (CloseableHttpClient client = HttpClients.createDefault()) {
             assertThat(new Apache5HttpTransport(client)).isNotNull();
+        }
+    }
+
+    @Test
+    void closesBothInjectedClientsAndCanBeClosedTwice() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            CloseableHttpClient client = HttpClients.createDefault();
+            CloseableHttpAsyncClient asyncClient = HttpAsyncClients.createDefault();
+            Apache5HttpTransport transport = new Apache5HttpTransport(client, asyncClient);
+            Request request = new Request(Method.GET, server.url("/").uri(), Map.of(), null);
+            assertThat(asyncClient.getStatus()).isEqualTo(IOReactorStatus.ACTIVE);
+
+            transport.close();
+            transport.close();
+
+            assertThat(asyncClient.getStatus()).isEqualTo(IOReactorStatus.SHUT_DOWN);
+            assertThatExceptionOfType(IllegalStateException.class).isThrownBy(() -> client
+                    .execute(new org.apache.hc.client5.http.classic.methods.HttpGet(request.url()), response -> null));
+            assertThat(transport.executeAsync(request)).failsWithin(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void closesTheDiscoveredTransport() {
+        Transport transport = ServiceLoader.load(Transport.class).findFirst().orElseThrow();
+        Request request = new Request(Method.GET, URI.create("http://127.0.0.1:1/"), Map.of(), null);
+
+        transport.close();
+
+        assertThat(transport.executeAsync(request)).failsWithin(10, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void usesTheAsynchronousClientForBufferedAsynchronousCalls() throws Exception {
+        try (MockWebServer server = new MockWebServer();
+                Apache5HttpTransport transport = new Apache5HttpTransport(
+                        HttpClients.custom().addRequestInterceptorFirst(mark("classic")).build(),
+                        HttpAsyncClients.custom().addRequestInterceptorFirst(mark("async")).build())) {
+            server.enqueue(new MockResponse().setBody("ok"));
+            server.enqueue(new MockResponse().setBody("ok"));
+            Request request = new Request(Method.POST, server.url("/").uri(), Map.of(), "{}");
+
+            transport.execute(request);
+            CompletableFuture<Response> async = transport.executeAsync(request);
+            // Dependent actions must not run on an I/O reactor thread
+            assertThat(async.thenApplyAsync(Response::body, Runnable::run).get(10, TimeUnit.SECONDS)).isEqualTo("ok");
+
+            assertThat(server.takeRequest().getHeader("X-Client")).isEqualTo("classic");
+            RecordedRequest recorded = server.takeRequest();
+            assertThat(recorded.getHeader("X-Client")).isEqualTo("async");
+            assertThat(recorded.getHeader("Content-Type")).startsWith("application/json");
+            assertThat(recorded.getBody().readUtf8()).isEqualTo("{}");
+        }
+    }
+
+    @Test
+    void usesTheOnlyInjectedClientForAsynchronousCalls() throws Exception {
+        try (MockWebServer server = new MockWebServer();
+                Apache5HttpTransport transport = new Apache5HttpTransport(
+                        HttpClients.custom().addRequestInterceptorFirst(mark("classic")).build())) {
+            server.enqueue(new MockResponse().setBody("ok"));
+
+            transport.executeAsync(new Request(Method.GET, server.url("/").uri(), Map.of(), null)).get(10,
+                    TimeUnit.SECONDS);
+
+            assertThat(server.takeRequest().getHeader("X-Client")).isEqualTo("classic");
+        }
+    }
+
+    private static HttpRequestInterceptor mark(String client) {
+        return (request, entity, context) -> request.addHeader("X-Client", client);
+    }
+
+    @Test
+    void streamsUploadsAndDownloads() throws Exception {
+        try (MockWebServer server = new MockWebServer();
+                Apache5HttpTransport transport = new Apache5HttpTransport();
+                InputStream body = new ByteArrayInputStream("hello".getBytes(StandardCharsets.UTF_8))) {
+            server.enqueue(new MockResponse().setBody("first"));
+            server.enqueue(new MockResponse().setBody("second"));
+            server.enqueue(new MockResponse().setResponseCode(204));
+
+            assertThat(transport.supportsStreaming()).isTrue();
+            try (StreamingResponse response = transport
+                    .executeStreaming(new StreamingRequest(Method.POST, server.url("/").uri(), Map.of(), body, -1))) {
+                assertThat(response.body().readAllBytes()).asString(StandardCharsets.UTF_8).isEqualTo("first");
+            }
+            try (StreamingResponse response = transport
+                    .executeStreamingAsync(new StreamingRequest(Method.PUT, server.url("/").uri(), Map.of(), null, -1))
+                    .get(10, TimeUnit.SECONDS)) {
+                assertThat(response.body().read()).isEqualTo('s');
+            }
+            try (StreamingResponse response = transport
+                    .executeStreaming(new StreamingRequest(Method.DELETE, server.url("/").uri(), Map.of(), null, -1))) {
+                assertThat(response.body().read()).isEqualTo(-1);
+            }
+            assertThat(server.takeRequest().getBody().readUtf8()).isEqualTo("hello");
+        }
+    }
+
+    @Test
+    void sendsAnEmptyStreamedBody() throws Exception {
+        try (MockWebServer server = new MockWebServer();
+                Apache5HttpTransport transport = new Apache5HttpTransport();
+                InputStream body = InputStream.nullInputStream()) {
+            server.enqueue(new MockResponse().setBody("ok"));
+
+            transport.executeStreaming(new StreamingRequest(Method.POST, server.url("/").uri(), Map.of(), body, 0))
+                    .close();
+
+            assertThat(server.takeRequest().getBodySize()).isZero();
+        }
+    }
+
+    @Test
+    void reportsStreamingFailures() {
+        StreamingRequest request = new StreamingRequest(Method.GET, URI.create("http://127.0.0.1:1/"), null, null, -1);
+        StreamingRequest relative = new StreamingRequest(Method.GET, URI.create("/relative"), null, null, -1);
+        try (Apache5HttpTransport transport = new Apache5HttpTransport()) {
+            assertThatExceptionOfType(TransportMatrixException.class)
+                    .isThrownBy(() -> transport.executeStreaming(request));
+            assertThat(transport.executeStreamingAsync(request)).failsWithin(10, TimeUnit.SECONDS);
+            assertThatExceptionOfType(IllegalArgumentException.class)
+                    .isThrownBy(() -> transport.executeStreaming(relative));
         }
     }
 }

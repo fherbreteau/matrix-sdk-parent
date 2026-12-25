@@ -92,4 +92,12 @@ abstract class TransportContractTest {
         assertThat(response.body()).isEqualTo("é");
         assertThat(response.binaryBody()).containsExactly(bytes);
     }
+
+    @Test
+    void decodesTextWithoutAUsableCharsetAsUtf8() {
+        byte[] bytes = "é".getBytes(StandardCharsets.UTF_8);
+
+        assertThat(get(200, "text/plain", bytes).body()).isEqualTo("é");
+        assertThat(get(201, "text/plain; charset=unknown-charset", bytes).body()).isEqualTo("é");
+    }
 }

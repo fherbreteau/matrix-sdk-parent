@@ -62,7 +62,8 @@ public final class JdkHttpTransport implements Transport {
     /**
      * Creates a transport using an externally configured JDK HTTP client.
      *
-     * @param client configured HTTP client; it is reused unchanged
+     * @param client configured HTTP client; it is reused unchanged and owned by the transport: {@link #close()} closes
+     *                   it
      * @throws NullPointerException if {@code client} is null
      */
     public JdkHttpTransport(HttpClient client) {

@@ -1,18 +1,26 @@
 package io.github.fherbreteau.matrix_client.http.okhttp;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 
 import io.github.fherbreteau.matrix_client.core.exception.TransportMatrixException;
 import io.github.fherbreteau.matrix_client.core.transport.Method;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.ResponseBodies;
+import io.github.fherbreteau.matrix_client.core.transport.StreamingRequest;
+import io.github.fherbreteau.matrix_client.core.transport.StreamingResponse;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
+import okhttp3.Cache;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.Headers;
@@ -20,13 +28,16 @@ import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.RequestBody;
 import okhttp3.ResponseBody;
+import okio.BufferedSink;
 
 /**
  * HTTP transport implementation backed by OkHttp.
  *
  * <p>
  * The no-argument constructor creates a standard client for service-loader discovery. Applications may inject an
- * already configured or externally instrumented client through {@link #OkHttpTransport(OkHttpClient)}.
+ * already configured or externally instrumented client through {@link #OkHttpTransport(OkHttpClient)}. An injected
+ * client is owned by the transport: {@link #close()} releases its resources, including the dispatcher and connection
+ * pool it may share with clients derived from it.
  *
  * <p>
  * This SDK transport implementation has no direct Matrix specification counterpart.
@@ -45,11 +56,31 @@ public final class OkHttpTransport implements Transport {
     /**
      * Creates a transport using an externally configured OkHttp client.
      *
-     * @param client configured HTTP client; it is reused unchanged
+     * @param client configured HTTP client; it is reused unchanged and released by {@link #close()}
      * @throws NullPointerException if {@code client} is null
      */
     public OkHttpTransport(OkHttpClient client) {
         this.client = Objects.requireNonNull(client, "client");
+    }
+
+    /**
+     * Shuts down the dispatcher executor, evicts the idle connections and closes the cache of the client. Pending
+     * asynchronous operations are not awaited.
+     *
+     * @throws UncheckedIOException if the cache cannot be closed
+     */
+    @Override
+    public void close() {
+        client.dispatcher().executorService().shutdown();
+        client.connectionPool().evictAll();
+        Cache cache = client.cache();
+        if (cache != null) {
+            try {
+                cache.close();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
     }
 
     @Override
@@ -64,9 +95,38 @@ public final class OkHttpTransport implements Transport {
 
     @Override
     public CompletableFuture<Response> executeAsync(Request request) {
-        okhttp3.Request okhttpRequest = toOkHttpRequest(request);
-        Call call = client.newCall(okhttpRequest);
-        CompletableFuture<Response> result = new CompletableFuture<>() {
+        return enqueue(toOkHttpRequest(request), (call, response) -> {
+            try (response) {
+                return toSdkResponse(response);
+            }
+        }, response -> {
+        });
+    }
+
+    @Override
+    public boolean supportsStreaming() {
+        return true;
+    }
+
+    @Override
+    public StreamingResponse executeStreaming(StreamingRequest request) {
+        Call call = client.newCall(toOkHttpRequest(request));
+        try {
+            return toStreamingResponse(call, call.execute());
+        } catch (IOException e) {
+            throw new TransportMatrixException(HTTP_COMMUNICATION_FAILED, e);
+        }
+    }
+
+    @Override
+    public CompletableFuture<StreamingResponse> executeStreamingAsync(StreamingRequest request) {
+        return enqueue(toOkHttpRequest(request), this::toStreamingResponse, StreamingResponse::close);
+    }
+
+    private <T> CompletableFuture<T> enqueue(okhttp3.Request request, BiFunction<Call, okhttp3.Response, T> mapper,
+            Consumer<T> release) {
+        Call call = client.newCall(request);
+        CompletableFuture<T> result = new CompletableFuture<>() {
             @Override
             public boolean cancel(boolean mayInterruptIfRunning) {
                 call.cancel();
@@ -81,9 +141,13 @@ public final class OkHttpTransport implements Transport {
 
             @Override
             public void onResponse(Call completedCall, okhttp3.Response response) {
-                try (response) {
-                    result.complete(toSdkResponse(response));
+                try {
+                    T mapped = mapper.apply(completedCall, response);
+                    if (!result.complete(mapped)) {
+                        release.accept(mapped);
+                    }
                 } catch (RuntimeException exception) {
+                    response.close();
                     result.completeExceptionally(exception);
                 }
             }
@@ -91,18 +155,71 @@ public final class OkHttpTransport implements Transport {
         return result;
     }
 
-    private okhttp3.Request toOkHttpRequest(Request request) {
+    private StreamingResponse toStreamingResponse(Call call, okhttp3.Response response) {
+        return new StreamingResponse(response.code(), toSdkHeaders(response.headers()),
+                new ResponseStream(response.body().byteStream(), response, call::cancel));
+    }
+
+    private okhttp3.Request toOkHttpRequest(StreamingRequest request) {
         Objects.requireNonNull(request, "request");
-        URI uri = Objects.requireNonNull(request.url(), "request URL");
+        String method = toMethod(request.method());
+        RequestBody body = null;
+        if (request.body() != null) {
+            body = toStreamingBody(request.body(), request.contentLength());
+        } else if (request.method() == Method.POST || request.method() == Method.PUT
+                || request.method() == Method.PATCH) {
+            body = RequestBody.create(new byte[0], (MediaType) null);
+        }
+        return builder(request.url(), request.headers()).method(method, body).build();
+    }
+
+    private RequestBody toStreamingBody(InputStream stream, long length) {
+        if (length == 0) {
+            return RequestBody.create(new byte[0], (MediaType) null);
+        }
+        AtomicBoolean consumed = new AtomicBoolean();
+        return new RequestBody() {
+            @Override
+            public MediaType contentType() {
+                // Taken from the request headers
+                return null;
+            }
+
+            @Override
+            public long contentLength() {
+                return length;
+            }
+
+            @Override
+            public boolean isOneShot() {
+                return true;
+            }
+
+            @Override
+            public void writeTo(BufferedSink sink) throws IOException {
+                if (consumed.getAndSet(true)) {
+                    throw new IOException("A streamed request body can only be sent once");
+                }
+                stream.transferTo(sink.outputStream());
+            }
+        };
+    }
+
+    private okhttp3.Request.Builder builder(URI url, Map<String, String> requestHeaders) {
+        URI uri = Objects.requireNonNull(url, "request URL");
         if (!uri.isAbsolute()
                 || !("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))) {
             throw new IllegalArgumentException("HTTP request URL must be an absolute http or https URL");
         }
-        RequestBody body = toRequestBody(request);
         okhttp3.Request.Builder builder = new okhttp3.Request.Builder().url(uri.toString());
-        request.headers().forEach(builder::header);
-        builder.method(toMethod(request.method()), body);
-        return builder.build();
+        requestHeaders.forEach(builder::header);
+        return builder;
+    }
+
+    private okhttp3.Request toOkHttpRequest(Request request) {
+        Objects.requireNonNull(request, "request");
+        RequestBody body = toRequestBody(request);
+        return builder(request.url(), request.headers()).method(toMethod(request.method()), body).build();
     }
 
     private RequestBody toRequestBody(Request request) {
@@ -135,13 +252,17 @@ public final class OkHttpTransport implements Transport {
             throw new TransportMatrixException(HTTP_COMMUNICATION_FAILED, e);
         }
         Headers responseHeaders = response.headers();
+        byte[] body = ResponseBodies.binary(response.code(), bytes);
+        return new Response(response.code(), toSdkHeaders(responseHeaders),
+                ResponseBodies.text(responseHeaders.get("Content-Type"), body), body);
+    }
+
+    private Map<String, String> toSdkHeaders(Headers responseHeaders) {
         Map<String, String> headers = new LinkedHashMap<>();
         for (String name : responseHeaders.names()) {
             headers.put(name, String.join(", ", responseHeaders.values(name)));
         }
-        byte[] body = ResponseBodies.binary(response.code(), bytes);
-        return new Response(response.code(), headers, ResponseBodies.text(responseHeaders.get("Content-Type"), body),
-                body);
+        return headers;
     }
 
 }

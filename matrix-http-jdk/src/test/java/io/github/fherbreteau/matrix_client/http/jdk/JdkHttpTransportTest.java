@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.http.jdk;
 
+import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
@@ -243,5 +244,26 @@ class JdkHttpTransportTest {
             assertThat(binary.body()).isNull();
             assertThat(binary.binaryBody()).containsExactly((byte) 255);
         }
+    }
+
+    @Test
+    void closeClosesTheInjectedClientAndCanBeCalledTwice() {
+        HttpClient client = HttpClient.newHttpClient();
+        JdkHttpTransport transport = new JdkHttpTransport(client);
+
+        transport.close();
+        transport.close();
+
+        assertThat(client.isTerminated()).isTrue();
+    }
+
+    @Test
+    void closesTheDiscoveredTransport() {
+        Transport transport = ServiceLoader.load(Transport.class).findFirst().orElseThrow();
+        Request request = new Request(Method.GET, URI.create("http://127.0.0.1:1/"), Map.of(), null);
+
+        transport.close();
+
+        assertThat(transport.executeAsync(request)).failsWithin(10, TimeUnit.SECONDS);
     }
 }
