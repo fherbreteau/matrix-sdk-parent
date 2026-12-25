@@ -77,7 +77,7 @@ Test tooling in place: JUnit Jupiter + AssertJ (versions managed in the parent `
 |---|---|
 | `matrix-model` | Spec records and types, grouped by feature of the specification: identifiers in the root package (`UserId`, `RoomId`, `EventId`…); request and response bodies named `XxxRequest` / `XxxResponse` in `auth`, `account`, `discovery`, `capabilities`, `filter`, `sync`, `room` (and `room.alias`, `room.membership`, `room.directory`), `message`, `relations`, `search`, `space`, `profile`, `userdirectory`, `presence`, `push`, `receipt`, `typing`, `media`, `device`, `e2ee`, `admin`, `voip`, `openid`, `thirdparty`; events in `events.*` (`ClientEvent`, `events.state.*`). Components whose specification is unclear are typed `Object` with a `// SPEC-UNCLEAR:` comment. |
 | `matrix-core` | `MatrixClient`, `MatrixClientFactory`, `Synchronizer`, `RoomManagement`, `UserManagement`; SPI `codec.JsonCodec`, `transport.HttpTransport`, `auth.MatrixAuthenticationProvider`; exceptions `exception.*`; implementation in `internal.*` |
-| `matrix-http-*` | HTTP transport implementations: `matrix-http-jdk` (JDK `HttpClient`, with streaming), `matrix-http-okhttp` and `matrix-http-apache5` (buffered only) |
+| `matrix-http-*` | HTTP transport implementations: `matrix-http-jdk` (JDK `HttpClient`), `matrix-http-okhttp` and `matrix-http-apache5`, all with streaming |
 | `matrix-json-jackson2/3`, `matrix-json-gson`, `matrix-json-jsonb` | JSON codecs; `matrix-json-jackson2`, `matrix-json-jackson3`, `matrix-json-gson` and `matrix-json-jsonb` provide Jackson 2, Jackson 3, Gson and JSON-B implementations |
 | `matrix-tck` | Abstract contracts every implementation must pass |
 | `matrix-test` | Shared test tooling |

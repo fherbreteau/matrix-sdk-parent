@@ -1,6 +1,6 @@
 # HTTP transport contract
 
-Status: implemented for the buffered contract (all providers) and for streaming and redirects (JDK provider only)
+Status: implemented by all providers
 
 This page complements [HTTP transport resource lifecycle](transport-resource-lifecycle.md).
 
@@ -9,9 +9,9 @@ This page complements [HTTP transport resource lifecycle](transport-resource-lif
 | Behavior | JDK | OkHttp | Apache HttpClient 5 |
 |---|---|---|---|
 | Body presence and charset rules | yes | yes | yes |
-| Streaming request and response bodies | yes | no | no |
-| Media redirects | yes | no, 3xx returned | no, 3xx returned |
-| Asynchronous cancellation reaches the request | yes | yes | no, the blocking request keeps running |
+| Streaming request and response bodies | yes | yes | yes |
+| Media redirects | yes | yes | yes |
+| Asynchronous cancellation reaches the request | yes | yes | yes |
 
 The redirect row describes the clients built by the no-argument constructors. An injected client keeps its own configuration.
 
@@ -35,21 +35,37 @@ The redirect row describes the clients built by the no-argument constructors. An
 `Transport.executeStreaming` and `executeStreamingAsync` are optional: check `supportsStreaming()`, otherwise they throw `UnsupportedOperationException`. The buffered `Request` and `Response` records are unchanged, so existing providers stay source and binary compatible.
 
 - The caller owns the request stream. The transport reads it once and never closes it. A request with a body cannot be sent twice.
-- A `contentLength` of `-1` means unknown; `0` sends no body.
+- A `contentLength` of `-1` means unknown; `0` sends an empty body. A stream shorter than its declared length fails the request.
+- `OkHttpTransport` rejects a body on a `GET` request.
 - The caller owns the response and must close it. Closing it early abandons the transfer. Close every response before closing the transport: `HttpClient.close()` waits for unfinished exchanges.
 - Cancelling the future returned by `executeStreamingAsync` cancels the request before the response is delivered. Afterwards, close the response.
+- Providers whose client needs an abort to abandon a transfer wrap the body in `ResponseBodyStream`, which also makes zero-length reads return immediately.
+- Known limitation of `Apache5HttpTransport`: HttpClient aborts a connection with `SO_LINGER` 0. When an upload is cancelled while data is being sent at full speed, the client releases its resources but the server may not be told, and then waits until its own timeout (reproduced with HttpClient 5 alone, on macOS loopback).
+- Cancellation and closing abort the local transfer. An upload blocked reading the caller's stream stops only once that read returns.
 
 Limitation: `MatrixClient` media operations still use buffered responses, which hold the whole body in memory. Streaming is only available through a `Transport`.
 
-## Redirects (JDK provider)
+## Redirects
 
 The [media repository](https://spec.matrix.org/v1.19/client-server-api/#content-repository) may answer downloads and thumbnails with a redirect.
 
 - Followed: `GET` requests whose path is a media `download` or `thumbnail` endpoint, on status 301, 302, 303, 307 or 308, at most five hops.
 - `Authorization`, `Cookie` and `Proxy-Authorization` are dropped as soon as the scheme, host or port changes, and are not restored on later hops.
 - Not followed, the 3xx response being returned: other methods or paths, `https` to `http`, non-HTTP or invalid locations, and hops beyond the limit.
-- An injected `HttpClient` configured to follow redirects applies its own rules instead, including for credentials.
+- Requests with a body are not resent.
+- The policy lives in `MediaRedirects` (`matrix-core`), shared by the providers. Every followed hop goes through the same client, so interceptors of an injected client apply to it, including any that adds credentials.
+- An injected client configured to follow redirects applies its own rules instead, including for credentials.
+- `/login/sso/redirect` is not followed: it answers for the user's browser.
 
-## Cancellation (JDK provider)
+## Asynchronous execution and cancellation
 
-Cancelling the future returned by `executeAsync` or `executeStreamingAsync` cancels the request in flight, including a followed redirect.
+Cancelling the future returned by `executeAsync` or `executeStreamingAsync` cancels the request in flight, including a redirect followed by the JDK provider. No provider runs a request on `ForkJoinPool.commonPool()`.
+
+`Apache5HttpTransport` holds a classic client and, depending on its constructor, an asynchronous one:
+
+| Constructor | Buffered `executeAsync` | Streaming calls |
+|---|---|---|
+| no argument, or `(CloseableHttpClient, CloseableHttpAsyncClient)` | asynchronous client | classic client, on a virtual thread when asynchronous |
+| `(CloseableHttpClient)` | classic client on a virtual thread | classic client, on a virtual thread when asynchronous |
+
+When injecting both clients, configure them alike (proxy, TLS, interceptors, redirects). Streaming uses the classic client because the streams are blocking `InputStream`s.

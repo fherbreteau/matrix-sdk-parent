@@ -1,6 +1,6 @@
 # HTTP transport resource lifecycle
 
-Status: implemented for the core SPI, JDK HTTP transport, and Matrix client factory
+Status: implemented for the core SPI, the three HTTP transports, and the Matrix client factory
 
 ## Context
 
@@ -11,7 +11,10 @@ Providers may also be injected directly through `MatrixClientFactory.transport(.
 ## Decision
 
 1. `Transport` extends `AutoCloseable` and has a no-op default `close()` method. This preserves compatibility for existing implementations and test doubles that do not own closeable resources.
-2. Each provider closes the resources it owns when its `close()` method is called. In particular, `JdkHttpTransport.close()` closes its `HttpClient`, whether created internally or injected. Therefore, an injected client must be considered transferred to the transport's lifecycle and should not be shared beyond it. Since `HttpClient.close()` was introduced in Java 21, this module's minimum supported JDK is Java 21.
+2. Each provider closes its HTTP clients when its `close()` method is called, whether it created them or they were injected. An injected client is transferred to the transport's lifecycle and must not be shared beyond it.
+   - `JdkHttpTransport` closes its `HttpClient`. Since `HttpClient.close()` was introduced in Java 21, this module's minimum supported JDK is Java 21.
+   - `Apache5HttpTransport` closes its `CloseableHttpClient` and, when it has one, its `CloseableHttpAsyncClient`.
+   - `OkHttpTransport` shuts down the dispatcher executor, evicts the idle connections and closes the cache of its `OkHttpClient`. Clients derived with `newBuilder()` share the dispatcher and the connection pool, so they are affected too.
 3. `MatrixClient` extends `AutoCloseable` and provides a default no-op `close()` without checked exceptions, preserving compatibility for external implementations. The SDK implementation overrides it to close owned resources.
 4. `MatrixClientFactory` marks a transport loaded by `ServiceLoader` as SDK-owned. The resulting `MatrixClient.close()` closes the owned transport.
 5. A transport supplied through `MatrixClientFactory.transport(...)` is caller-owned. Closing the resulting client does not close that transport.
@@ -54,4 +57,4 @@ try (Transport transport = new JdkHttpTransport(configuredHttpClient)) {
 
 ## Implementation status and follow-up
 
-Implemented in `Transport`, `MatrixClient`, `MatrixClientFactory`, `MatrixClientImpl`, `RefreshOnUnauthorizedTransport`, and `JdkHttpTransport`. Other providers should override `close()` when they own resources (for example, Apache HttpClient); their lifecycle must be covered by tests before claiming they release all provider resources. The SDK-owned flag must also be preserved if future factory or builder APIs can replace or wrap a discovered provider.
+Implemented in `Transport`, `MatrixClient`, `MatrixClientFactory`, `MatrixClientImpl`, `RefreshOnUnauthorizedTransport`, `JdkHttpTransport`, `Apache5HttpTransport`, and `OkHttpTransport`. A new provider owning resources must override `close()` and cover it with tests. The SDK-owned flag must also be preserved if future factory or builder APIs can replace or wrap a discovered provider.

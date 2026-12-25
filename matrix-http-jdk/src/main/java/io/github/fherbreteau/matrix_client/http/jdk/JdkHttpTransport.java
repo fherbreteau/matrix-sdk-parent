@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.http.jdk;
 
+import io.github.fherbreteau.matrix_client.core.transport.MediaRedirects;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -62,7 +63,8 @@ public final class JdkHttpTransport implements Transport {
     /**
      * Creates a transport using an externally configured JDK HTTP client.
      *
-     * @param client configured HTTP client; it is reused unchanged
+     * @param client configured HTTP client; it is reused unchanged and owned by the transport: {@link #close()} closes
+     *                   it
      * @throws NullPointerException if {@code client} is null
      */
     public JdkHttpTransport(HttpClient client) {
@@ -110,7 +112,7 @@ public final class JdkHttpTransport implements Transport {
             HttpRequest current = request;
             for (int hop = 0;; hop++) {
                 HttpResponse<T> response = client.send(current, handler);
-                Optional<HttpRequest> redirect = MediaRedirects.next(response, hop);
+                Optional<HttpRequest> redirect = redirect(response, hop);
                 if (redirect.isEmpty()) {
                     return response;
                 }
@@ -157,7 +159,7 @@ public final class JdkHttpTransport implements Transport {
                 return;
             }
             try {
-                Optional<HttpRequest> redirect = MediaRedirects.next(response, hop);
+                Optional<HttpRequest> redirect = redirect(response, hop);
                 if (redirect.isPresent()) {
                     discard(response);
                     sendHop(redirect.get(), handler, hop + 1, inFlight, result, mapper, release);
@@ -171,6 +173,20 @@ public final class JdkHttpTransport implements Transport {
                 result.completeExceptionally(toTransportFailure(e));
             }
         });
+    }
+
+    private Optional<HttpRequest> redirect(HttpResponse<?> response, int hop) {
+        HttpRequest request = response.request();
+        // A request with a body is not resent
+        if (request.bodyPublisher().map(HttpRequest.BodyPublisher::contentLength).orElse(0L) != 0) {
+            return Optional.empty();
+        }
+        return MediaRedirects
+                .target(Method.valueOf(request.method()), request.uri(), response.statusCode(),
+                        response.headers().firstValue("Location").orElse(null), hop)
+                .map(target -> HttpRequest
+                        .newBuilder(request, (name, value) -> MediaRedirects.forwards(name, request.uri(), target))
+                        .uri(target).build());
     }
 
     private void discard(HttpResponse<?> response) {
