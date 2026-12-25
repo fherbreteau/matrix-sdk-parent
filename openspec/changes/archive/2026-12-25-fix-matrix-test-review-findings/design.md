@@ -22,6 +22,9 @@ See [proposal.md](proposal.md) for motivation. `MatrixServerRegistry` uses a `Co
 3. **Preserve primary failures.** If container close or directory deletion also fails, attach those failures as suppressed to the original construction exception. Do not replace the startup/configuration cause with cleanup failure.
 4. **Test concurrency deterministically.** Use latches and a controllable test server factory to force acquire/close overlap; assert pre-shutdown acquisitions are drained and closed, acquisitions during shutdown are rejected, later acquisitions work after reopening, and every created server is closed exactly once.
 
+5. **Register one future per configuration.** The first acquisition for a configuration registers a `CompletableFuture` and creates the server outside any map or registry lock; later acquisitions wait on that future and receive the same server or the same creation failure. A failed future is removed, so a later acquisition retries. This replaces `ConcurrentHashMap.computeIfAbsent`, which holds a bin lock for the whole container startup and can therefore block the acquisition of an unrelated configuration.
+6. **Fail an acquisition that overlaps shutdown.** An acquisition that began before `closeAll()` still completes and registers its server, so that the shutdown closes it, but then throws `IllegalStateException` instead of returning a server that is being closed. The same applies to a caller reusing an existing server while shutdown starts.
+
 ## Risks / Trade-offs
 
 - [Holding a lock during server startup can serialize expensive test startup or deadlock] → Track in-progress creations explicitly or constrain lock scope; tests should cover concurrent distinct configurations and shutdown.
