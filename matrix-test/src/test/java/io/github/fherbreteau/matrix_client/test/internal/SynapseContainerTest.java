@@ -14,7 +14,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.net.Authenticator;
 import java.net.CookieHandler;
 import java.net.ProxySelector;
@@ -302,7 +302,8 @@ class SynapseContainerTest {
 
     @Test
     void removesGeneratedDirectoryWhenWritingTheConfigurationFails(@TempDir Path temporaryRoot) {
-        Map<EnableMatrix.RateLimitName, MatrixServerConfiguration.RateLimitSettings> rateLimits = new HashMap<>();
+        Map<EnableMatrix.RateLimitName, MatrixServerConfiguration.RateLimitSettings> rateLimits = new EnumMap<>(
+                EnableMatrix.RateLimitName.class);
         rateLimits.put(EnableMatrix.RateLimitName.MESSAGE, null);
         MatrixServerConfiguration invalid = new MatrixServerConfiguration(CONFIGURATION.image(), false, false, true,
                 rateLimits, false, false, "matrix_test_user", "matrix-test-password", List.of());

@@ -175,7 +175,7 @@ class MatrixServerRegistryTest {
             return server;
         });
 
-        assertThat(results).allSatisfy(result -> assertThat(result.join()).isSameAs(server));
+        assertThat(results).hasSize(2).allSatisfy(result -> assertThat(result.join()).isSameAs(server));
         assertThat(factoryCalls).hasValue(1);
     }
 
@@ -187,7 +187,7 @@ class MatrixServerRegistryTest {
             throw failure;
         });
 
-        assertThat(results).allSatisfy(result -> assertThatThrownBy(result::join).cause().isSameAs(failure));
+        assertThat(results).hasSize(2).allSatisfy(result -> assertThatThrownBy(result::join).cause().isSameAs(failure));
         assertThatIllegalStateException().isThrownBy(() -> MatrixServerRegistry.get(CONFIGURATION));
     }
 
@@ -199,7 +199,7 @@ class MatrixServerRegistryTest {
             throw failure;
         });
 
-        assertThat(results).allSatisfy(result -> assertThatThrownBy(result::join).cause().isSameAs(failure));
+        assertThat(results).hasSize(2).allSatisfy(result -> assertThatThrownBy(result::join).cause().isSameAs(failure));
         assertThatIllegalStateException().isThrownBy(() -> MatrixServerRegistry.get(CONFIGURATION));
     }
 
