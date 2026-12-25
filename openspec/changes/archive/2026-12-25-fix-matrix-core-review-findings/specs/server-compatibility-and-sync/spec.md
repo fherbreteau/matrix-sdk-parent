@@ -19,7 +19,7 @@ The SDK MUST parse numeric HTTP `Retry-After` values and convert seconds to mill
 
 #### Scenario: Matrix retry_after_ms is negative
 - **WHEN** a server returns a negative Matrix `retry_after_ms` value
-- **THEN** the SDK rejects the invalid delay instead of exposing a negative retry interval
+- **THEN** the SDK rejects the invalid delay with a `CodecMatrixException` (`SDK_BAD_RESPONSE`) instead of exposing a negative retry interval
 
 #### Scenario: HTTP-date Retry-After is in the past
 - **WHEN** a server returns a valid HTTP date earlier than the current time

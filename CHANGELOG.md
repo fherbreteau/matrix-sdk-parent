@@ -23,6 +23,10 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 - **Data model**: Records of the Matrix Client-Server API v1.19 in `matrix-model` — identifiers, request and response bodies grouped by feature of the specification, event envelopes and the contents of the events of the specification
 - **Client**: Synchronous `MatrixClient` built by `MatrixClientFactory`, with server discovery, fixed-token and login authentication with token refresh, and the `JsonCodec` and `HttpTransport` service interfaces
 
+### 🐛 Bug Fixes
+
+- **Rate limiting**: A very large `Retry-After` value now saturates instead of failing or overflowing, and a negative `retry_after_ms` is reported as a `CodecMatrixException`
+
 ### 📚 Documentation
 
 - **Architecture decisions**: Event content typing, server and room version compatibility, exception hierarchy, application service mode, extension API and room state management, in `docs/architecture/`

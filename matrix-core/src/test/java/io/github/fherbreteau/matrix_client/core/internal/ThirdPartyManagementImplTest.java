@@ -7,8 +7,10 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
+import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.exception.ForbiddenMatrixException;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.UserId;
@@ -38,6 +40,36 @@ class ThirdPartyManagementImplTest extends ManagementTestSupport {
         assertThat(management.getUsers(new UserId("@alice:example.org"))).isEmpty();
         assertThat(transport.request.url().getRawQuery()).contains("userid=%40alice%3Aexample.org");
         assertThatThrownBy(() -> management.getProtocol(null)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void rejectsParameterizedLookupsWithClassOnlyCodec() {
+        ThirdPartyManagementImpl management = new ThirdPartyManagementImpl(BASE_URI, transport, classOnlyCodec(),
+                authentication);
+        RoomAlias alias = new RoomAlias("#alias:example.org");
+        UserId userId = new UserId("@alice:example.org");
+
+        List<ThrowingCallable> lookups = List.of(management::getProtocols, () -> management.getLocations("irc", null),
+                () -> management.getLocations(alias), () -> management.getUsers("irc", null),
+                () -> management.getUsers(userId));
+
+        assertThat(lookups).hasSize(5)
+                .allSatisfy(lookup -> assertThatThrownBy(lookup).isInstanceOf(UnsupportedOperationException.class)
+                        .hasMessage("This JsonCodec does not support parameterized target types"));
+    }
+
+    private static JsonCodec classOnlyCodec() {
+        return new JsonCodec() {
+            @Override
+            public <T> T deserialize(String json, Class<T> type) {
+                throw new AssertionError("Parameterized lookups must not decode the raw type " + type);
+            }
+
+            @Override
+            public <T> String serialize(T value) {
+                throw new AssertionError("Lookups must not serialize");
+            }
+        };
     }
 
     @Test

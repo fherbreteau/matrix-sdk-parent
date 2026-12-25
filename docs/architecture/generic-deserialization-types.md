@@ -120,6 +120,8 @@ This is a public SPI change and must be made before the first JSON codec impleme
 
 All in-repository codecs and the TCK must still be updated together before generic type references are used in production call sites. Existing external providers remain usable for their supported `Class<T>` calls.
 
+Core currently requires parameterized decoding for `ThirdPartyManagementImpl#getProtocols`, `getLocations`, and `getUsers`. All bundled providers implement this path. Existing class-only third-party providers remain compatible for class-based operations; these three operations fail explicitly with `UnsupportedOperationException` when the provider has not implemented parameterized decoding. Providers must not erase the `TypeRef` and decode a raw map or list.
+
 ## Implementation sequence
 
 1. Finalize the `TypeRef<T>` API, including `of(Class<T>)`, `of(Type)`, nested type capture, and invalid/unresolved type behavior.

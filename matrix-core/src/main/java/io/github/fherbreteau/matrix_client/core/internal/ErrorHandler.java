@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.core.internal;
 
+import java.math.BigInteger;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -10,6 +11,7 @@ import java.util.Locale;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredMatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.ConflictMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.ForbiddenMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.InvalidRequestMatrixException;
@@ -95,6 +97,9 @@ public class ErrorHandler {
 
     private RateLimitMatrixException rateLimitException(String errcode, String error, Long retryAfterMs,
             Response response) {
+        if (retryAfterMs != null && retryAfterMs < 0) {
+            throw CodecMatrixException.deserializationException("retry_after_ms must not be negative");
+        }
         long retryDelay = retryAfterMs != null ? retryAfterMs : parseRetryAfter(response.getHeader("Retry-After"));
         return new RateLimitMatrixException(errcode, error, retryDelay);
     }
@@ -106,16 +111,18 @@ public class ErrorHandler {
         Instant now = Instant.now();
         String value = retryAfter.trim();
 
-        // Case 1: delay in seconds -> direct conversion to milliseconds
-        if (value.chars().allMatch(Character::isDigit)) {
-            return Long.parseLong(value) * 1000L;
+        // Delta-seconds are converted to milliseconds, saturating at the largest representable delay.
+        if (value.chars().allMatch(character -> character >= '0' && character <= '9')) {
+            BigInteger seconds = new BigInteger(value);
+            BigInteger maximumSeconds = BigInteger.valueOf(Long.MAX_VALUE / 1000L);
+            return seconds.compareTo(maximumSeconds) > 0 ? Long.MAX_VALUE : seconds.longValue() * 1000L;
         }
 
-        // Case 2: HTTP date -> difference from the reference instant
+        // HTTP dates are measured from the current instant.
         try {
             Instant retryDate = ZonedDateTime.parse(value, HTTP_DATE_FORMATTER).toInstant();
             long delayMillis = Duration.between(now, retryDate).toMillis();
-            return Math.max(delayMillis, 0L); // date already past -> no wait
+            return Math.max(delayMillis, 0L);
         } catch (DateTimeParseException e) {
             return 0;
         }
