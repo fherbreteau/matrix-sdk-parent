@@ -228,6 +228,69 @@ class JdkHttpTransportStreamingTest {
     }
 
     @Test
+    void cancellationBeforeTheResponseReachesTheServer() throws Exception {
+        HeldExchange held = hold("/held");
+        try (JdkHttpTransport transport = new JdkHttpTransport()) {
+            assertCancelled(transport.executeAsync(new Request(Method.GET, url(origin, "/held"), Map.of(), null)),
+                    held);
+        }
+    }
+
+    @Test
+    void cancellationOfAStreamingRequestReachesTheServer() throws Exception {
+        HeldExchange held = hold("/held");
+        try (JdkHttpTransport transport = new JdkHttpTransport()) {
+            assertCancelled(transport.executeStreamingAsync(
+                    new StreamingRequest(Method.GET, url(origin, "/held"), null, null, -1)), held);
+        }
+    }
+
+    @Test
+    void cancellationReachesTheTargetOfARedirect() throws Exception {
+        redirect(MEDIA, 307, "/held");
+        HeldExchange held = hold("/held");
+        try (JdkHttpTransport transport = new JdkHttpTransport()) {
+            assertCancelled(transport.executeAsync(authorized(url(origin, MEDIA))), held);
+        }
+    }
+
+    private record HeldExchange(CountDownLatch received, CountDownLatch cancelled, CountDownLatch disconnected) {
+    }
+
+    /** Sends nothing back until the client has cancelled, then writes until the connection fails. */
+    private HeldExchange hold(String path) {
+        HeldExchange held = new HeldExchange(new CountDownLatch(1), new CountDownLatch(1), new CountDownLatch(1));
+        origin.createContext(path, exchange -> {
+            held.received().countDown();
+            try {
+                if (held.cancelled().await(10, TimeUnit.SECONDS)) {
+                    exchange.sendResponseHeaders(200, 0);
+                    OutputStream output = exchange.getResponseBody();
+                    while (true) {
+                        output.write(new byte[8192]);
+                        output.flush();
+                    }
+                }
+            } catch (IOException e) {
+                held.disconnected().countDown();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        return held;
+    }
+
+    private static void assertCancelled(CompletableFuture<?> future, HeldExchange held) throws InterruptedException {
+        assertThat(held.received().await(10, TimeUnit.SECONDS)).isTrue();
+
+        assertThat(future.cancel(true)).isTrue();
+        held.cancelled().countDown();
+
+        assertThat(held.disconnected().await(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(future).isCancelled();
+    }
+
+    @Test
     void reportsStreamingFailures() {
         StreamingRequest request = new StreamingRequest(Method.GET, URI.create("http://127.0.0.1:1/"), null, null, -1);
         try (JdkHttpTransport transport = new JdkHttpTransport()) {
