@@ -15,6 +15,7 @@ See [proposal.md](proposal.md) for motivation. The reviewed JDK provider current
 - Follow arbitrary redirects for every HTTP method without policy checks.
 - Change Matrix JSON from UTF-8.
 - Add a third-party HTTP or streaming dependency.
+- Follow redirects in the OkHttp and Apache HttpClient 5 transports. This remains open work, not covered by any change yet; they return the redirect response.
 
 ## Decisions
 

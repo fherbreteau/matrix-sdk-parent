@@ -3,14 +3,14 @@
 ## ADDED Requirements
 
 ### Requirement: Redirect handling protects credentials across authorities
-The HTTP transport MUST handle redirects permitted for media responses without forwarding authorization credentials to a different authority unless the caller explicitly authorizes that behavior.
+The JDK HTTP transport MUST handle redirects permitted for media responses without forwarding authorization credentials to a different authority unless the caller explicitly authorizes that behavior. This requirement does not cover the OkHttp and Apache HttpClient 5 transports, which return the redirect response to the caller.
 
 #### Scenario: Media response redirects within the same authority
-- **WHEN** a media response redirects to another resource on the same authority
+- **WHEN** a media response received by the JDK transport redirects to another resource on the same authority
 - **THEN** the transport follows the redirect according to its configured safe policy
 
 #### Scenario: Media response redirects to a different authority
-- **WHEN** a media response redirects to a different authority
+- **WHEN** a media response received by the JDK transport redirects to a different authority
 - **THEN** the transport does not forward authorization credentials to that authority by default
 
 ### Requirement: Large response bodies have bounded-memory consumption

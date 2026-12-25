@@ -12,6 +12,11 @@ import io.github.fherbreteau.matrix_client.core.exception.TransportMatrixExcepti
  * <p>
  * This SDK SPI has no direct Matrix specification counterpart; individual requests correspond to endpoint definitions
  * in the Client-Server API.
+ *
+ * <p>
+ * Body contract: {@link Response#binaryBody()} is {@code null} only when the status forbids a body, and empty for a
+ * zero-length body; {@link Response#body()} follows {@link ResponseBodies#text(String, byte[])}. Buffered methods hold
+ * the whole body in memory: use the streaming methods, when supported, for large bodies.
  */
 public interface Transport extends AutoCloseable {
 
@@ -222,4 +227,39 @@ public interface Transport extends AutoCloseable {
      * @return a future completed with the HTTP response, whatever its status
      */
     CompletableFuture<Response> executeAsync(Request request);
+
+    /**
+     * Indicates whether {@link #executeStreaming(StreamingRequest)} and
+     * {@link #executeStreamingAsync(StreamingRequest)} are implemented.
+     *
+     * @return {@code true} if this transport supports streamed bodies; {@code false} by default
+     */
+    default boolean supportsStreaming() {
+        return false;
+    }
+
+    /**
+     * Executes a request whose request and response bodies are streamed. The method returns once the response headers
+     * are received; the caller must close the returned response.
+     *
+     * @param request request to send
+     * @return the HTTP response, whatever its status
+     * @throws UnsupportedOperationException if {@link #supportsStreaming()} is {@code false}
+     * @throws TransportMatrixException      if communication with the server fails
+     */
+    default StreamingResponse executeStreaming(StreamingRequest request) throws TransportMatrixException {
+        throw new UnsupportedOperationException("This transport does not support streaming");
+    }
+
+    /**
+     * Asynchronous variant of {@link #executeStreaming(StreamingRequest)}. Cancelling the returned future before it
+     * completes cancels the request. Once it has completed, closing the response abandons the transfer.
+     *
+     * @param request request to send
+     * @return a future completed with the HTTP response once its headers are received
+     * @throws UnsupportedOperationException if {@link #supportsStreaming()} is {@code false}
+     */
+    default CompletableFuture<StreamingResponse> executeStreamingAsync(StreamingRequest request) {
+        throw new UnsupportedOperationException("This transport does not support streaming");
+    }
 }
