@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import io.github.fherbreteau.matrix_client.test.ApplicationServiceRegistration;
 
-final class RegistryTestServer implements MatrixServerRegistry.ManagedServer {
+class RegistryTestServer implements MatrixServerRegistry.ManagedServer {
     private final AtomicInteger closeCount;
     private final boolean failOnClose;
 

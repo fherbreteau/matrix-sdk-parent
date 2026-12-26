@@ -11,8 +11,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.net.Authenticator;
 import java.net.CookieHandler;
 import java.net.ProxySelector;
@@ -28,6 +30,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.testcontainers.containers.output.Slf4jLogConsumer;
 import org.testcontainers.containers.wait.strategy.WaitStrategy;
 
@@ -35,6 +42,8 @@ import io.github.fherbreteau.matrix_client.test.ApplicationServiceRegistration;
 import io.github.fherbreteau.matrix_client.test.EnableMatrix;
 import io.github.fherbreteau.matrix_client.test.MatrixServerConfiguration;
 
+@ResourceLock("MatrixServerRegistry")
+@ResourceLock(Resources.SYSTEM_PROPERTIES)
 class SynapseContainerTest {
     private static final String ORIGINAL_INTEGRATION_PROPERTY = System.getProperty("matrix.synapse.integration");
     private static final MatrixServerConfiguration CONFIGURATION = new MatrixServerConfiguration(
@@ -203,6 +212,110 @@ class SynapseContainerTest {
 
         assertThat(closeCount).hasValue(1);
         assertThat(Files.exists(configDirectory)).isFalse();
+    }
+
+    @Test
+    void removesConfigurationWhenContainerFactoryFails() throws IOException {
+        Path configDirectory = newConfigurationDirectory();
+        IllegalStateException failure = new IllegalStateException("synthetic factory failure");
+        SynapseContainer.setFactoriesForTesting((configuration, secret) -> configDirectory, image -> {
+            throw failure;
+        }, HttpClient::newHttpClient);
+
+        assertThatThrownBy(() -> new SynapseContainer(CONFIGURATION)).isSameAs(failure).hasNoSuppressedExceptions();
+        assertThat(configDirectory).doesNotExist();
+    }
+
+    @Test
+    void closesContainerAndRemovesConfigurationWhenConfigurationFails() throws IOException {
+        Path configDirectory = newConfigurationDirectory();
+        AtomicInteger closeCount = new AtomicInteger();
+        AssertionError failure = new AssertionError("synthetic configuration failure");
+        SynapseContainer.setFactoriesForTesting((configuration, secret) -> configDirectory,
+                image -> new StartedContainer(closeCount) {
+                    @Override
+                    public SynapseContainer.ContainerController exposePort(int port) {
+                        throw failure;
+                    }
+                }, HttpClient::newHttpClient);
+
+        assertThatThrownBy(() -> new SynapseContainer(CONFIGURATION)).isSameAs(failure);
+        assertThat(closeCount).hasValue(1);
+        assertThat(configDirectory).doesNotExist();
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void suppressesCleanupFailuresOnTheOriginalFailure() throws IOException {
+        Path configDirectory = newConfigurationDirectory();
+        Path locked = Files.createDirectory(configDirectory.resolve("locked"));
+        Files.writeString(locked.resolve("file"), "content");
+        Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("r-x------"));
+        IllegalStateException failure = new IllegalStateException("synthetic startup failure");
+        IllegalStateException closeFailure = new IllegalStateException("synthetic close failure");
+        SynapseContainer.setFactoriesForTesting((configuration, secret) -> configDirectory,
+                image -> new StartedContainer(new AtomicInteger()) {
+                    @Override
+                    public void start() {
+                        throw failure;
+                    }
+
+                    @Override
+                    public void close() {
+                        throw closeFailure;
+                    }
+                }, HttpClient::newHttpClient);
+
+        try {
+            assertThatThrownBy(() -> new SynapseContainer(CONFIGURATION)).isSameAs(failure);
+            assertThat(failure.getSuppressed()).hasSize(2).contains(closeFailure)
+                    .anySatisfy(suppressed -> assertThat(suppressed)
+                            .hasMessage("Unable to delete temporary Synapse configuration"));
+        } finally {
+            Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"));
+            SynapseContainer.deleteDirectory(configDirectory);
+        }
+    }
+
+    @Test
+    void removesConfigurationWhenContainerCloseThrowsAnError() throws IOException {
+        Path configDirectory = newConfigurationDirectory();
+        IllegalStateException failure = new IllegalStateException("synthetic startup failure");
+        AssertionError closeFailure = new AssertionError("synthetic close error");
+        SynapseContainer.setFactoriesForTesting((configuration, secret) -> configDirectory,
+                image -> new StartedContainer(new AtomicInteger()) {
+                    @Override
+                    public void start() {
+                        throw failure;
+                    }
+
+                    @Override
+                    public void close() {
+                        throw closeFailure;
+                    }
+                }, HttpClient::newHttpClient);
+
+        assertThatThrownBy(() -> new SynapseContainer(CONFIGURATION)).isSameAs(failure)
+                .hasSuppressedException(closeFailure);
+        assertThat(configDirectory).doesNotExist();
+    }
+
+    @Test
+    void removesGeneratedDirectoryWhenWritingTheConfigurationFails(@TempDir Path temporaryRoot) {
+        Map<EnableMatrix.RateLimitName, MatrixServerConfiguration.RateLimitSettings> rateLimits = new EnumMap<>(
+                EnableMatrix.RateLimitName.class);
+        rateLimits.put(EnableMatrix.RateLimitName.MESSAGE, null);
+        MatrixServerConfiguration invalid = new MatrixServerConfiguration(CONFIGURATION.image(), false, false, true,
+                rateLimits, false, false, "matrix_test_user", "matrix-test-password", List.of());
+        String originalTemporaryDirectory = System.getProperty("java.io.tmpdir");
+        System.setProperty("java.io.tmpdir", temporaryRoot.toString());
+        try {
+            assertThatThrownBy(() -> SynapseContainer.createConfigurationDirectory(invalid, "test-secret"))
+                    .isInstanceOf(NullPointerException.class);
+        } finally {
+            System.setProperty("java.io.tmpdir", originalTemporaryDirectory);
+        }
+        assertThat(temporaryRoot).isEmptyDirectory();
     }
 
     private static final class CloseTrackingContainer implements MatrixServerRegistry.ManagedServer {
@@ -398,7 +511,7 @@ class SynapseContainerTest {
         }
     }
 
-    private static final class StartedContainer implements SynapseContainer.ContainerController {
+    private static class StartedContainer implements SynapseContainer.ContainerController {
         private final AtomicInteger closeCount;
 
         private StartedContainer(AtomicInteger closeCount) {

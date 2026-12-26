@@ -181,17 +181,29 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
         return nonceMatcher.group(1);
     }
 
-    @SuppressWarnings("java:S2095")
+    @SuppressWarnings({ "java:S2095", "java:S1181" })
     SynapseContainer(MatrixServerConfiguration configuration) {
         this.configuration = configuration;
         registrationSharedSecret = UUID.randomUUID().toString() + UUID.randomUUID();
         TestFactories factories = TEST_FACTORIES.get();
         dataDirectory = factories.configurationDirectoryFactory().create(configuration, registrationSharedSecret);
-        username = resolveUsername(configuration);
-        password = resolvePassword(configuration);
-        ContainerController synapseContainer = factories.containerFactory().create(configuration.image())
-                .withEnv("SYNAPSE_SERVER_NAME", "localhost").withEnv("SYNAPSE_REPORT_STATS", "no")
-                .withEnv("SYNAPSE_CONFIG_DIR", "/data")
+        ContainerController created = null;
+        try {
+            username = resolveUsername(configuration);
+            password = resolvePassword(configuration);
+            created = factories.containerFactory().create(configuration.image());
+            container = configure(created);
+            container.start();
+            createTestUser();
+        } catch (RuntimeException | Error e) {
+            cleanUpFailedConstruction(e, created, dataDirectory);
+            throw e;
+        }
+    }
+
+    private ContainerController configure(ContainerController controller) {
+        ContainerController synapseContainer = controller.withEnv("SYNAPSE_SERVER_NAME", "localhost")
+                .withEnv("SYNAPSE_REPORT_STATS", "no").withEnv("SYNAPSE_CONFIG_DIR", "/data")
                 .withEnv("SYNAPSE_CONFIG_PATH", "/data/homeserver" + YAML_EXTENSION)
                 .withEnv("SYNAPSE_DATA_DIR", "/data").withEnv("SYNAPSE_MEDIA_STORE_PATH", "/data/media_store")
                 .withFile(dataDirectory.resolve("homeserver" + YAML_EXTENSION), "/data/homeserver" + YAML_EXTENSION)
@@ -202,18 +214,26 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
         }
         synapseContainer.waitingFor(Wait.forHttp("/_matrix/client/versions").forPort(HTTP_PORT).forStatusCode(200)
                 .withStartupTimeout(Duration.ofMinutes(3)));
-        container = synapseContainer;
-        try {
-            container.start();
-            createTestUser();
-        } catch (RuntimeException e) {
+        return synapseContainer;
+    }
+
+    @SuppressWarnings("java:S1181")
+    private static void cleanUpFailedConstruction(Throwable failure, ContainerController container, Path directory) {
+        if (container != null) {
             try {
                 container.close();
-            } catch (RuntimeException closeFailure) {
-                e.addSuppressed(closeFailure);
+            } catch (RuntimeException | Error closeFailure) {
+                failure.addSuppressed(closeFailure);
             }
-            deleteDirectory(dataDirectory);
-            throw e;
+        }
+        deleteDirectorySuppressing(failure, directory);
+    }
+
+    private static void deleteDirectorySuppressing(Throwable failure, Path directory) {
+        try {
+            deleteDirectory(directory);
+        } catch (RuntimeException deleteFailure) {
+            failure.addSuppressed(deleteFailure);
         }
     }
 
@@ -382,39 +402,55 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
         return "'" + value.replace("'", "''") + "'";
     }
 
+    @SuppressWarnings("java:S1181")
     static Path createConfigurationDirectory(MatrixServerConfiguration config, String registrationSharedSecret) {
+        Path directory;
         try {
-            Path directory = Files.createTempDirectory(Path.of(System.getProperty("java.io.tmpdir")),
+            directory = Files.createTempDirectory(Path.of(System.getProperty("java.io.tmpdir")),
                     "matrix-test-synapse-");
-            StringBuilder yaml = new StringBuilder().append("server_name: localhost\n").append("report_stats: false\n")
-                    .append("public_baseurl: http://localhost:8008/\n")
-                    .append("database:\n  name: sqlite3\n  args:\n    database: /tmp/homeserver.db\n")
-                    .append("media_store_path: /tmp/media_store\n").append("uploads_path: /tmp/uploads\n")
-                    .append("signing_key_path: /tmp/localhost.signing.key\n").append("registration_shared_secret: ")
-                    .append(yamlString(registrationSharedSecret)).append('\n').append("enable_registration: ")
-                    .append(config.userRegistration()).append('\n').append("refreshable_access_token_lifetime: ")
-                    .append(config.refreshTokens() ? "1h" : "null").append('\n').append("enable_media_repo: ")
-                    .append(config.mediaRepository()).append('\n').append("block_non_admin_invites: ")
-                    .append(config.adminsOnlyInvitations()).append('\n');
-            appendRateLimits(yaml, config.rateLimits());
-            if (config.applicationServices().isEmpty()) {
-                yaml.append("app_service_config_files: []\n");
-            } else {
-                yaml.append("app_service_config_files:\n");
-            }
-            for (int index = 0; index < config.applicationServices().size(); index++) {
-                ApplicationServiceRegistration registration = config.applicationServices().get(index);
-                Path registrationPath = directory.resolve("appservice-" + index + YAML_EXTENSION);
-                Files.writeString(registrationPath, registrationYaml(registration), StandardCharsets.UTF_8);
-                yaml.append("  - /data/appservice-").append(index).append(YAML_EXTENSION).append('\n');
-            }
-            yaml.append(
-                    "listeners:\n  - port: 8008\n    tls: false\n    type: http\n    x_forwarded: true\n    resources:\n      - names: [client, federation]\n        compress: false\n");
-            Files.writeString(directory.resolve("homeserver" + YAML_EXTENSION), yaml, StandardCharsets.UTF_8);
-            return directory;
         } catch (IOException e) {
             throw new IllegalStateException(INVALID_CONFIG_MESSAGE, e);
         }
+        try {
+            writeConfiguration(directory, config, registrationSharedSecret);
+            return directory;
+        } catch (IOException e) {
+            IllegalStateException failure = new IllegalStateException(INVALID_CONFIG_MESSAGE, e);
+            deleteDirectorySuppressing(failure, directory);
+            throw failure;
+        } catch (RuntimeException | Error e) {
+            deleteDirectorySuppressing(e, directory);
+            throw e;
+        }
+    }
+
+    private static void writeConfiguration(Path directory, MatrixServerConfiguration config,
+            String registrationSharedSecret) throws IOException {
+        StringBuilder yaml = new StringBuilder().append("server_name: localhost\n").append("report_stats: false\n")
+                .append("public_baseurl: http://localhost:8008/\n")
+                .append("database:\n  name: sqlite3\n  args:\n    database: /tmp/homeserver.db\n")
+                .append("media_store_path: /tmp/media_store\n").append("uploads_path: /tmp/uploads\n")
+                .append("signing_key_path: /tmp/localhost.signing.key\n").append("registration_shared_secret: ")
+                .append(yamlString(registrationSharedSecret)).append('\n').append("enable_registration: ")
+                .append(config.userRegistration()).append('\n').append("refreshable_access_token_lifetime: ")
+                .append(config.refreshTokens() ? "1h" : "null").append('\n').append("enable_media_repo: ")
+                .append(config.mediaRepository()).append('\n').append("block_non_admin_invites: ")
+                .append(config.adminsOnlyInvitations()).append('\n');
+        appendRateLimits(yaml, config.rateLimits());
+        if (config.applicationServices().isEmpty()) {
+            yaml.append("app_service_config_files: []\n");
+        } else {
+            yaml.append("app_service_config_files:\n");
+        }
+        for (int index = 0; index < config.applicationServices().size(); index++) {
+            ApplicationServiceRegistration registration = config.applicationServices().get(index);
+            Path registrationPath = directory.resolve("appservice-" + index + YAML_EXTENSION);
+            Files.writeString(registrationPath, registrationYaml(registration), StandardCharsets.UTF_8);
+            yaml.append("  - /data/appservice-").append(index).append(YAML_EXTENSION).append('\n');
+        }
+        yaml.append(
+                "listeners:\n  - port: 8008\n    tls: false\n    type: http\n    x_forwarded: true\n    resources:\n      - names: [client, federation]\n        compress: false\n");
+        Files.writeString(directory.resolve("homeserver" + YAML_EXTENSION), yaml, StandardCharsets.UTF_8);
     }
 
     @Override
