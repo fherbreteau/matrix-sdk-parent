@@ -102,6 +102,7 @@ public final class MatrixServerRegistry {
         }
     }
 
+    @SuppressWarnings("java:S1181")
     private static ManagedServer getOrCreate(MatrixServerConfiguration configuration) {
         CompletableFuture<ManagedServer> pending = new CompletableFuture<>();
         CompletableFuture<ManagedServer> existing = SERVERS.putIfAbsent(configuration, pending);
@@ -182,6 +183,7 @@ public final class MatrixServerRegistry {
     }
 
     // Only called during shutdown: no acquisition is running, so every registered future is successful.
+    @SuppressWarnings("java:S1181")
     private static void closeRegisteredServers() {
         RuntimeException closeFailure = null;
         try {

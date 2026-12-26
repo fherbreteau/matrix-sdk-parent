@@ -181,7 +181,7 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
         return nonceMatcher.group(1);
     }
 
-    @SuppressWarnings("java:S2095")
+    @SuppressWarnings({ "java:S2095", "java:S1181" })
     SynapseContainer(MatrixServerConfiguration configuration) {
         this.configuration = configuration;
         registrationSharedSecret = UUID.randomUUID().toString() + UUID.randomUUID();
@@ -217,6 +217,7 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
         return synapseContainer;
     }
 
+    @SuppressWarnings("java:S1181")
     private static void cleanUpFailedConstruction(Throwable failure, ContainerController container, Path directory) {
         if (container != null) {
             try {
@@ -401,6 +402,7 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
         return "'" + value.replace("'", "''") + "'";
     }
 
+    @SuppressWarnings("java:S1181")
     static Path createConfigurationDirectory(MatrixServerConfiguration config, String registrationSharedSecret) {
         Path directory;
         try {
