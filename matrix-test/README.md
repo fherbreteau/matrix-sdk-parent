@@ -24,12 +24,12 @@ class RegistrationIntegrationTest {
 }
 ```
 
-Each exact, normalized configuration shares one container across the JUnit launcher session. Configurations differing in image, refresh-token setting, registration, media-repository setting, any rate-limit entry, admin-only invitations, test-user role or credentials, or appservice credentials receive separate containers. Rate limits are configured independently by Synapse key; each accepts `perSecond` and `burstCount`, and omitted fields inherit that setting's Synapse v1.164.1 default. Only the listed two-parameter limits are exposed; `rc_federation` and media-download size quotas use different schemas and are not currently configurable through this API. Set `adminsOnlyInvitations = true` to enable Synapse's `block_non_admin_invites` option; this restricts invitations to local users and is independent of room creation. All containers are stopped when the launcher session closes. Appservice registration is optional, with a maximum of ten per server. Tokens are part of the configuration key and are never written to logs by this library.
+Each exact, normalized configuration shares one container across the JUnit launcher session. Configurations differing in image, refresh-token setting, registration, media-repository setting, any rate-limit entry, admin-only invitations, test-user role or credentials, or appservice credentials receive separate containers. Rate limits are configured independently by Synapse key; each accepts `perSecond` and `burstCount`, and omitted fields inherit that setting's Synapse v1.164.1 default. Only the listed two-parameter limits are exposed; `rc_federation` and media-download size quotas use different schemas and are not currently configurable through this API. Set `adminsOnlyInvitations = true` to enable Synapse's `block_non_admin_invites` option; this restricts invitations to local users and is independent of room creation. All containers are stopped when a test plan finishes and when the launcher session closes; a server requested while they are being stopped is refused with an `IllegalStateException`. A server that fails to start leaves no container or temporary configuration behind. Appservice registration is optional, with a maximum of ten per server. Tokens are part of the configuration key and are never written to logs by this library.
 
 The extension requires Docker. Run Docker-backed tests explicitly with:
 
 ```shell
-./mvnw -pl matrix-test -P synapse-integration test
+./mvnw -pl matrix-test -am -P synapse-integration test
 ```
 
 The regular `./mvnw clean verify` does not run the Synapse integration test. Use a pinned image tag; `latest` is rejected. Synapse configuration options are intentionally constrained to the options exposed by the extension.

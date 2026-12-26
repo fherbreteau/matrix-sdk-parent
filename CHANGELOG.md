@@ -29,6 +29,8 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🐛 Bug Fixes
 
+- **Test utilities**: The `synapse-integration` Maven profile runs the Synapse integration tests again instead of silently skipping them
+- **Test utilities**: Shared Synapse servers can no longer be acquired or left running while the registry shuts down, and a failed server start no longer leaves temporary configuration files behind
 - **Rate limiting**: A very large `Retry-After` value now saturates instead of failing or overflowing, and a negative `retry_after_ms` is reported as a `CodecMatrixException`
 
 ### 📚 Documentation

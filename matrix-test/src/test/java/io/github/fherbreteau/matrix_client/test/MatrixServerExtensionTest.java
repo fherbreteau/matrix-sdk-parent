@@ -14,15 +14,25 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ConditionEvaluationResult;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.ParameterContext;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 
+@ResourceLock("MatrixServerRegistry")
+@ResourceLock(Resources.SYSTEM_PROPERTIES)
 class MatrixServerExtensionTest {
     private static final String PROFILE_PROPERTY = "matrix.synapse.integration";
     private final MatrixServerExtension extension = new MatrixServerExtension();
     private String originalProfile;
+
+    @BeforeEach
+    void rememberProfile() {
+        originalProfile = System.getProperty(PROFILE_PROPERTY);
+    }
 
     @AfterEach
     void restoreGlobalState() {
@@ -105,7 +115,6 @@ class MatrixServerExtensionTest {
     }
 
     private void setProfile(String value) {
-        originalProfile = System.getProperty(PROFILE_PROPERTY);
         if (value == null) {
             System.clearProperty(PROFILE_PROPERTY);
         } else {
