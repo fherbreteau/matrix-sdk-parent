@@ -112,7 +112,7 @@ public final class MatrixServerRegistry {
             ManagedServer server = SERVER_FACTORY.get().create(configuration);
             pending.complete(server);
             return server;
-        } catch (RuntimeException | Error e) {
+        } catch (Exception e) {
             SERVERS.remove(configuration, pending);
             pending.completeExceptionally(e);
             throw e;
@@ -188,7 +188,7 @@ public final class MatrixServerRegistry {
             for (CompletableFuture<ManagedServer> server : SERVERS.values()) {
                 try {
                     server.resultNow().close();
-                } catch (RuntimeException | Error e) {
+                } catch (Exception e) {
                     if (closeFailure == null) {
                         closeFailure = new IllegalStateException("Unable to close a Matrix test server", e);
                     } else {
