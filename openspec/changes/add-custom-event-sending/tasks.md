@@ -1,0 +1,22 @@
+# Tasks
+
+## 1. Setup
+
+- [ ] 1.1 Create `feat/add-custom-event-sending` from an up-to-date `main`; verify with `git status -sb`
+
+## 2. Implementation
+
+- [ ] 2.1 Add `sendEvent` to `RoomManagement` with Javadoc and `@spec` reference, and implement it in `RoomManagementImpl`; verify with `./mvnw -pl matrix-core -am compile`
+- [ ] 2.2 Add tests in `RoomManagementImplTest` for a custom content, an unknown content, a state content (no request sent) and an error response; verify with `./mvnw -pl matrix-core -am test`
+
+## 3. Documentation
+
+- [ ] 3.1 Document the method in `matrix-docs/docs/guide/rooms.md` and the custom events guide, and add a `CHANGELOG.md` line under `[Unreleased]`; verify the example compiles
+
+## 4. Verification
+
+- [ ] 4.1 Run `./mvnw clean verify`, `./mvnw compile javadoc:javadoc` and `openspec validate add-custom-event-sending --strict`; all succeed
+
+## Workflow follow-up
+
+- Open a pull request linking this change, then archive it after review.
