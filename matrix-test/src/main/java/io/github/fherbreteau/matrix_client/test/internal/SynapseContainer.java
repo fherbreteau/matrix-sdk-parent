@@ -195,7 +195,7 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
             container = configure(created);
             container.start();
             createTestUser();
-        } catch (Exception e) {
+        } catch (RuntimeException | Error e) {
             cleanUpFailedConstruction(e, created, dataDirectory);
             throw e;
         }
@@ -221,7 +221,7 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
         if (container != null) {
             try {
                 container.close();
-            } catch (Exception closeFailure) {
+            } catch (RuntimeException | Error closeFailure) {
                 failure.addSuppressed(closeFailure);
             }
         }
@@ -416,7 +416,7 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
             IllegalStateException failure = new IllegalStateException(INVALID_CONFIG_MESSAGE, e);
             deleteDirectorySuppressing(failure, directory);
             throw failure;
-        } catch (Exception e) {
+        } catch (RuntimeException | Error e) {
             deleteDirectorySuppressing(e, directory);
             throw e;
         }
