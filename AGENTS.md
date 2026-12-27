@@ -81,7 +81,7 @@ Test tooling in place: JUnit Jupiter + AssertJ (versions managed in the parent `
 | `matrix-json-jackson2/3`, `matrix-json-gson`, `matrix-json-jsonb` | JSON codecs; `matrix-json-jackson2`, `matrix-json-jackson3`, `matrix-json-gson` and `matrix-json-jsonb` provide Jackson 2, Jackson 3, Gson and JSON-B implementations |
 | `matrix-tck` | Abstract contracts every implementation must pass |
 | `matrix-test` | Shared test tooling |
-| `matrix-docs` | User documentation: MkDocs Material site published on GitHub Pages (`mkdocs.yml`, `docs/`, currently a skeleton) and, in `src/main/java`, the code examples of the guides, compiled by the build and included in the pages. Not published to Maven Central. |
+| `matrix-docs` | User documentation: MkDocs Material site published on GitHub Pages (`mkdocs.yml`, `docs/`, currently a skeleton). The code examples of the pages are not compiled by the build. Not published to Maven Central. |
 
 Dependency rules (to be enforced):
 
