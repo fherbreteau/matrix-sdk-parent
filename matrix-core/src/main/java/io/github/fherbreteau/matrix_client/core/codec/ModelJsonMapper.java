@@ -35,6 +35,11 @@ import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.RoomIdOrAlias;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
+import io.github.fherbreteau.matrix_client.model.e2ee.Key;
+import io.github.fherbreteau.matrix_client.model.e2ee.KeyAlgorithm;
+import io.github.fherbreteau.matrix_client.model.e2ee.KeyId;
+import io.github.fherbreteau.matrix_client.model.e2ee.SignedKey;
+import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
 
@@ -116,6 +121,12 @@ public final class ModelJsonMapper {
     private static final String OTHER = "other";
     private static final String OTHER_PROPERTIES = "otherProperties";
 
+    private static final String KEY = "key";
+    private static final String SIGNATURES = "signatures";
+    private static final String FALLBACK = "fallback";
+    private static final Type SIGNATURES_TYPE = new TypeRef<Map<UserId, Map<KeyId, String>>>() {
+    }.type();
+
     private ModelJsonMapper() {
     }
 
@@ -123,7 +134,9 @@ public final class ModelJsonMapper {
      * Converts a supported model value to null, a JSON scalar, an insertion-ordered map, or a list. Record component
      * names are mapped to Matrix wire names and {@code otherProperties}/{@code other} are flattened. An {@link Instant}
      * inside a record is written as milliseconds since the Unix epoch, the unit of Matrix timestamps; outside a record
-     * it has no declared unit and is written as an ISO-8601 string.
+     * it has no declared unit and is written as an ISO-8601 string. Map keys may be strings, identifiers,
+     * {@link KeyId}s or enums with a wire value. An unsigned {@link Key} is written as a string and a {@link SignedKey}
+     * as an object, and an {@link UnknownEventContent} is written as its raw content.
      *
      * @param value value to convert
      * @return a neutral JSON-compatible value
@@ -151,6 +164,12 @@ public final class ModelJsonMapper {
         }
         if (value instanceof Enum<?>) {
             throw new IllegalArgumentException("Enum declares no wire value: " + value.getClass().getName());
+        }
+        if (value instanceof Key key) {
+            return toJsonOneTimeKey(key);
+        }
+        if (value instanceof UnknownEventContent unknown) {
+            return toJsonObject(unknown.content(), inRecord);
         }
         if (value instanceof Map<?, ?> map) {
             return toJsonObject(map, inRecord);
@@ -181,13 +200,70 @@ public final class ModelJsonMapper {
 
     private static Map<String, Object> toJsonObject(Map<?, ?> map, boolean inRecord) {
         Map<String, Object> result = new LinkedHashMap<>();
-        map.forEach((key, item) -> {
-            if (!(key instanceof String)) {
-                throw new IllegalArgumentException("JSON object keys must be strings");
-            }
-            result.put((String) key, toJsonValue(item, inRecord));
-        });
+        map.forEach((key, item) -> result.put(toJsonKey(key), toJsonValue(item, inRecord)));
         return result;
+    }
+
+    // An explicit list of types: relying on toString() would accept keys that have no wire form
+    private static String toJsonKey(Object key) {
+        if (key instanceof String text) {
+            return text;
+        }
+        if (key instanceof KeyId keyId) {
+            return toJsonKeyId(keyId);
+        }
+        if (key instanceof ProtocolEnumValue enumValue) {
+            return enumValue.wireValue();
+        }
+        if (key != null && isIdentifierRecord(key.getClass())) {
+            return key.toString();
+        }
+        throw new IllegalArgumentException("Unsupported JSON object key");
+    }
+
+    private static String toJsonKeyId(KeyId keyId) {
+        return keyId.algorithm().wireValue() + ":" + keyId.keyIdentifier();
+    }
+
+    private static Object toJsonOneTimeKey(Key key) {
+        if (key instanceof SignedKey signed) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put(KEY, signed.value());
+            result.put(SIGNATURES, toJsonValue(signed.signatures(), true));
+            if (signed.fallback() != null) {
+                result.put(FALLBACK, signed.fallback());
+            }
+            return result;
+        }
+        if (key.getClass() == Key.class) {
+            return key.value();
+        }
+        throw new IllegalArgumentException("Unsupported key type: " + key.getClass().getName());
+    }
+
+    private static KeyId fromJsonKeyId(String text) {
+        int colon = text.indexOf(':');
+        if (colon >= 0) {
+            String algorithm = text.substring(0, colon);
+            for (KeyAlgorithm candidate : KeyAlgorithm.values()) {
+                if (candidate.wireValue().equals(algorithm)) {
+                    return new KeyId(candidate, text.substring(colon + 1));
+                }
+            }
+        }
+        throw new IllegalArgumentException("Invalid key identifier");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static SignedKey fromJsonSignedKey(Map<?, ?> source, BiFunction<Object, Type, Object> fallback) {
+        Object fallbackFlag = source.get(FALLBACK);
+        if (!(source.get(KEY) instanceof String value) || source.get(SIGNATURES) == null
+                || fallbackFlag != null && !(fallbackFlag instanceof Boolean)) {
+            throw new IllegalArgumentException("Invalid signed key");
+        }
+        var signatures = (Map<UserId, Map<KeyId, String>>) fromJsonValue(source.get(SIGNATURES), SIGNATURES_TYPE,
+                fallback);
+        return new SignedKey(value, signatures, (Boolean) fallbackFlag);
     }
 
     private static List<Object> toJsonList(Iterable<?> iterable, boolean inRecord) {
@@ -418,6 +494,12 @@ public final class ModelJsonMapper {
         }
         if (targetClass.isRecord() && isIdentifierRecord(targetClass) && value instanceof String text)
             return constructScalarRecord(targetClass, text);
+        if (targetClass == KeyId.class && value instanceof String text)
+            return fromJsonKeyId(text);
+        if (targetClass == Key.class && value instanceof String text)
+            return new Key(text);
+        if ((targetClass == Key.class || targetClass == SignedKey.class) && value instanceof Map<?, ?> map)
+            return fromJsonSignedKey(map, fallback);
         if (targetClass == PushValue.class && isPushValueScalar(value))
             return pushValue(value);
         if (targetClass.isInstance(value))

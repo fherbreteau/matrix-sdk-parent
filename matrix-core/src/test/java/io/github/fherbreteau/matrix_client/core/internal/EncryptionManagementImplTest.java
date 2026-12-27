@@ -1,5 +1,10 @@
 package io.github.fherbreteau.matrix_client.core.internal;
 
+import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.e2ee.SignatureUploadFailure;
+import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.e2ee.Dummy;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -110,5 +115,40 @@ class EncryptionManagementImplTest extends ManagementTestSupport {
         assertThat(transport.request.url().getRawQuery()).isEqualTo("version=v1");
         management.deleteRoomKey("v1", new RoomId("!room:example.org"), "s", "tag");
         assertThat(transport.request.url().getRawQuery()).contains("etag=tag");
+    }
+
+    @Test
+    void sendsToDeviceContentsOfTheRequestedType() {
+        transport.response = new Response(200, Map.of(), "ok");
+        UserId user = new UserId("@alice:example.org");
+
+        management().sendToDevice("m.dummy", "txn", Map.of(user, Map.of(new DeviceId("*"), new Dummy(Map.of()))));
+
+        assertThat(transport.request.url().getRawPath()).endsWith("/sendToDevice/m.dummy/txn");
+    }
+
+    @Test
+    void rejectsToDeviceContentOfAnotherTypeWithoutSendingIt() {
+        UserId user = new UserId("@alice:example.org");
+        Map<UserId, Map<DeviceId, EventContent>> messages = Map.of(user,
+                Map.of(new DeviceId("DEVICE"), new Dummy(Map.of())));
+        EncryptionManagementImpl management = management();
+
+        assertThatIllegalArgumentException().isThrownBy(() -> management.sendToDevice("m.other", "txn", messages));
+        assertThat(transport.request).isNull();
+    }
+
+    @Test
+    void returnsSignatureUploadFailures() {
+        transport.response = new Response(200, Map.of(), "ok");
+        UserId user = new UserId("@alice:example.org");
+        Map<UserId, Map<String, SignatureUploadFailure>> failures = Map.of(user,
+                Map.of("DEVICE", new SignatureUploadFailure("M_INVALID_SIGNATURE", null)));
+        codec.values.put(SignaturesUploadResponse.class, new SignaturesUploadResponse(failures));
+
+        assertThat(management().uploadSignatures(Map.of())).isEqualTo(failures);
+
+        codec.values.put(SignaturesUploadResponse.class, new SignaturesUploadResponse(null));
+        assertThat(management().uploadSignatures(Map.of())).isEmpty();
     }
 }

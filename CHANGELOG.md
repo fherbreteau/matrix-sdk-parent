@@ -13,6 +13,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 - **Exceptions**: `MatrixException` now carries only the error code and message; the HTTP status moved to `ResponseMatrixException`, and `AdditionalAuthenticationRequiredException` was renamed `AdditionalAuthenticationRequiredMatrixException` (pre-release break, see `docs/architecture/exceptions.md`)
 - **HTTP transports**: Closing `OkHttpTransport` or `Apache5HttpTransport` now also closes an injected client, which must no longer be shared beyond the transport
+- **Encryption**: `uploadSignatures` now takes `Signed` objects and returns `SignatureUploadFailure` values, and `sendToDevice` takes `EventContent` values matching the requested event type
 
 ### 🚀 Features
 
@@ -29,6 +30,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🐛 Bug Fixes
 
+- **JSON codecs**: Identifier, key identifier and algorithm map keys, unsigned and signed one-time keys and unknown event contents are now written and read in their Matrix form, which makes key upload, query and claim, signature upload and to-device sending usable
 - **Test utilities**: The `synapse-integration` Maven profile runs the Synapse integration tests again instead of silently skipping them
 - **Test utilities**: Shared Synapse servers can no longer be acquired or left running while the registry shuts down, and a failed server start no longer leaves temporary configuration files behind
 - **Rate limiting**: A very large `Retry-After` value now saturates instead of failing or overflowing, and a negative `retry_after_ms` is reported as a `CodecMatrixException`

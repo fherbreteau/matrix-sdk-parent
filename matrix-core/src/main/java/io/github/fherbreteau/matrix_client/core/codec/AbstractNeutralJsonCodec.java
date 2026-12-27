@@ -16,6 +16,9 @@ import java.util.Set;
 
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
+import io.github.fherbreteau.matrix_client.model.e2ee.Key;
+import io.github.fherbreteau.matrix_client.model.e2ee.KeyId;
+import io.github.fherbreteau.matrix_client.model.e2ee.SignedKey;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
@@ -161,6 +164,9 @@ public abstract class AbstractNeutralJsonCodec implements JsonCodec {
     }
 
     private Object convertStructured(Object value, Class<?> type) {
+        // Only the shapes the shared mapper converts itself: any other would come back here
+        if (isKeyValue(value, type))
+            return ModelJsonMapper.fromJsonValue(value, type, this::convert);
         if (type == CallVersion.class)
             return value instanceof Number ? new CallVersion.IntegerVersion(longValue(value))
                     : new CallVersion.StringVersion(string(value));
@@ -182,6 +188,12 @@ public abstract class AbstractNeutralJsonCodec implements JsonCodec {
                 return convertRecord(map, type.getPermittedSubclasses()[0]);
         }
         return convertUnsupported(value, type);
+    }
+
+    private static boolean isKeyValue(Object value, Class<?> type) {
+        if (value instanceof String)
+            return type == KeyId.class || type == Key.class;
+        return value instanceof Map<?, ?> && (type == Key.class || type == SignedKey.class);
     }
 
     // Only the collection interfaces can be honored: the parsed containers are immutable JDK implementations
