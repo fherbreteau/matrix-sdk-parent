@@ -5,7 +5,7 @@
 See proposal.md for motivation. Observed state:
 
 - `EventTypeProvider` implementations are loaded with `ServiceLoader` through the thread context class loader each time a client is created.
-- A custom `StateEventContent` can be sent with `sendState` and read with `getStateContent`. Account data accepts any `EventContent`. `sendToDevice` takes raw maps.
+- A custom `StateEventContent` can be sent with `sendState` and read with `getStateContent`. Account data accepts any `EventContent`. `sendToDevice` takes `EventContent` values and refuses, before sending, one whose `eventType()` differs from the requested type. Codecs write an `UnknownEventContent` as its raw content, so a type can also be sent to devices without registering it.
 - No client method sends a custom timeline event: `sendMessage` takes `RoomMessage`, `sendRedaction` takes `Redaction`.
 - `RoomMessage`, `Encrypted` and `VerificationStart` are sealed, so an application cannot add a `msgtype`, algorithm or verification method. `UnknownRoomMessage` carries an arbitrary `msgtype` and extra properties.
 - The codecs convert camelCase component names to snake_case JSON keys.

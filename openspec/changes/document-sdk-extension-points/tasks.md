@@ -6,7 +6,7 @@
 
 ## 2. Verify behavior
 
-- [ ] 2.1 From a temporary directory, register a state type and an account data type, then serialize and map them back with one codec; record the resulting JSON keys
+- [ ] 2.1 From a temporary directory, register a state type, an account data type and a to-device type, then serialize and map them back with one codec; record the resulting JSON keys
 - [ ] 2.2 Check that an `UnknownRoomMessage` with a custom `msgtype` and extra properties serializes to the expected JSON and maps back; document it only if it does
 
 ## 3. Guides
@@ -16,7 +16,7 @@
 
 ## 4. Corrections
 
-- [ ] 4.1 Remove the compile-checked example claims from `matrix-docs/docs/index.md`, `matrix-docs/README.md` and `AGENTS.md`; verify with `grep`
+- [ ] 4.1 Remove the compile-checked example claims from `matrix-docs/docs/index.md`, `matrix-docs/README.md`, `matrix-docs/mkdocs.yml` and `AGENTS.md`; verify with `grep`
 
 ## 5. Verification
 
