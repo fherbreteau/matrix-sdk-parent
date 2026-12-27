@@ -45,6 +45,7 @@ nav:
       - Synchronization: guide/sync.md
       - Events: guide/events.md
       - Custom event content: guide/custom-events.md
+      - Unstable features: guide/unstable-features.md
       - Application services: guide/application-service.md
       - Error handling: guide/errors.md
   - Compatibility: compatibility.md
@@ -56,8 +57,7 @@ markdown_extensions:
       anchor_linenums: true
   - pymdownx.inlinehilite
   - pymdownx.snippets:
-      # Examples are Java classes of matrix-docs/src/main/java, compiled by the Maven build,
-      # included with --8<-- "src/main/java/..." (paths relative to matrix-docs/)
+      # Files can be included with --8<-- "<path>" (paths relative to matrix-docs/)
       base_path: ['.']
       check_paths: true
   - pymdownx.superfences

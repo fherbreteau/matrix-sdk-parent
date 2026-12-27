@@ -39,6 +39,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 - **Architecture decisions**: Event content typing, server and room version compatibility, exception hierarchy, application service mode, extension API and room state management, in `docs/architecture/`
 - **Project site**: Skeleton of the user documentation, published on GitHub Pages from `matrix-docs`
+- **User guides**: Custom event content guide rewritten by kind of type, and new guide on features not yet in the specification
 
 ### 🔧 Build System
 
