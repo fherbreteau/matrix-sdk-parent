@@ -12,7 +12,7 @@ public class UnsupportedServerMatrixException extends MatrixException {
     /**
      * Creates the exception for a homeserver specification version below v1.10.
      *
-     * @param version the version advertised by the homeserver and included in the exception message
+     * @param version the versions advertised by the homeserver, included in the exception message
      */
     public UnsupportedServerMatrixException(String version) {
         super("SDK_UNSUPPORTED_SERVER", "Server Specification version is < 1.10 : " + version);

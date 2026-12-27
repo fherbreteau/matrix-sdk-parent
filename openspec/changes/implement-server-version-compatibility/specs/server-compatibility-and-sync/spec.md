@@ -39,9 +39,20 @@ The SDK MUST retain required removed elements for older servers and MUST retry w
 - **WHEN** the server returns `M_UNRECOGNIZED` and the specification defines an alternative form
 - **THEN** the SDK retries once using the alternative
 
-### Requirement: Unknown open-set values are retained and logged
-The SDK MUST preserve unknown values of open protocol sets and log each distinct type/value once; closed specification sets remain represented only by their defined enum values.
+### Requirement: Unknown open-set values are retained
+The SDK MUST preserve unknown values of open protocol sets; closed specification sets remain represented only by their defined enum values.
 
-#### Scenario: Unknown open-set value is received repeatedly
-- **WHEN** the same unknown open-set value is decoded more than once
-- **THEN** it is retained as raw data and logged once for that type and value
+#### Scenario: Unknown open-set value is received
+- **WHEN** a response holds a value of an open set that the SDK does not know
+- **THEN** the value is retained as raw data and decoding does not fail
+
+### Requirement: Unknown identifiers are logged once
+The SDK MUST log each distinct unknown event type, message type, encryption algorithm, verification method, error code, login type, capability name and room version once. Other open-set fields are not logged. The memory of logged values MUST be bounded.
+
+#### Scenario: Unknown identifier is received repeatedly
+- **WHEN** the same unknown identifier is decoded more than once
+- **THEN** it is logged once for that kind and value
+
+#### Scenario: The bound is reached
+- **WHEN** the memory of logged values is full
+- **THEN** further unknown identifiers are retained without being logged

@@ -233,14 +233,14 @@ class MatrixClientTest {
         transport.registerRequestResponse(new Request(Method.GET, versions, Map.of(), null),
                 new Response(200, Map.of(), "versions"));
         codec.registerDeserialization("versions",
-                new VersionsResponse(Map.of("org.example.my_feature", true), List.of("r0.0.1", "v1.1")));
+                new VersionsResponse(Map.of("org.example.my_feature", true), List.of("r0.0.1", "v1.10")));
 
         MatrixClient client = MatrixClientFactory.factory("https://chat.example.org").jsonCodex(codec)
                 .transport(transport).withUsernamePassword("alice", "password").build();
 
         VersionsResponse result = client.getVersions();
         assertThat(result).extracting(VersionsResponse::versions, list(String.class)).hasSize(2)
-                .containsExactly("r0.0.1", "v1.1");
+                .containsExactly("r0.0.1", "v1.10");
         assertThat(result).extracting(VersionsResponse::unstableFeatures, map(String.class, Object.class)).hasSize(1)
                 .extractingByKey("org.example.my_feature").isEqualTo(Boolean.TRUE);
     }

@@ -49,6 +49,9 @@ class MatrixClientImplTest {
 
             @Override
             public Response execute(Request request) {
+                if (request.url().getPath().endsWith("/_matrix/client/versions")) {
+                    return new Response(200, Map.of(), JsonCodecTester.SUPPORTED_VERSIONS);
+                }
                 throw new AssertionError("Unexpected request");
             }
 
@@ -112,7 +115,7 @@ class MatrixClientImplTest {
                 new ServerDiscoveryInformation.HomeServerInfo(URI.create("https://matrix.example")), null, Map.of()));
         codec.registerDeserialization("support", new ServerSupportInformation(null, null));
         codec.registerDeserialization("policy", new PolicyServerInformation(Map.of()));
-        codec.registerDeserialization("versions", new VersionsResponse(Map.of(), List.of()));
+        codec.registerDeserialization("versions", new VersionsResponse(Map.of(), List.of("v1.10")));
         codec.registerDeserialization("capabilities", new CapabilitiesResponse(
                 new Capabilities(null, null, null, null, null, null, null, null, null, Map.of())));
         codec.registerDeserialization("logins", new LoginFlowsResponse(List.of()));
@@ -128,8 +131,11 @@ class MatrixClientImplTest {
         assertThat(client.getLegacyLogins()).isNotNull();
         assertThat(client.getAuthMetadata()).isNotNull();
 
+        AtomicInteger versionsReads = new AtomicInteger();
         RecordingTransport notFoundTransport = new RecordingTransport(
-                request -> responseFor(request, 404, "not-found"));
+                request -> request.url().getPath().endsWith("/_matrix/client/versions")
+                        && versionsReads.getAndIncrement() == 0 ? responseFor(request, 200, "ok")
+                                : responseFor(request, 404, "not-found"));
         codec.registerDeserialization("not-found", new ErrorBody("M_NOT_FOUND", "Not found", null));
         MatrixClient notFoundClient = client(codec, notFoundTransport);
         assertThatExceptionOfType(LegacyAuthenticationMatrixException.class)
@@ -165,8 +171,9 @@ class MatrixClientImplTest {
     @Test
     void returnsNullForOptionalWellKnownNotFoundAndThrowsForOtherFailures() {
         JsonCodecTester codec = new JsonCodecTester();
-        RecordingTransport transport = new RecordingTransport(
-                request -> request.url().getPath().contains("support") ? new Response(500, Map.of(), "failure")
+        RecordingTransport transport = new RecordingTransport(request -> request.url().getPath().endsWith("/versions")
+                ? new Response(200, Map.of(), JsonCodecTester.SUPPORTED_VERSIONS)
+                : request.url().getPath().contains("support") ? new Response(500, Map.of(), "failure")
                         : new Response(404, Map.of(), "not-found"));
         codec.registerDeserialization("not-found", new ErrorBody("M_NOT_FOUND", "Not found", null));
         codec.registerDeserialization("failure", new ErrorBody("M_UNKNOWN", "Failure", null));

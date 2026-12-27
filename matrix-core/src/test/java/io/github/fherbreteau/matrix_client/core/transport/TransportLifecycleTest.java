@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.core.transport;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -52,6 +53,9 @@ class TransportLifecycleTest {
 
         @Override
         public Response execute(Request request) throws MatrixException {
+            if (request.url().getPath().endsWith("/_matrix/client/versions")) {
+                return new Response(200, Map.of(), JsonCodecTester.SUPPORTED_VERSIONS);
+            }
             throw new AssertionError("Unexpected request");
         }
 

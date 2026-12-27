@@ -13,10 +13,12 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 - **Exceptions**: `MatrixException` now carries only the error code and message; the HTTP status moved to `ResponseMatrixException`, and `AdditionalAuthenticationRequiredException` was renamed `AdditionalAuthenticationRequiredMatrixException` (pre-release break, see `docs/architecture/exceptions.md`)
 - **HTTP transports**: Closing `OkHttpTransport` or `Apache5HttpTransport` now also closes an injected client, which must no longer be shared beyond the transport
+- **Server versions**: Building a client now sends `GET /_matrix/client/versions` and refuses servers below v1.10; `MatrixClient` gains `serverVersions()`
 - **Encryption**: `uploadSignatures` now takes `Signed` objects and returns `SignatureUploadFailure` values, and `sendToDevice` takes `EventContent` values matching the requested event type
 
 ### 🚀 Features
 
+- **Compatibility**: Older servers are supported with the `/_matrix/media/v3` fallback and `server_name` on join and knock, and newer or unknown elements are logged
 - **Rooms**: `RoomManagement.sendEvent` sends a timeline event of any type, including custom and unregistered ones
 - **HTTP transports**: Media download and thumbnail redirects are followed by the Apache HttpClient 5 and OkHttp providers too, with the policy shared as `MediaRedirects` in `matrix-core`
 - **HTTP transports**: Streaming, resource release on close and native asynchronous calls in the Apache HttpClient 5 and OkHttp providers, with a new `Apache5HttpTransport(CloseableHttpClient, CloseableHttpAsyncClient)` constructor and `ResponseBodyStream` helper in `matrix-core`

@@ -1,9 +1,10 @@
 package io.github.fherbreteau.matrix_client.core.internal;
 
+import static java.lang.System.Logger.Level.WARNING;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.ServiceLoader;
-import java.util.logging.Logger;
 
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
@@ -22,7 +23,7 @@ import io.github.fherbreteau.matrix_client.model.events.verification.Verificatio
 
 public class EventMapperImpl implements EventMapper, EventRegister {
 
-    private static final Logger LOGGER = Logger.getLogger(EventMapperImpl.class.getName());
+    private static final System.Logger LOGGER = System.getLogger(EventMapperImpl.class.getName());
 
     private final Map<String, Class<? extends EventContent>> typeToEventMap = new HashMap<>();
 
@@ -108,20 +109,31 @@ public class EventMapperImpl implements EventMapper, EventRegister {
             }
         }
         Class<? extends EventContent> eventType = typeToEventMap.get(type);
-        if (eventType == null)
+        if (eventType == null) {
+            UnknownValues.log("event type", type);
             return new UnknownEventContent(type, content);
+        }
         if (RoomMessage.class.equals(eventType)) {
             String subtype = discriminator(content, "msgtype");
             eventType = typeToMessageMap.getOrDefault(key(type, subtype),
                     typeToMessageMap.getOrDefault(key(type, null), UnknownRoomMessage.class));
+            if (UnknownRoomMessage.class.equals(eventType)) {
+                UnknownValues.log("message type", subtype);
+            }
         } else if (Encrypted.class.equals(eventType)) {
             String subtype = discriminator(content, "algorithm");
             eventType = typeToEncryptedtMap.getOrDefault(key(type, subtype),
                     typeToEncryptedtMap.getOrDefault(key(type, null), UnknownEncrypted.class));
+            if (UnknownEncrypted.class.equals(eventType)) {
+                UnknownValues.log("encryption algorithm", subtype);
+            }
         } else if (VerificationStart.class.equals(eventType)) {
             String subtype = discriminator(content, "method");
             eventType = typeToVerificationtMap.getOrDefault(key(type, subtype),
                     typeToVerificationtMap.getOrDefault(key(type, null), UnknownVerificationStart.class));
+            if (UnknownVerificationStart.class.equals(eventType)) {
+                UnknownValues.log("verification method", subtype);
+            }
         }
         return convert(type, content, eventType);
     }
@@ -141,7 +153,7 @@ public class EventMapperImpl implements EventMapper, EventRegister {
 
     private EventContent unknown(String type, Map<String, Object> content, RuntimeException exception) {
         if (!content.isEmpty()) {
-            LOGGER.warning("Could not map event content for type '" + type + "': " + exception.getMessage());
+            LOGGER.log(WARNING, "Could not map event content for type '" + type + "': " + exception.getMessage());
         }
         return new UnknownEventContent(type, content);
     }

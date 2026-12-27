@@ -62,6 +62,7 @@ public class RoomManagementImpl implements RoomManagement {
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final EventMapperImpl eventMapper;
+    private final ServerCompatibility compatibility;
     private final ErrorHandler handler;
 
     public RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,
@@ -71,6 +72,12 @@ public class RoomManagementImpl implements RoomManagement {
 
     RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication, EventMapperImpl eventMapper) {
+        this(baseUri, roomId, transport, codec, authentication, eventMapper, ServerCompatibility.unknown());
+    }
+
+    RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,
+            MatrixAuthentication authentication, EventMapperImpl eventMapper, ServerCompatibility compatibility) {
+        this.compatibility = compatibility;
         this.baseUri = baseUri;
         this.roomId = roomId;
         this.transport = transport;
@@ -253,6 +260,9 @@ public class RoomManagementImpl implements RoomManagement {
     @Override
     public RoomManagement upgrade(List<UserId> additionalCreators, String newVersion) {
         URI upgradeUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/upgrade", roomId).build();
+        if (additionalCreators != null && !additionalCreators.isEmpty()) {
+            compatibility.checkParameter(ServerFeature.ADDITIONAL_CREATORS, "additional_creators");
+        }
         UpgradeRoomRequest request = new UpgradeRoomRequest(additionalCreators, newVersion);
         String body = codec.serialize(request);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
@@ -260,7 +270,7 @@ public class RoomManagementImpl implements RoomManagement {
         if (response.isSuccess()) {
             UpgradeRoomResponse output = codec.deserialize(response.body(), UpgradeRoomResponse.class);
             return new RoomManagementImpl(baseUri, output.replacementRoom(), transport, codec, authentication,
-                    eventMapper);
+                    eventMapper, compatibility);
         }
         throw handler.handleException(response);
     }

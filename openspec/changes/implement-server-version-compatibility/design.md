@@ -2,7 +2,7 @@
 
 ## Context
 
-See [proposal.md](proposal.md) for motivation. `docs/architecture/server-version-compatibility.md` defines the v1.10 minimum, discovery/login refresh timing, stable identifiers, removed-element fallbacks, open/closed value policy, and Testcontainers strategy. Runtime discovery and enforcement are not yet implemented; logging levels and open-value representation remain open and are excluded from this plan until decided.
+See [proposal.md](proposal.md) for motivation. `docs/architecture/server-version-compatibility.md` defines the v1.10 minimum, discovery/login refresh timing, stable identifiers, removed-element fallbacks, open/closed value policy, and Testcontainers strategy. Runtime discovery and enforcement are not yet implemented. Logging and the representation of open values were decided during implementation (decisions 7 and 8).
 
 ## Goals / Non-Goals
 
@@ -12,7 +12,7 @@ See [proposal.md](proposal.md) for motivation. `docs/architecture/server-version
 - Exercise behavior using advertised versions from actual test servers.
 
 **Non-Goals:**
-- Resolve logging API/levels or the public representation of unknown open values; these remain required design decisions before API freeze.
+- Introduce wrapper types for open values.
 - Implement application-service virtual-user `/versions` semantics until reference-server testing determines the correct behavior.
 - Refuse features merely because a server does not advertise their introduction version.
 
@@ -24,11 +24,12 @@ See [proposal.md](proposal.md) for motivation. `docs/architecture/server-version
 4. **Retry alternatives only after proof of non-processing.** Retry once on `M_UNRECOGNIZED` where a specification alternative is defined; otherwise surface errors. Keep removed compatibility fields only for known cases documented by the architecture.
 5. **Keep closed sets as enums and open sets as raw strings.** Do not invent fallback types or logging decisions; stop for separate design if the current model cannot preserve a specified open value without violating this contract.
 6. **Use Testcontainers profiles and runtime `/versions` inspection.** Avoid hard-coded release-to-spec-version assumptions and keep ordinary `clean verify` usable without Docker.
+7. **Log with `System.Logger`, one logger per class.** `WARNING` for a pre-stable feature, a parameter newer than the server and a retry after `M_UNRECOGNIZED`; `INFO` for the use of a removed or deprecated element; `DEBUG` for an unknown open-set value.
+8. **Represent unknown open values as plain `String`.** No wrapper types; known values may be offered as constants. Only identifiers are logged when unknown (event type, message type, encryption algorithm, verification method, error code, login type, capability name, room version), at most 1000 distinct entries per JVM.
 
 ## Risks / Trade-offs
 
 - [An incorrect version parser can reject a compatible server] → Test `vX.Y`, historical `rX.Y.Z`, malformed, and mixed version lists.
-- [Warnings depend on unresolved logging choices] → Treat logging implementation as a prerequisite decision; do not claim the warning behavior is complete until chosen.
 - [Unknown open values may currently fail in typed closed models] → Audit such fields and resolve representation before enabling runtime decoding paths.
 - [Testcontainers depends on Docker and reference images] → Keep integration tests in the designated profile and document uncovered versions.
 

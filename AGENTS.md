@@ -127,7 +127,7 @@ Keep them in mind during reviews; do not fix them unless explicitly asked.
 - No `module-info.java`: the `internal` boundary is not enforced by JPMS yet.
 - The Jackson 2, Jackson 3, Gson and JSON-B providers and the JDK, OkHttp and Apache HTTP transports exist. Remaining accepted designs are not yet implemented.
 - `matrix-core` has no shared Canonical JSON writer or serialization strictness signal. Jackson 2 currently has a module-local canonical-style writer and permits finite decimals, but cannot enforce Canonical JSON integer-only restrictions only for event/signed objects while allowing finite floats in other bodies. The next planned work is in [core-json-canonicalization.md](docs/architecture/core-json-canonicalization.md).
-- Accepted server-version compatibility, room-version feature enforcement, and the finalized exception hierarchy remain incomplete; see their architecture documents.
+- Server-version compatibility is implemented except for application service clients. Room-version feature enforcement and the finalized exception hierarchy remain incomplete; see their architecture documents.
 
 ## Predefined tasks
 

@@ -2,7 +2,7 @@
 
 How the SDK behaves when the homeserver implements an older version of the Matrix specification than the one the SDK is written against (v1.19).
 
-Status: **accepted**, not implemented. See [Decisions](#decisions). A few details remain open (see [Remaining open points](#remaining-open-points)) and must be settled before the public API is frozen (see [Why before the API freeze](#why-before-the-api-freeze)).
+Status: **accepted**, implemented, except for the application service clients ([decision 2](#2-version-detection-after-discovery-and-after-each-login)). See [Decisions](#decisions). A few details remain open (see [Remaining open points](#remaining-open-points)) and must be settled before the public API is frozen (see [Why before the API freeze](#why-before-the-api-freeze)).
 
 Sources: [Specification Versions](https://spec.matrix.org/v1.19/#specification-versions), [Deprecation policy](https://spec.matrix.org/v1.19/#deprecation-policy), [`GET /_matrix/client/versions`](https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientversions), [Common error codes](https://spec.matrix.org/v1.19/client-server-api/#common-error-codes), changelogs v1.1 to v1.19.
 
@@ -167,8 +167,8 @@ Each parameter added after v1.10 would be classified in this table, and its Java
 ## Remaining open points
 
 - ~~**Exception names**~~: decided, `UnsupportedServerMatrixException` for a server below the minimum version (decision 1), see [exceptions.md](exceptions.md). No exception for unsupported features: decision 3 sends the request.
-- **Logging API**: `System.Logger` is in `java.base`, so it respects the dependency constraints of `matrix-core` and routes to `java.util.logging` or to another backend chosen by the application. Logger names and levels to define (for example `INFO` for the use of a deprecated or removed element, `WARNING` for a retry after an error, `DEBUG` or `INFO` for unknown values).
-- **Representation of unknown values of open sets** (decision 5; closed sets are Java `enum`s): plain `String`, or `record` with known constants and a raw value. This also constrains the JSON codec modules, which are not written yet (see [extension-api.md](extension-api.md#questions-to-decide), question 3). Unknown event types are covered by [event-content-typing.md](event-content-typing.md).
+- ~~**Logging API**~~: decided, `System.Logger` (in `java.base`, routed to `java.util.logging` or to the backend chosen by the application), one logger per class, named after it. `WARNING`: pre-stable feature, parameter newer than the server, retry after `M_UNRECOGNIZED`, server versions not readable after login. `INFO`: use of a removed or deprecated element. `DEBUG`: unknown identifier (event type, message type, encryption algorithm, verification method, error code, login type, capability name, room version), once per kind and value, at most 1000 entries; other open-set fields keep the value without logging.
+- ~~**Representation of unknown values of open sets**~~ (decision 5; closed sets are Java `enum`s): decided, plain `String`, with constants for the known values where useful. Unknown event types are covered by [event-content-typing.md](event-content-typing.md).
 - ~~**Server upgrade while the application runs**~~: decided, the versions are read again after each login (decision 2). Deferred until tested: how an application service client acting as a virtual user gets the versions of that user (decision 2, test 5).
 
 ## Why before the API freeze
@@ -177,14 +177,18 @@ Each parameter added after v1.10 would be classified in this table, and its Java
 - Making a record component optional later (`T` to `Optional<T>`, or a primitive to a wrapper) breaks source and binary compatibility.
 - The exceptions of decisions 1 and 3 change the `@throws` contract of every affected method.
 
-## Findings in the current code
+## Implementation
 
-| Location | Problem | Certainty |
-|---|---|---|
-| Model enums | Every `enum` of the model must follow decision 5: an `enum` is only allowed for a closed set of the specification. The request, response and event enums were reviewed (`Invite3pid#medium` became a `String`). Fields with an `enum` in the schema but whose text tells clients to accept or ignore other values (`m.room_key.withheld` codes, SDP `type`, stream `purpose`, `m.room.encrypted` algorithm) are open sets (`String` with constants, and a fallback record for `m.room.encrypted`), confirmed by the project owner. | Done |
-| [`VersionsResponse.java`](../../matrix-model/src/main/java/io/github/fherbreteau/matrix_client/model/discovery/VersionsResponse.java) | `versions` is a `List<String>`: no parsing or comparison of versions, and nothing distinguishes `vX.Y` from the historical `rX.Y.Z` (decisions 1 and 2). | Certain |
-| [`MatrixClientImpl.java`](../../matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/internal/MatrixClientImpl.java) | `/versions` is not called after discovery, and the minimum version is not checked (decisions 1 and 2). | Certain |
-| [`MatrixClient.java`](../../matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/MatrixClient.java) `joinRoom` / `knockRoom` | Only `via` is exposed. On v1.10 and v1.11 servers, `server_name` must also be sent (decision 4). | Certain for the API shape. Server behaviour with `via` assumed. |
+| Element | Where |
+|---|---|
+| `MatrixVersion`, `VersionsResponse.supports` | `matrix-model`, package `discovery` |
+| Versions read after discovery and after each login, minimum checked, `MatrixClient.serverVersions()` | `matrix-core`, `internal.ServerCompatibility` and `internal.LoginAwareTransport`. A failure to read them after a login keeps the previous ones and is logged. |
+| Features newer than v1.10 and their "stable identifiers supported" flags | `internal.ServerFeature`: authenticated media (`org.matrix.msc3916.stable`), custom profile fields (`uk.tcpip.msc4133.stable`), mutual rooms (`uk.half-shot.msc2666.query_mutual_rooms.stable`). Flags taken from the proposals. |
+| Parameters logged as newer than the server | thumbnail `animated`, `additional_creators` on room creation and upgrade |
+| Deprecated `/_matrix/media/v3` download, thumbnail, configuration and URL preview | Used on a server which does not support authenticated media, or once after `M_UNRECOGNIZED` |
+| `server_name` | Always sent alongside `via` on join and knock |
+
+`serverVersions()` is the version list of one client: a client built with an access token never reads it authenticated.
 
 ## Related documents
 
