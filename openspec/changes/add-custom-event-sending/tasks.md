@@ -6,7 +6,7 @@
 
 ## 2. Implementation
 
-- [ ] 2.1 Add `sendEvent` to `RoomManagement` with Javadoc and `@spec` reference, and implement it in `RoomManagementImpl`; verify with `./mvnw -pl matrix-core -am compile`
+- [ ] 2.1 Add `sendEvent` to `RoomManagement` with Javadoc and `@spec` reference (noting that a content of a state type not implementing `StateEventContent`, `UnknownEventContent` included, is sent as a timeline event that changes no state, and that state types belong to `sendState`), and implement it in `RoomManagementImpl`; verify with `./mvnw -pl matrix-core -am compile`
 - [ ] 2.2 Add tests in `RoomManagementImplTest` for a custom content, an unknown content, a state content (no request sent) and an error response; verify with `./mvnw -pl matrix-core -am test`
 
 ## 3. Documentation

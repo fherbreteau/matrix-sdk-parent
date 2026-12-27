@@ -33,4 +33,4 @@
 ## Risks / Trade-offs
 
 - [Contents with non-integer numbers are refused by canonical JSON] → Same rule as other events; state it in the Javadoc.
-- [A custom content may report a state type without implementing `StateEventContent`] → Not detectable; the Javadoc directs state types to `sendState`.
+- [A content may report a state type without implementing `StateEventContent`: a custom content, or an `UnknownEventContent` such as a state content the SDK could not map] → Not rejected, only `StateEventContent` is; the Javadoc says that both are sent as timeline events that change no state, and directs state types to `sendState`.
