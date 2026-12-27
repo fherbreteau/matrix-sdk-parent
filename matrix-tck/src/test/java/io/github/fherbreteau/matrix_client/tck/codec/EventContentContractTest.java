@@ -182,7 +182,7 @@ public abstract class EventContentContractTest extends JsonCodecContractTest {
         Map<?, ?> source = codec().deserialize(json, Map.class);
 
         Object decoded = codec().deserialize(json, type);
-        Map<?, ?> written = codec().deserialize(codec().serialize(decoded), Map.class);
+        Map<String, Object> written = readObject(codec().serialize(decoded));
 
         for (RecordComponent component : type.getRecordComponents()) {
             if (component.getName().equals("otherProperties")) {
@@ -190,7 +190,7 @@ public abstract class EventContentContractTest extends JsonCodecContractTest {
             }
         }
         source.keySet().stream().map(String.class::cast).filter(key -> key.startsWith("m.")).forEach(key -> {
-            assertThat(written.containsKey(key)).as(key).isTrue();
+            assertThat(written).containsKey(key);
             assertThat(written.get(key)).as(key).isNotNull();
         });
         assertThat(written.keySet()).map(String::valueOf)
@@ -245,10 +245,14 @@ public abstract class EventContentContractTest extends JsonCodecContractTest {
 
     @Test
     void keepsTheNamingOfApplicationRecords() {
-        Map<?, ?> written = codec().deserialize(codec().serialize(new ApplicationContent(null, "x")), Map.class);
+        Map<String, Object> written = readObject(codec().serialize(new ApplicationContent(null, "x")));
 
-        assertThat(written.containsKey("m_value")).isTrue();
-        assertThat(written.containsKey("change_password")).isTrue();
+        assertThat(written).containsKeys("m_value", "change_password");
+    }
+
+    private Map<String, Object> readObject(String json) {
+        return codec().deserialize(json, new TypeRef<Map<String, Object>>() {
+        });
     }
 
     private record ApplicationContent(String mValue, String changePassword) {
