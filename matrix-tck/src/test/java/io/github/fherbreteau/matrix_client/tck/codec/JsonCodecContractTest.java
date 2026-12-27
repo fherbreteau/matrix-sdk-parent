@@ -29,6 +29,24 @@ import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
 import io.github.fherbreteau.matrix_client.model.Membership;
 import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.e2ee.CrossSigningKey;
+import io.github.fherbreteau.matrix_client.model.e2ee.CrossSigningKeyUsage;
+import io.github.fherbreteau.matrix_client.model.e2ee.SignatureUploadFailure;
+import io.github.fherbreteau.matrix_client.model.e2ee.Signed;
+import io.github.fherbreteau.matrix_client.model.events.e2ee.RoomKeyRequest;
+import io.github.fherbreteau.matrix_client.model.events.e2ee.RequestAction;
+import io.github.fherbreteau.matrix_client.core.internal.model.SignaturesUploadResponse;
+import io.github.fherbreteau.matrix_client.core.internal.model.ToDeviceRequest;
+import io.github.fherbreteau.matrix_client.model.e2ee.DeviceKeys;
+import io.github.fherbreteau.matrix_client.model.e2ee.Key;
+import io.github.fherbreteau.matrix_client.model.e2ee.KeyAlgorithm;
+import io.github.fherbreteau.matrix_client.model.e2ee.KeyId;
+import io.github.fherbreteau.matrix_client.model.e2ee.KeysClaimResponse;
+import io.github.fherbreteau.matrix_client.model.e2ee.KeysQueryResponse;
+import io.github.fherbreteau.matrix_client.model.e2ee.KeysUploadRequest;
+import io.github.fherbreteau.matrix_client.model.e2ee.SignedKey;
+import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
 import io.github.fherbreteau.matrix_client.model.account.RequestTokenResponse;
 import io.github.fherbreteau.matrix_client.model.auth.AuthenticationData;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
@@ -537,5 +555,134 @@ public abstract class JsonCodecContractTest {
 
     /** A one-component record that is not an SDK identifier: scalar decoding must not construct it. */
     public record NonIdentifierRecord(String value) {
+    }
+
+    private static final UserId ALICE = new UserId("@alice:example.org");
+    private static final DeviceId DEVICE = new DeviceId("DEVICE");
+    private static final KeyId DEVICE_KEY = new KeyId(KeyAlgorithm.ED25519, "DEVICE");
+
+    @Test
+    void roundTripsIdentifierAndKeyIdentifierMapKeys() {
+        DeviceKeys keys = new DeviceKeys(ALICE, DEVICE, List.of(), Map.of(DEVICE_KEY, "public"),
+                Map.of(ALICE, Map.of(DEVICE_KEY, "signature")));
+
+        String json = codec().serialize(keys, JsonSerializationMode.CANONICAL_JSON);
+
+        assertThat(json).contains("\"keys\":{\"ed25519:DEVICE\":\"public\"}",
+                "\"signatures\":{\"@alice:example.org\":{\"ed25519:DEVICE\":\"signature\"}}");
+        assertThat(codec().deserialize(json, DeviceKeys.class)).isEqualTo(keys);
+    }
+
+    @Test
+    void roundTripsAlgorithmMapKeys() {
+        TypeRef<Map<KeyAlgorithm, Integer>> type = new TypeRef<>() {
+        };
+
+        String json = codec().serialize(Map.of(KeyAlgorithm.SIGNED_CURVE25519, 1));
+
+        assertThat(json).isEqualTo("{\"signed_curve25519\":1}");
+        assertThat(codec().deserialize(json, type)).containsEntry(KeyAlgorithm.SIGNED_CURVE25519, 1);
+    }
+
+    @Test
+    void rejectsInvalidKeyIdentifiersAndUnsupportedMapKeys() {
+        TypeRef<Map<KeyId, String>> type = new TypeRef<>() {
+        };
+        JsonCodec codec = codec();
+        for (String key : List.of("ed25519", "ED25519:DEVICE", "unknown:DEVICE")) {
+            String json = "{\"" + key + "\":\"v\"}";
+            assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize(json, type));
+        }
+        Map<Integer, String> unsupported = Map.of(1, "value");
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.serialize(unsupported));
+    }
+
+    @Test
+    void roundTripsUnsignedAndSignedOneTimeKeys() {
+        SignedKey signed = new SignedKey("signed", Map.of(ALICE, Map.of(DEVICE_KEY, "signature")));
+        SignedKey fallback = new SignedKey("fallback", Map.of(), true);
+        KeyId unsignedId = new KeyId(KeyAlgorithm.CURVE25519, "AAAA");
+        KeyId signedId = new KeyId(KeyAlgorithm.SIGNED_CURVE25519, "BBBB");
+        KeysUploadRequest request = new KeysUploadRequest(null,
+                Map.of(unsignedId, new Key("unsigned"), signedId, signed), Map.of(signedId, fallback));
+
+        String json = codec().serialize(request, JsonSerializationMode.CANONICAL_JSON);
+        KeysUploadRequest decoded = codec().deserialize(json, KeysUploadRequest.class);
+
+        assertThat(json).contains("\"curve25519:AAAA\":\"unsigned\"", "\"fallback\":true");
+        assertThat(codec().serialize(signed)).doesNotContain("\"fallback\"");
+        assertThat(decoded).isEqualTo(request);
+    }
+
+    @Test
+    void decodesClaimedAndQueriedKeys() {
+        KeysClaimResponse claimed = codec().deserialize("""
+                {"one_time_keys":{"@alice:example.org":{"DEVICE":{
+                  "curve25519:AAAA":"unsigned",
+                  "signed_curve25519:BBBB":{"key":"signed","signatures":{}}}}}}
+                """, KeysClaimResponse.class);
+        KeysQueryResponse queried = codec().deserialize("""
+                {"device_keys":{"@alice:example.org":{"DEVICE":{"user_id":"@alice:example.org","device_id":"DEVICE",
+                  "algorithms":[],"keys":{"ed25519:DEVICE":"public"},"signatures":{}}}}}
+                """, KeysQueryResponse.class);
+
+        assertThat(claimed.oneTimeKeys().get(ALICE).get(DEVICE).values()).containsExactlyInAnyOrder(new Key("unsigned"),
+                new SignedKey("signed", Map.of()));
+        assertThat(queried.deviceKeys().get(ALICE).get(DEVICE).keys()).containsEntry(DEVICE_KEY, "public");
+        JsonCodec codec = codec();
+        assertThatExceptionOfType(CodecMatrixException.class)
+                .isThrownBy(() -> codec.deserialize("{\"key\":\"signed\"}", SignedKey.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("1", Key.class));
+    }
+
+    @Test
+    void writesNestedUnknownEventContentAsRawContent() {
+        var content = new UnknownEventContent("org.example.custom", Map.of("value", 1));
+
+        String json = codec().serialize(Map.of(ALICE, Map.of(DEVICE, content)));
+
+        assertThat(json).isEqualTo("{\"@alice:example.org\":{\"DEVICE\":{\"value\":1}}}");
+    }
+
+    @Test
+    void writesCompleteSignedDeviceAndCrossSigningKeys() {
+        Map<UserId, Map<KeyId, String>> signatures = Map.of(ALICE, Map.of(DEVICE_KEY, "signature"));
+        KeyId masterKey = new KeyId(KeyAlgorithm.ED25519, "master+key");
+        Signed deviceKeys = new DeviceKeys(ALICE, DEVICE, List.of(), Map.of(DEVICE_KEY, "public"), signatures);
+        Signed crossSigningKey = new CrossSigningKey(ALICE, List.of(CrossSigningKeyUsage.MASTER),
+                Map.of(masterKey, "master+key"), signatures);
+
+        String json = codec().serialize(Map.of(ALICE, Map.of("DEVICE", deviceKeys, "master+key", crossSigningKey)),
+                JsonSerializationMode.CANONICAL_JSON);
+
+        assertThat(json).isEqualTo("{\"@alice:example.org\":{"
+                + "\"DEVICE\":{\"algorithms\":[],\"device_id\":\"DEVICE\",\"keys\":{\"ed25519:DEVICE\":\"public\"},"
+                + "\"signatures\":{\"@alice:example.org\":{\"ed25519:DEVICE\":\"signature\"}},"
+                + "\"user_id\":\"@alice:example.org\"},"
+                + "\"master+key\":{\"keys\":{\"ed25519:master+key\":\"master+key\"},"
+                + "\"signatures\":{\"@alice:example.org\":{\"ed25519:DEVICE\":\"signature\"}},"
+                + "\"usage\":[\"master\"],\"user_id\":\"@alice:example.org\"}}}");
+    }
+
+    @Test
+    void decodesSignatureUploadFailures() {
+        SignaturesUploadResponse response = codec().deserialize("""
+                {"failures":{"@alice:example.org":{"DEVICE":
+                  {"errcode":"M_INVALID_SIGNATURE","error":"Invalid signature"}}}}
+                """, SignaturesUploadResponse.class);
+
+        assertThat(response.failures()).containsExactly(Map.entry(ALICE,
+                Map.of("DEVICE", new SignatureUploadFailure("M_INVALID_SIGNATURE", "Invalid signature"))));
+    }
+
+    @Test
+    void writesTypedToDeviceContent() {
+        RoomKeyRequest content = new RoomKeyRequest(RequestAction.REQUEST_CANCELLATION, null, "request", DEVICE, null);
+
+        String json = codec().serialize(new ToDeviceRequest(Map.of(ALICE, Map.of(DEVICE, content))));
+
+        assertThat(json).contains("{\"messages\":{\"@alice:example.org\":{\"DEVICE\":{",
+                "\"action\":\"request_cancellation\"", "\"request_id\":\"request\"",
+                "\"requesting_device_id\":\"DEVICE\"");
     }
 }

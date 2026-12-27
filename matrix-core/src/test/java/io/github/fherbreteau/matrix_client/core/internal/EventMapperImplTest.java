@@ -16,7 +16,10 @@ import org.junit.jupiter.api.Test;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.util.CustomizedClassLoader;
 import io.github.fherbreteau.matrix_client.model.Membership;
+import io.github.fherbreteau.matrix_client.model.e2ee.KeyAlgorithm;
+import io.github.fherbreteau.matrix_client.model.e2ee.KeyId;
 import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.verification.VerificationMac;
 import io.github.fherbreteau.matrix_client.model.events.EventRegister;
 import io.github.fherbreteau.matrix_client.model.events.EventTypeProvider;
 import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
@@ -185,5 +188,16 @@ class EventMapperImplTest {
 
         assertThat(result).isInstanceOf(UnknownEventContent.class);
         assertThat(((UnknownEventContent) result).content()).isEqualTo(content);
+    }
+
+    @Test
+    void mapsKeyIdentifierMapKeys() {
+        Map<String, Object> content = Map.of("keys", "keys-mac", "mac", Map.of("ed25519:DEVICE", "mac"),
+                "transaction_id", "txn");
+
+        EventContent result = mapper.map("m.key.verification.mac", content);
+
+        assertThat(result).isInstanceOfSatisfying(VerificationMac.class, mac -> assertThat(mac.mac())
+                .containsExactly(Map.entry(new KeyId(KeyAlgorithm.ED25519, "DEVICE"), "mac")));
     }
 }

@@ -16,12 +16,15 @@ import io.github.fherbreteau.matrix_client.model.e2ee.KeysClaimResponse;
 import io.github.fherbreteau.matrix_client.model.e2ee.KeysQueryRequest;
 import io.github.fherbreteau.matrix_client.model.e2ee.KeysQueryResponse;
 import io.github.fherbreteau.matrix_client.model.e2ee.KeysUploadRequest;
+import io.github.fherbreteau.matrix_client.model.e2ee.SignatureUploadFailure;
+import io.github.fherbreteau.matrix_client.model.e2ee.Signed;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.CreateKeyBackupVersionRequest;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.KeyBackupData;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.KeyBackupVersionResponse;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.RoomKeyBackup;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.RoomKeysUpdateResponse;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.UpdateKeyBackupVersionRequest;
+import io.github.fherbreteau.matrix_client.model.events.EventContent;
 
 /**
  * Provides Client-Server operations for end-to-end encryption keys and server-side key backups.
@@ -99,27 +102,30 @@ public interface EncryptionManagement {
     /**
      * Uploads signatures for users' keys.
      *
-     * @param signatures signatures indexed by user ID and signed object
-     * @return per-user failures reported by the homeserver; an empty map indicates no reported failures
+     * @param signatures signed key objects, indexed by user ID and then by device ID for device keys, or by public key
+     *                       for cross-signing keys; each object holds the new signatures
+     * @return the failures reported by the homeserver, indexed like {@code signatures}; empty if there are none
      * @throws NullPointerException if {@code signatures} is {@code null}
      * @throws MatrixException      if the homeserver rejects the authenticated request, including for rate limiting
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3keyssignaturesupload POST
      *       /_matrix/client/v3/keys/signatures/upload
      */
-    Map<UserId, Map<String, Map<String, Object>>> uploadSignatures(Map<UserId, Map<String, Object>> signatures);
+    Map<UserId, Map<String, SignatureUploadFailure>> uploadSignatures(Map<UserId, Map<String, Signed>> signatures);
 
     /**
      * Sends device-to-device events to selected users and devices.
      *
      * @param eventType event type to send
      * @param txnId     transaction identifier used to make this request idempotent
-     * @param messages  event content indexed by recipient user ID and device ID
-     * @throws NullPointerException if any parameter is {@code null}
-     * @throws MatrixException      if the homeserver rejects the authenticated request, including for rate limiting
+     * @param messages  event content indexed by recipient user ID and device ID; the device ID {@code *} targets all
+     *                      the devices of the user
+     * @throws NullPointerException     if any parameter or content is {@code null}
+     * @throws IllegalArgumentException if a content is not of type {@code eventType}; no request is sent
+     * @throws MatrixException          if the homeserver rejects the authenticated request, including for rate limiting
      * @spec https://spec.matrix.org/v1.19/client-server-api/#put_matrixclientv3sendtodeviceeventtypetxnid PUT
      *       /_matrix/client/v3/sendToDevice/{eventType}/{txnId}
      */
-    void sendToDevice(String eventType, String txnId, Map<UserId, Map<DeviceId, Map<String, Object>>> messages);
+    void sendToDevice(String eventType, String txnId, Map<UserId, Map<DeviceId, EventContent>> messages);
 
     /**
      * Retrieves metadata for the current key backup version.

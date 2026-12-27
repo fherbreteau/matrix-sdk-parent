@@ -39,6 +39,7 @@ import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.events.ClientEvent;
 import io.github.fherbreteau.matrix_client.model.events.ClientEventWithoutRoomId;
+import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
 import io.github.fherbreteau.matrix_client.model.push.PushAction;
 
 /** Exercises public model JSON shapes with the currently implemented codec. */
@@ -58,6 +59,8 @@ class MatrixModelCodecCorpusTest {
                     .filter(path -> !path.getFileName().toString().contains("$")).map(this::loadClass)
                     .filter(type -> Modifier.isPublic(type.getModifiers()) && type.isRecord())
                     .filter(type -> type.getEnclosingClass() == null || Modifier.isPublic(type.getModifiers()))
+                    // Written as its raw content, without the type, so it cannot be decoded from its own JSON
+                    .filter(type -> type != UnknownEventContent.class)
                     .filter(type -> Stream.of(type.getRecordComponents())
                             .noneMatch(component -> containsSealedType(component.getGenericType(), new ArrayList<>())))
                     .map(type -> DynamicTest.dynamicTest(type.getPackageName() + "." + type.getSimpleName(),

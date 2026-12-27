@@ -24,7 +24,7 @@ import io.github.fherbreteau.matrix_client.model.UserId;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#cross-signing Cross-signing
  */
 public record CrossSigningKey(UserId userId, List<CrossSigningKeyUsage> usage, Map<KeyId, String> keys,
-        Map<UserId, Map<KeyId, String>> signatures) {
+        Map<UserId, Map<KeyId, String>> signatures) implements Signed {
 
     /**
      * Creates a cross-signing key.
