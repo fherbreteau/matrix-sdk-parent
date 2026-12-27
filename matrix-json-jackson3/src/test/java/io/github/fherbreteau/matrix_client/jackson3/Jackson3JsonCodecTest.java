@@ -323,8 +323,7 @@ class Jackson3Jackson3JsonCodecTest {
     void supportsModelSpecificWirePropertyNames() {
         SetReadMarkersRequest request = new SetReadMarkersRequest(new EventId("$f"), null, null);
 
-        assertThat(codec.serialize(request))
-                .isEqualTo("{\"m.fully_read\":\"$f\",\"m.read\":null,\"m.read.private\":null}");
+        assertThat(codec.serialize(request)).isEqualTo("{\"m.fully_read\":\"$f\"}");
         assertThat(codec.deserialize("{\"m.fully_read\":\"$f\"}", SetReadMarkersRequest.class))
                 .isEqualTo(new SetReadMarkersRequest(new EventId("$f"), null, null));
     }

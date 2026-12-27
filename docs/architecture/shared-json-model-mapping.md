@@ -103,6 +103,17 @@ The implementation is complete for all four providers when these checks pass and
 - Integral conversion checks the number of digits before expanding a number, so a huge exponent is rejected at once. Integers of more than 10,000 digits are not supported.
 - Generic arrays are built with the requested component type. The only collection and map classes accepted are `List`, `Set`, `Collection`, `Iterable` and `Map`; an implementation class such as `HashMap` is rejected.
 
+## Namespaced `m.` keys
+
+`ModelJsonMapper.wireName` gives the JSON name of a record component for writing, reading and extra-property capture. In records of the SDK model only:
+
+- a component named `m` followed by an upper case letter stands for an `m.` key (`mRelatesTo` is `m.relates_to`);
+- the components of the server capabilities and of the room summary, which lack the prefix, are listed per record type;
+- an `m.` key has no other spelling on reading;
+- an absent `m.` component, and an empty `m.new_content`, are omitted when writing.
+
+Records defined by applications keep the plain camel case to snake case conversion and write `null` components.
+
 ## Decision: no direct typed decoding
 
 Decoding binds the neutral tree to the model; no provider decodes straight into the typed result.

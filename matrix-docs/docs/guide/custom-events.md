@@ -6,7 +6,7 @@ Applications and add-on modules can use event types that the SDK does not define
 |---|---|---|---|
 | [State event](#state-events) | Yes | `sendState` | `getStateContent` |
 | [Timeline event](#timeline-events) | Yes | `sendEvent` | `EventMapper` |
-| [Message type (`msgtype`)](#message-types) | Not possible | Not reliable | `UnknownRoomMessage` |
+| [Message type (`msgtype`)](#message-types) | Not possible | `sendMessage` with `UnknownRoomMessage` | `UnknownRoomMessage` |
 | [Account data](#account-data) | Yes | `setAccountData` | `getAccountData`, then `EventMapper` |
 | [To-device event](#to-device-events) | Optional | `sendToDevice` | `/sync`, then `EventMapper` |
 
@@ -185,8 +185,16 @@ if (content instanceof UnknownRoomMessage message && "com.example.robot.move".eq
 }
 ```
 
-!!! warning "Known defect: mentions, relations and new content"
-    The SDK does not yet map the `m.mentions`, `m.relates_to` and `m.new_content` keys of messages. On reading, they are left in `otherProperties`. On sending, any `RoomMessage`, including `TextMessage`, also carries the keys `m_mentions`, `m_relates_to` and `m_new_content`, which the specification does not define. This is why sending a custom `msgtype` is not documented here.
+To send such a message, build an `UnknownRoomMessage` yourself. Its components are the body, the mentions, the new content, the relationship, the `msgtype` and the other properties:
+
+```java
+import java.util.Map;
+
+import io.github.fherbreteau.matrix_client.model.events.message.UnknownRoomMessage;
+
+room.sendMessage(transactionId, new UnknownRoomMessage("Moving 2 m forward", null, null, null,
+        "com.example.robot.move", Map.of("com.example.distance", 2)));
+```
 
 ## Account data
 

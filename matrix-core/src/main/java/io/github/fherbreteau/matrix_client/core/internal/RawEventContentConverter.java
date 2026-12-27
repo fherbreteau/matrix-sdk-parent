@@ -32,6 +32,9 @@ import io.github.fherbreteau.matrix_client.model.RoomAlias;
  */
 public final class RawEventContentConverter {
 
+    // Component names of application records that this converter has always read from "m." keys
+    private static final Map<String, String> LEGACY_WIRE_NAMES = Map.of("m_read", "m.read", "m_read_private",
+            "m.read.private");
     private static final String OTHER = "other";
     private static final String OTHER_PROPERTIES = "otherProperties";
 
@@ -227,11 +230,16 @@ public final class RawEventContentConverter {
             parameterTypes[i] = component.getType();
             if (component.getName().equals(OTHER_PROPERTIES) || component.getName().equals(OTHER))
                 continue;
-            String wireName = wireName(component.getName());
+            String wireName = LEGACY_WIRE_NAMES.containsKey(component.getName())
+                    ? LEGACY_WIRE_NAMES.get(component.getName())
+                    : ModelJsonMapper.wireName(type, component.getName());
+            // In the SDK model, a namespaced key has no other spelling: the Java name is then not declared
+            String alias = ModelJsonMapper.declaredWireNames(new RecordComponent[] { component })
+                    .contains(component.getName()) ? component.getName() : wireName;
             knownNames.put(wireName, Boolean.TRUE);
-            knownNames.put(component.getName(), Boolean.TRUE);
-            boolean present = values.containsKey(wireName) || values.containsKey(component.getName());
-            Object field = values.containsKey(wireName) ? values.get(wireName) : values.get(component.getName());
+            knownNames.put(alias, Boolean.TRUE);
+            boolean present = values.containsKey(wireName) || values.containsKey(alias);
+            Object field = values.containsKey(wireName) ? values.get(wireName) : values.get(alias);
             if (field == null && !present
                     && (component.getName().equals("receipts") || component.getName().equals("rooms"))) {
                 field = values;
@@ -280,23 +288,6 @@ public final class RawEventContentConverter {
         Constructor<?> constructor = type.getDeclaredConstructor(parameterTypes);
         constructor.setAccessible(true);
         return constructor.newInstance(parameters);
-    }
-
-    private static String wireName(String name) {
-        return switch (name) {
-        case "homeServer" -> "m.homeserver";
-        case "identityServer" -> "m.identity_server";
-        case "matrixImageSize" -> "matrix:image:size";
-        case "ogImage" -> "og:image";
-        case "mFullyRead" -> "m.fully_read";
-        case "mRead" -> "m.read";
-        case "m_read" -> "m.read";
-        case "mReadPrivate" -> "m.read.private";
-        case "m_read_private" -> "m.read.private";
-        case "_default" -> "default";
-        default -> name.startsWith("m_") || name.equals("userid") || name.equals("mTz") || name.equals("mTopic")
-                || name.startsWith("sdp") ? name : name.replaceAll("([A-Z])", "_$1").toLowerCase();
-        };
     }
 
     private static boolean validOrder(Object value) {
