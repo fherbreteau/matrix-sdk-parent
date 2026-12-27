@@ -2,6 +2,7 @@ package io.github.fherbreteau.matrix_client.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
@@ -25,10 +26,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.JsonCodecTester;
+import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.RoomManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
+import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
 import io.github.fherbreteau.matrix_client.core.internal.model.EventIdBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.Invite3pidRequest;
 import io.github.fherbreteau.matrix_client.core.internal.model.MembersResponse;
@@ -309,6 +312,42 @@ class RoomManagementImplTest {
     }
 
     @Test
+    void sendsCustomTimelineEvents() {
+        codec.registerDeserialization("event-id", new EventIdBody(EVENT_ID));
+        codec.registerSerialization(TestEventContent.class, "custom-content");
+        transport.respond(200, "event-id");
+
+        assertThat(room.sendEvent("txn", new TestEventContent("com.example.report"))).isEqualTo(EVENT_ID);
+        assertRequest(Method.PUT, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/send/com.example.report/txn",
+                "custom-content");
+        assertThat(codec.lastSerializationMode()).isEqualTo(JsonSerializationMode.CANONICAL_JSON);
+
+        assertThatNullPointerException().isThrownBy(() -> room.sendEvent("txn", null));
+        assertThatNullPointerException()
+                .isThrownBy(() -> room.sendEvent(null, new TestEventContent("com.example.report")));
+    }
+
+    @Test
+    void sendsTheRawContentOfAnUnknownEvent() {
+        codec.registerDeserialization("event-id", new EventIdBody(EVENT_ID));
+        Map<String, Object> content = Map.of("immediately", true);
+        codec.registerSerialization(Map.class, "raw-content");
+        transport.respond(200, "event-id");
+
+        assertThat(room.sendEvent("txn", new UnknownEventContent("com.example.stop", content))).isEqualTo(EVENT_ID);
+        assertRequest(Method.PUT, "/_matrix/client/v3/rooms/%21room%3Amatrix.example/send/com.example.stop/txn",
+                "raw-content");
+    }
+
+    @Test
+    void refusesStateContentsAsTimelineEvents() {
+        TestStateContent content = new TestStateContent("m.room.name");
+
+        assertThatIllegalArgumentException().isThrownBy(() -> room.sendEvent("txn", content));
+        assertThat(transport.lastRequest).isNull();
+    }
+
+    @Test
     void reportsRoomAndEventIssues() {
         transport.respond(200, "ok");
         room.report("spam");
@@ -354,6 +393,7 @@ class RoomManagementImplTest {
         assertFailure(() -> room.sendState("", new TestStateContent("m.room.name")));
         assertFailure(() -> room.sendMessage("txn", new TextMessage("hello", null, null, null, null, null, Map.of())));
         assertFailure(() -> room.sendRedaction("txn", redaction));
+        assertFailure(() -> room.sendEvent("txn", new UnknownEventContent("com.example.stop", Map.of())));
         assertFailure(() -> room.redactEvent(EVENT_ID, "txn", "reason"));
         assertFailure(() -> room.getEventContext(EVENT_ID, null, null));
         assertFailure(() -> room.report("reason"));
@@ -391,6 +431,9 @@ class RoomManagementImplTest {
 
     private static ClientEvent event(String type, String stateKey, Map<String, Object> content) {
         return new ClientEvent(content, EVENT_ID, Instant.EPOCH, null, ROOM_ID, USER_ID, stateKey, type, null);
+    }
+
+    private record TestEventContent(String eventType) implements EventContent {
     }
 
     private record TestStateContent(String eventType) implements StateEventContent {

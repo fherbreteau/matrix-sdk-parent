@@ -17,6 +17,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🚀 Features
 
+- **Rooms**: `RoomManagement.sendEvent` sends a timeline event of any type, including custom and unregistered ones
 - **HTTP transports**: Media download and thumbnail redirects are followed by the Apache HttpClient 5 and OkHttp providers too, with the policy shared as `MediaRedirects` in `matrix-core`
 - **HTTP transports**: Streaming, resource release on close and native asynchronous calls in the Apache HttpClient 5 and OkHttp providers, with a new `Apache5HttpTransport(CloseableHttpClient, CloseableHttpAsyncClient)` constructor and `ResponseBodyStream` helper in `matrix-core`
 - **HTTP transports**: Optional streaming of request and response bodies (JDK provider), safe media redirects and request cancellation in the JDK provider, shared charset rules, and `null` binary body for statuses that forbid one

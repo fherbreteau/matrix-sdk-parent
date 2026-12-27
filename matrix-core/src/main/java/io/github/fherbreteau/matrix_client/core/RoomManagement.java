@@ -18,6 +18,8 @@ import io.github.fherbreteau.matrix_client.model.room.membership.ThirdPartySigne
 import io.github.fherbreteau.matrix_client.model.room.membership.Invite3pid;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.ClientEvent;
+import io.github.fherbreteau.matrix_client.model.events.EventContent;
+import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
 import io.github.fherbreteau.matrix_client.model.events.message.RoomMessage;
 import io.github.fherbreteau.matrix_client.model.events.room.Redaction;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
@@ -431,6 +433,27 @@ public interface RoomManagement {
      *       /_matrix/client/v3/rooms/{roomId}/send/{eventType}/{txnId}
      */
     EventId sendMessage(String transactionId, RoomMessage content);
+
+    /**
+     * Sends a timeline event of any type to this room, using the type returned by {@link EventContent#eventType()}. The
+     * content is sent in canonical JSON, which refuses non-integer numbers. An {@link UnknownEventContent} sends its
+     * raw content, so no type has to be registered.
+     * <p>
+     * State types belong to {@link #sendState(String, StateEventContent)}. A {@link StateEventContent} is refused, but
+     * a content of a state type that does not implement it, including an {@link UnknownEventContent}, is sent as a
+     * timeline event that changes no state.
+     *
+     * @param transactionId transaction identifier used to make retries idempotent
+     * @param content       event content to send
+     * @return the event identifier assigned by the homeserver
+     * @throws MatrixException          if the homeserver rejects the request, the content cannot be serialized or the
+     *                                      response cannot be decoded
+     * @throws NullPointerException     if {@code transactionId} or {@code content} is {@code null}
+     * @throws IllegalArgumentException if {@code content} is a {@link StateEventContent}
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#put_matrixclientv3roomsroomidsendeventtypetxnid PUT
+     *       /_matrix/client/v3/rooms/{roomId}/send/{eventType}/{txnId}
+     */
+    EventId sendEvent(String transactionId, EventContent content);
 
     /**
      * Sends a redaction event as a room event.

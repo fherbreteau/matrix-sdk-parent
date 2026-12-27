@@ -5,7 +5,7 @@ Applications and add-on modules can use event types that the SDK does not define
 | Kind of type | Register | Send | Read |
 |---|---|---|---|
 | [State event](#state-events) | Yes | `sendState` | `getStateContent` |
-| [Timeline event](#timeline-events) | Yes | Not supported | `EventMapper` |
+| [Timeline event](#timeline-events) | Yes | `sendEvent` | `EventMapper` |
 | [Message type (`msgtype`)](#message-types) | Not possible | Not reliable | `UnknownRoomMessage` |
 | [Account data](#account-data) | Yes | `setAccountData` | `getAccountData`, then `EventMapper` |
 | [To-device event](#to-device-events) | Optional | `sendToDevice` | `/sync`, then `EventMapper` |
@@ -134,7 +134,26 @@ if (content instanceof RobotConfig config) {
 
 ## Timeline events
 
-`RoomManagement` has no method to send a timeline event of a custom type: `sendMessage` only takes a `RoomMessage` and `sendRedaction` a `Redaction`. An application that needs it [calls the endpoint itself](unstable-features.md#calling-an-endpoint-yourself).
+`sendEvent` sends any content that is not a state event, with the type returned by its `eventType()`. The transaction ID makes a retry idempotent: reuse it to send the same event again.
+
+```java
+import io.github.fherbreteau.matrix_client.model.EventId;
+
+EventId eventId = room.sendEvent(transactionId, new RobotReport("Battery low"));
+```
+
+A type can be sent without registering it, as an `UnknownEventContent` holding the raw content:
+
+```java
+import java.util.Map;
+
+import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
+
+room.sendEvent(otherTransactionId,
+        new UnknownEventContent("com.example.robot.stop", Map.of("immediately", true)));
+```
+
+A `StateEventContent` is refused with `IllegalArgumentException`, and nothing is sent. State types belong to `sendState`: a content of a state type that does not implement `StateEventContent`, an `UnknownEventContent` included, is sent as a timeline event that changes no state.
 
 Received events are read with the event mapper, whether they come from `/sync`, `getMessages` or `getEvent`:
 

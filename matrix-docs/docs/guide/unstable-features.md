@@ -76,17 +76,19 @@ public final class DirectRequest {
 }
 ```
 
-The URI is built by your application, which must percent-encode each path segment. For instance, this sends the [custom timeline event](custom-events.md#timeline-events) `RobotReport`, which the client cannot send:
+The URI is built by your application, which must percent-encode each path segment. For instance, with a placeholder endpoint of a proposal:
 
 ```java
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
-URI uri = URI.create(homeserver + "/_matrix/client/v3/rooms/"
-        + URLEncoder.encode(roomId.toString(), StandardCharsets.UTF_8) + "/send/" + RobotReport.TYPE + "/"
-        + URLEncoder.encode(transactionId, StandardCharsets.UTF_8));
-DirectRequest.put(uri, accessToken, new RobotReport("Battery low"));
+URI uri = URI.create(homeserver + "/_matrix/client/unstable/org.matrix.msc0000/rooms/"
+        + URLEncoder.encode(roomId.toString(), StandardCharsets.UTF_8) + "/example");
+DirectRequest.put(uri, accessToken, Map.of("reason", "Battery low"));
 ```
+
+A custom timeline event needs no direct request: `sendEvent` [sends it](custom-events.md#timeline-events).
 
 Such a request bypasses the client: errors are not turned into `MatrixException`, rate limits are not reported as `RateLimitMatrixException`, and the token is not refreshed.
