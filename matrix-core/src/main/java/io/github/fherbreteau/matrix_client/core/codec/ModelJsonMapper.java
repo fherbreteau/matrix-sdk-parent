@@ -29,6 +29,7 @@ import java.util.function.BiFunction;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.account.EmailAddress;
+import io.github.fherbreteau.matrix_client.model.capabilities.CapabilitiesResponse;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.RoomId;
@@ -41,10 +42,19 @@ import io.github.fherbreteau.matrix_client.model.e2ee.SignedKey;
 import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
+import io.github.fherbreteau.matrix_client.model.sync.SyncResponse;
 
 /** Shared, dependency-free conversion between Matrix model values and neutral JSON-compatible Java values. */
 public final class ModelJsonMapper {
     private static final String BASE_URL = "baseUrl";
+    private static final String NAMESPACE = "m.";
+    private static final String MODEL_PACKAGE = "io.github.fherbreteau.matrix_client.model";
+    // Components of the model that stand for an "m." key without starting with "m"
+    private static final Map<Class<?>, Set<String>> UNPREFIXED_NAMESPACED_COMPONENTS = Map.of(
+            CapabilitiesResponse.Capabilities.class,
+            Set.of("_3pidChanges", "accountModeration", "changePassword", "forgetForcedUponLeave", "getLoginToken",
+                    "profileFields", "roomVersions", "setAvatarUrl", "setDisplayname"),
+            SyncResponse.RoomSummary.class, Set.of("heroes", "invitedMemberCount", "joinedMemberCount"));
     /** Largest number of integer digits expanded, far above any Matrix value, to bound the cost of exponents. */
     private static final int MAX_INTEGER_DIGITS = 10_000;
 
@@ -294,9 +304,10 @@ public final class ModelJsonMapper {
                         extras = map;
                     }
                 } else {
-                    String explicitName = explicitWireName(component.getName());
-                    properties.put(explicitName == null ? toWireName(component.getName()) : explicitName,
-                            toJsonValue(componentValue, true));
+                    String wireName = wireName(value.getClass(), component.getName());
+                    if (!isAbsentNamespacedValue(value.getClass(), wireName, componentValue)) {
+                        properties.put(wireName, toJsonValue(componentValue, true));
+                    }
                 }
             } catch (ReflectiveOperationException e) {
                 throw new IllegalArgumentException("Could not read record component", e);
@@ -341,9 +352,7 @@ public final class ModelJsonMapper {
                 extrasIndexes.add(index);
                 continue;
             }
-            String wireName = explicitWireName(component.getName());
-            if (wireName == null)
-                wireName = toWireName(component.getName());
+            String wireName = wireName(recordType, component.getName());
             if (recordType == IdentityServer.class && component.getName().equals(BASE_URL))
                 wireName = "base_url";
             boolean present = source.containsKey(wireName);
@@ -357,7 +366,7 @@ public final class ModelJsonMapper {
                 consumed.remove(wireName);
                 consumed.remove(component.getName());
             }
-            if (!present && !component.getName().equals(wireName)) {
+            if (!present && !component.getName().equals(wireName) && !isNamespaced(recordType, wireName)) {
                 present = source.containsKey(component.getName());
                 raw = source.get(component.getName());
             }
@@ -836,22 +845,70 @@ public final class ModelJsonMapper {
      * extra-property capture never re-captures a declared field.
      *
      * @param components the record components
-     * @return the set of declared wire names and Java component names
+     * @return the set of declared wire names and Java component names, without the Java names of the namespaced
+     *         components of the SDK model
      */
     public static Set<String> declaredWireNames(RecordComponent[] components) {
         Set<String> names = new HashSet<>();
         for (RecordComponent component : components) {
-            String wireName = explicitWireName(component.getName());
-            if (wireName == null)
-                wireName = toWireName(component.getName());
+            Class<?> recordType = component.getDeclaringRecord();
+            String wireName = wireName(recordType, component.getName());
             names.add(wireName);
-            names.add(component.getName());
+            if (!isNamespaced(recordType, wireName)) {
+                names.add(component.getName());
+            }
         }
         return names;
     }
 
     private static boolean isValidSpaceOrder(String order) {
         return order.length() <= 50 && order.chars().allMatch(character -> character >= 0x20 && character <= 0x7e);
+    }
+
+    /**
+     * Returns the Matrix JSON wire name of a record component.
+     * <p>
+     * In a record of the SDK model, a component named {@code m} followed by an upper case letter stands for a key of
+     * the {@code m.} namespace ({@code mRelatesTo} is {@code m.relates_to}), as do the components of the server
+     * capabilities and of the room summary. Other records, such as the ones an application defines, follow
+     * {@link #explicitWireName(String)} then {@link #toWireName(String)}.
+     *
+     * @param recordType    the record declaring the component
+     * @param componentName the Java component name
+     * @return the corresponding Matrix JSON wire name
+     */
+    public static String wireName(Class<?> recordType, String componentName) {
+        String explicitName = explicitWireName(componentName);
+        if (explicitName != null) {
+            return explicitName;
+        }
+        if (isModelRecord(recordType)) {
+            if (UNPREFIXED_NAMESPACED_COMPONENTS.getOrDefault(recordType, Set.of()).contains(componentName)) {
+                String name = toWireName(componentName);
+                return NAMESPACE + (name.startsWith("_") ? name.substring(1) : name);
+            }
+            if (componentName.length() > 1 && componentName.charAt(0) == 'm'
+                    && Character.isUpperCase(componentName.charAt(1))) {
+                return NAMESPACE
+                        + toWireName(Character.toLowerCase(componentName.charAt(1)) + componentName.substring(2));
+            }
+        }
+        return toWireName(componentName);
+    }
+
+    private static boolean isModelRecord(Class<?> recordType) {
+        return recordType.getPackageName().equals(MODEL_PACKAGE)
+                || recordType.getPackageName().startsWith(MODEL_PACKAGE + ".");
+    }
+
+    private static boolean isNamespaced(Class<?> recordType, String wireName) {
+        return isModelRecord(recordType) && wireName.startsWith(NAMESPACE);
+    }
+
+    // The message records turn an absent m.new_content into an empty map
+    private static boolean isAbsentNamespacedValue(Class<?> recordType, String wireName, Object value) {
+        return isNamespaced(recordType, wireName) && (value == null
+                || wireName.equals("m.new_content") && value instanceof Map<?, ?> map && map.isEmpty());
     }
 
     /**

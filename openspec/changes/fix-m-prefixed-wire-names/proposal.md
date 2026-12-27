@@ -21,8 +21,9 @@ So capabilities and `/sync` room summaries are currently never decoded from a co
 - Every component above is read and written under its specified key, by all four codecs and by the event mapper.
 - An absent `m.` component is left out of the JSON instead of being written as `null`, and an empty `m.new_content` is left out instead of being written as `{}`.
 - The wrong names are no longer read as aliases. Such keys are preserved in `otherProperties` where the record has one.
+- These rules apply only to the records of the SDK model. Records defined by applications are converted as before.
 - The codec TCK covers these keys.
-- The "Known defect" warnings of the custom events guide are removed.
+- The "Known defect" warnings of the guides are removed.
 
 ## Capabilities
 
@@ -43,4 +44,3 @@ None.
   - Serialization changes: the listed keys get their specified names. JSON produced by an earlier build with the wrong names no longer fills these components.
   - It cannot be done through an extension, since the shared mapper is not replaceable.
 - Out of scope: optional components without an `m.` key are still written as `null` (for example `"format": null`). This needs its own change.
-- Dependency: the guide warnings only exist on pull request #76. They are removed after it is merged.

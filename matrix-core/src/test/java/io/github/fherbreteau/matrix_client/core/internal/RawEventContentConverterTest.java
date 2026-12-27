@@ -15,6 +15,8 @@ import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.call.CallCandidates;
 import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
 import io.github.fherbreteau.matrix_client.model.events.ephemeral.Receipt;
+import io.github.fherbreteau.matrix_client.model.events.message.TextMessage;
+import io.github.fherbreteau.matrix_client.model.events.state.room.Topic;
 import io.github.fherbreteau.matrix_client.model.events.state.room.CanonicalAlias;
 import io.github.fherbreteau.matrix_client.model.events.state.room.Policy;
 import io.github.fherbreteau.matrix_client.model.events.state.room.PowerLevels;
@@ -26,6 +28,25 @@ import io.github.fherbreteau.matrix_client.model.room.Direction;
 class RawEventContentConverterTest {
 
     private final RawEventContentConverter converter = new RawEventContentConverter();
+
+    @Test
+    void convertsNamespacedKeysOfModelRecordsOnly() {
+        TextMessage message = converter.convert(
+                Map.of("msgtype", "m.text", "body", "hi", "m.mentions", Map.of("room", true), "m.relates_to",
+                        Map.of("m.in_reply_to", Map.of("event_id", "$event")), "mNewContent", Map.of()),
+                TextMessage.class);
+
+        assertThat(message.mMentions().room()).isTrue();
+        assertThat(message.mRelatesTo().mInReplyTo().eventId()).isEqualTo(new EventId("$event"));
+        assertThat(message.otherProperties()).containsOnlyKeys("mNewContent");
+        assertThat(converter
+                .convert(Map.of("topic", "t", "m.topic", Map.of("m.text", List.of(Map.of("body", "t")))), Topic.class)
+                .mTopic().mText()).hasSize(1);
+        assertThat(converter.convert(Map.of("m_value", "v"), ApplicationFixture.class).mValue()).isEqualTo("v");
+    }
+
+    private record ApplicationFixture(String mValue) {
+    }
 
     @Test
     void convertsNestedRecordsWireNamesIdentifiersAndEnums() {

@@ -23,8 +23,6 @@ room.sendMessage(transactionId,
         new TextMessage("hi", null, null, null, null, null, Map.of("org.matrix.msc0000.mood", "happy")));
 ```
 
-Sent messages are affected by a [known defect](custom-events.md#message-types): they also carry keys that the specification does not define.
-
 ## Check what the homeserver supports
 
 `getVersions()` returns the unstable features that the server advertises, under the names that each proposal chooses. The map is `null` when the server sends none.
