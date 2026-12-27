@@ -35,6 +35,7 @@ public record RobotConfig(String displayLabel, Integer maxSpeed, Map<String, Obj
 ```
 
 - Use boxed types (`Integer`, `Boolean`) so that content omitting a value can still be decoded.
+- A `null` component is not left out when the content is sent: it is written as a JSON `null`, for example `"max_speed":null`. Whatever reads the type must accept it. `otherProperties` is the exception: its entries are written as keys of the content, so a `null` map adds nothing.
 - A `Map<String, Object>` component named `otherProperties` keeps the keys that no other component declares. Without it, they are lost when the content is decoded.
 - State and timeline events are sent as [Canonical JSON](https://spec.matrix.org/v1.19/appendices/#canonical-json), which refuses non-integer numbers.
 

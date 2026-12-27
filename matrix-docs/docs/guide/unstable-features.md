@@ -45,7 +45,7 @@ The client has no method for a proposal's endpoint and no generic request method
 
 The request needs an access token. The client does not expose the token of a password session, so use a token that your application obtained and supplied itself, the same one it gives to `withAccessToken`.
 
-This example uses the JDK transport and the Jackson 2 codec:
+This example uses the JDK transport and the Jackson 2 codec. It sends a `PUT` in [Canonical JSON](https://spec.matrix.org/v1.19/appendices/#canonical-json), which events require and which refuses decimal numbers. Adapt the method and the serialization mode to the endpoint you call:
 
 ```java
 package example;
