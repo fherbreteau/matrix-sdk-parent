@@ -1,4 +1,6 @@
 # Shell scripts must keep LF line endings, even on Windows checkouts with core.autocrlf=true
 .githooks/* text eol=lf
 mvnw text eol=lf
-*.cmd text eol=crlf
+# Windows scripts are stored and checked out byte for byte: the Maven wrapper is committed with CRLF
+# (Dependabot writes it that way), so no conversion must apply.
+*.cmd -text whitespace=cr-at-eol
