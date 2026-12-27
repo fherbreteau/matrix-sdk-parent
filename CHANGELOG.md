@@ -30,7 +30,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🐛 Bug Fixes
 
-- **JSON codecs**: Identifier, key identifier and algorithm map keys, unsigned and signed one-time keys and unknown event contents are now written and read in their Matrix form, which makes key upload, query and claim, signature upload and to-device sending usable
+- **JSON codecs**: Identifier, key identifier and algorithm map keys, unsigned and signed one-time keys and unknown event contents are now written and read in their Matrix form, which makes key upload, query and claim, signature upload and to-device sending usable, and typed event contents keyed by key identifiers (such as `m.key.verification.mac`) are no longer returned as unknown
 - **Test utilities**: The `synapse-integration` Maven profile runs the Synapse integration tests again instead of silently skipping them
 - **Test utilities**: Shared Synapse servers can no longer be acquired or left running while the registry shuts down, and a failed server start no longer leaves temporary configuration files behind
 - **Rate limiting**: A very large `Retry-After` value now saturates instead of failing or overflowing, and a negative `retry_after_ms` is reported as a `CodecMatrixException`

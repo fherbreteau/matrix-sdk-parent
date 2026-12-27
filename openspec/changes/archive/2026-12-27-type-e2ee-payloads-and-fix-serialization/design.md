@@ -25,8 +25,8 @@ The other three codecs share `ModelJsonMapper` and have not been probed.
 
 ## Decisions
 
-- **Key conversion lives in `ModelJsonMapper`**, on both paths, before the provider fallback. An explicit list of key types (string, identifier records, `KeyId`, `ProtocolEnumValue`) is used rather than `toString()`, so unsupported keys keep failing. Alternative: per-codec key serializers, rejected as four copies.
-- **`KeyId` is parsed with exact algorithm wire values** in the mapper, as required for closed enums. `KeyId.of` is case-insensitive and stays unchanged.
+- **Key conversion lives in `ModelJsonMapper`**, on both paths, before the provider fallback. An explicit list of key types (string, identifier records including `KeyId`, `ProtocolEnumValue`) is used rather than `toString()`, so unsupported keys keep failing. Alternative: per-codec key serializers, rejected as four copies.
+- **`KeyId` is an identifier record** (amended during the pull request review). `KeyId.of` and `toString` use the `KeyAlgorithm` wire values, so `of` rejects other letter cases, and every conversion path, including typed event content, goes through them. It is written as a string wherever it appears.
 - **`Key` and `SignedKey` are handled explicitly by the mapper.** Alternative: turn them into a sealed interface with records, per the model convention, rejected here as a further API break.
 - **The mapper unwraps `UnknownEventContent`.** Alternative: rebuild the nested maps in `EncryptionManagementImpl`, which leaves the same trap for other payloads.
 - **New public record `model.e2ee.SignatureUploadFailure(errcode, error)`**, `errcode` required. Alternative: make `ErrorBody` public, rejected as it is internal and carries `retry_after_ms`.

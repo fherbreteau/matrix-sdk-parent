@@ -192,7 +192,7 @@ public abstract class AbstractNeutralJsonCodec implements JsonCodec {
 
     private static boolean isKeyValue(Object value, Class<?> type) {
         if (value instanceof String)
-            return type == KeyId.class || type == Key.class;
+            return type == Key.class;
         return value instanceof Map<?, ?> && (type == Key.class || type == SignedKey.class);
     }
 

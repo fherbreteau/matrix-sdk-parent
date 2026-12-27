@@ -36,7 +36,6 @@ import io.github.fherbreteau.matrix_client.model.RoomIdOrAlias;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.e2ee.Key;
-import io.github.fherbreteau.matrix_client.model.e2ee.KeyAlgorithm;
 import io.github.fherbreteau.matrix_client.model.e2ee.KeyId;
 import io.github.fherbreteau.matrix_client.model.e2ee.SignedKey;
 import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
@@ -193,9 +192,7 @@ public final class ModelJsonMapper {
     }
 
     private static boolean isStringValue(Object value) {
-        return value instanceof URI || value instanceof UserId || value instanceof RoomId || value instanceof EventId
-                || value instanceof DeviceId || value instanceof RoomAlias || value instanceof RoomIdOrAlias
-                || value instanceof EmailAddress;
+        return value instanceof URI || isIdentifierRecord(value.getClass());
     }
 
     private static Map<String, Object> toJsonObject(Map<?, ?> map, boolean inRecord) {
@@ -209,9 +206,6 @@ public final class ModelJsonMapper {
         if (key instanceof String text) {
             return text;
         }
-        if (key instanceof KeyId keyId) {
-            return toJsonKeyId(keyId);
-        }
         if (key instanceof ProtocolEnumValue enumValue) {
             return enumValue.wireValue();
         }
@@ -219,10 +213,6 @@ public final class ModelJsonMapper {
             return key.toString();
         }
         throw new IllegalArgumentException("Unsupported JSON object key");
-    }
-
-    private static String toJsonKeyId(KeyId keyId) {
-        return keyId.algorithm().wireValue() + ":" + keyId.keyIdentifier();
     }
 
     private static Object toJsonOneTimeKey(Key key) {
@@ -239,19 +229,6 @@ public final class ModelJsonMapper {
             return key.value();
         }
         throw new IllegalArgumentException("Unsupported key type: " + key.getClass().getName());
-    }
-
-    private static KeyId fromJsonKeyId(String text) {
-        int colon = text.indexOf(':');
-        if (colon >= 0) {
-            String algorithm = text.substring(0, colon);
-            for (KeyAlgorithm candidate : KeyAlgorithm.values()) {
-                if (candidate.wireValue().equals(algorithm)) {
-                    return new KeyId(candidate, text.substring(colon + 1));
-                }
-            }
-        }
-        throw new IllegalArgumentException("Invalid key identifier");
     }
 
     @SuppressWarnings("unchecked")
@@ -494,8 +471,6 @@ public final class ModelJsonMapper {
         }
         if (targetClass.isRecord() && isIdentifierRecord(targetClass) && value instanceof String text)
             return constructScalarRecord(targetClass, text);
-        if (targetClass == KeyId.class && value instanceof String text)
-            return fromJsonKeyId(text);
         if (targetClass == Key.class && value instanceof String text)
             return new Key(text);
         if ((targetClass == Key.class || targetClass == SignedKey.class) && value instanceof Map<?, ?> map)
@@ -514,10 +489,10 @@ public final class ModelJsonMapper {
     }
 
     private static final Set<Class<?>> IDENTIFIER_RECORDS = Set.of(UserId.class, RoomId.class, EventId.class,
-            DeviceId.class, RoomAlias.class, RoomIdOrAlias.class, EmailAddress.class);
+            DeviceId.class, RoomAlias.class, RoomIdOrAlias.class, EmailAddress.class, KeyId.class);
 
     /**
-     * Returns whether a record is one of the SDK identifier types whose single string component is the wire value.
+     * Returns whether a record is one of the SDK identifier types whose string form is the wire value.
      *
      * @param targetClass the record class to check
      * @return true for the identified SDK identifier records, false otherwise
@@ -616,6 +591,9 @@ public final class ModelJsonMapper {
 
     @SuppressWarnings("java:S3011")
     private static Object constructScalarRecord(Class<?> targetClass, String text) {
+        // The only identifier made of two parts, so without a constructor taking its string form
+        if (targetClass == KeyId.class)
+            return KeyId.of(text);
         try {
             Constructor<?> constructor = targetClass.getDeclaredConstructor(String.class);
             if (!constructor.canAccess(null))
