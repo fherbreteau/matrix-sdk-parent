@@ -25,6 +25,10 @@ import java.util.function.BiFunction;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.fherbreteau.matrix_client.model.auth.LoginFlowsResponse;
+import io.github.fherbreteau.matrix_client.model.sync.SyncResponse;
+import io.github.fherbreteau.matrix_client.model.events.message.TextMessage;
+import io.github.fherbreteau.matrix_client.model.capabilities.CapabilitiesResponse;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
@@ -551,6 +555,34 @@ class ModelJsonMapperTest {
         public Map<String, Object> otherProperties() {
             throw new IllegalStateException("record extras accessor failed");
         }
+    }
+
+    @Test
+    void mapsNamespacedNamesOfModelRecordsOnly() {
+        Class<?> capabilities = CapabilitiesResponse.Capabilities.class;
+        assertThat(ModelJsonMapper.wireName(capabilities, "_3pidChanges")).isEqualTo("m.3pid_changes");
+        assertThat(ModelJsonMapper.wireName(capabilities, "changePassword")).isEqualTo("m.change_password");
+        assertThat(ModelJsonMapper.wireName(capabilities, "otherProperties")).isEqualTo("other_properties");
+        assertThat(ModelJsonMapper.wireName(SyncResponse.RoomSummary.class, "heroes")).isEqualTo("m.heroes");
+        assertThat(ModelJsonMapper.wireName(LoginFlowsResponse.LoginFlow.class, "getLoginToken"))
+                .isEqualTo("get_login_token");
+        assertThat(ModelJsonMapper.wireName(TextMessage.class, "mRelatesTo")).isEqualTo("m.relates_to");
+        assertThat(ModelJsonMapper.wireName(TextMessage.class, "msgtype")).isEqualTo("msgtype");
+        assertThat(ModelJsonMapper.wireName(TextMessage.class, "m")).isEqualTo("m");
+        assertThat(ModelJsonMapper.wireName(ModelJsonMapperTest.class, "mRelatesTo")).isEqualTo("m_relates_to");
+    }
+
+    @Test
+    void omitsOnlyAnEmptyOrAbsentNamespacedValue() {
+        TextMessage plain = new TextMessage("hi", null, null, null, null, null, null);
+        TextMessage edit = new TextMessage("hi", null, null, null, Map.of("body", "edited"), null, null);
+
+        Map<?, ?> writtenPlain = (Map<?, ?>) ModelJsonMapper.toJsonValue(plain);
+        Map<?, ?> writtenEdit = (Map<?, ?>) ModelJsonMapper.toJsonValue(edit);
+
+        assertThat(writtenPlain.keySet()).map(String::valueOf).doesNotContain("m.new_content", "m.mentions",
+                "m.relates_to");
+        assertThat(writtenEdit.keySet()).map(String::valueOf).contains("m.new_content");
     }
 
     @Test
