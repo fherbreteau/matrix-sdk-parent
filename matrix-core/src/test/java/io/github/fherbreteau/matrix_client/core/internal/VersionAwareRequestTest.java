@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -17,6 +18,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.github.fherbreteau.matrix_client.core.RoomManagement;
+import io.github.fherbreteau.matrix_client.core.UserDirectoryManagement;
+import io.github.fherbreteau.matrix_client.core.internal.model.UpgradeRoomResponse;
+import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.model.events.state.room.Create;
+import io.github.fherbreteau.matrix_client.model.room.CreateRoomRequest;
+import io.github.fherbreteau.matrix_client.model.room.UpgradeRoomRequest;
 import io.github.fherbreteau.matrix_client.core.JsonCodecTester;
 import io.github.fherbreteau.matrix_client.core.MatrixClient;
 import io.github.fherbreteau.matrix_client.core.MediaManagement;
@@ -129,6 +137,51 @@ class VersionAwareRequestTest {
 
         assertThat(requests.getFirst().getQuery()).contains("via=one.org", "via=two.org", "server_name=one.org",
                 "server_name=two.org");
+    }
+
+    @Test
+    void warnsAboutAdditionalCreatorsOnRoomCreationAndUpgrade() {
+        codec.registerSerialization(CreateRoomRequest.class, "{}");
+        codec.registerSerialization(UpgradeRoomRequest.class, "{}");
+        codec.registerDeserialization("ok", new RoomIdBody(RoomId.of("!room:example.org")));
+        MatrixClient client = client(Map.of(), "v1.10");
+        List<UserId> creators = List.of(UserId.of("@bob:example.org"));
+        Create creation = new Create(creators, null, null, null, null, null, null);
+
+        RoomManagement room = client.createRoom(
+                new CreateRoomRequest(creation, null, null, null, null, null, null, null, null, null, null, null));
+        codec.registerDeserialization("ok", new UpgradeRoomResponse(RoomId.of("!new:example.org")));
+        room.upgrade(creators, "12");
+
+        assertThat(logs).filteredOn(log -> log.startsWith("WARNING") && log.contains("may ignore")).hasSize(2);
+    }
+
+    @Test
+    void sendsCustomProfileFieldsAndMutualRoomsFlaggedAsPreStable() {
+        codec.registerSerialization(LinkedHashMap.class, "{}");
+        MatrixClient client = client(
+                Map.of("uk.tcpip.msc4133.stable", true, "uk.half-shot.msc2666.query_mutual_rooms.stable", true),
+                "v1.10");
+        UserId user = UserId.of("@bob:example.org");
+
+        client.profileManagement().setProfileKey(user, "org.example.field", "value");
+        client.userDirectoryManagement().getMutualRooms(user, null, null);
+
+        assertThat(paths()).containsExactly("/_matrix/client/v3/profile/@bob:example.org/org.example.field",
+                "/_matrix/client/v1/mutual_rooms");
+        assertThat(logs).filteredOn(log -> log.startsWith("WARNING") && log.contains("pre-stable")).hasSize(2);
+    }
+
+    @Test
+    void surfacesTheServerErrorForAFeatureNewerThanTheServer() {
+        responses = path -> new Response(404, Map.of(), "unrecognized");
+        UserDirectoryManagement directory = client(Map.of(), "v1.10").userDirectoryManagement();
+        UserId user = UserId.of("@bob:example.org");
+
+        assertThatExceptionOfType(ResponseMatrixException.class)
+                .isThrownBy(() -> directory.getMutualRooms(user, null, null));
+
+        assertThat(paths()).containsExactly("/_matrix/client/v1/mutual_rooms");
     }
 
     private List<String> paths() {

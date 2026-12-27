@@ -147,6 +147,7 @@ public interface UserManagement {
      * @throws NullPointerException if {@code userId} is {@code null}
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3usersuseridreport POST
      *       /_matrix/client/v3/users/{userId}/report
+     * @matrix.added v1.14
      */
     void report(UserId userId, String reason);
 

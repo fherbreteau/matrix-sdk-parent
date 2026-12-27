@@ -18,7 +18,7 @@ See [proposal.md](proposal.md) for motivation. `docs/architecture/server-version
 
 ## Decisions
 
-1. **Build shared server metadata into the discovered context, then refresh after login.** Initial `/versions` is unauthenticated after discovery; successful login triggers authenticated refresh; token refresh does not. Keep user-dependent unstable feature data scoped to the authenticated session.
+1. **Build server metadata at client construction, then refresh after login.** No shared discovered context exists yet, so each client holds its own; application service mode has to move it into the shared context. Initial `/versions` is unauthenticated after discovery; successful login triggers authenticated refresh; token refresh does not. Keep user-dependent unstable feature data scoped to the authenticated session.
 2. **Enforce only the minimum version at client construction.** Parse both global `vX.Y` and historical `rX.Y.Z` formats correctly; historical forms do not satisfy v1.10. Expose parsed information through the planned model/API.
 3. **Send stable identifiers regardless of advertised version.** Use known post-FCP stable-identifier flags for warnings, never vendor-prefixed request forms. Warn for newer parameters that may be silently ignored; server responses remain authoritative.
 4. **Retry alternatives only after proof of non-processing.** Retry once on `M_UNRECOGNIZED` where a specification alternative is defined; otherwise surface errors. Keep removed compatibility fields only for known cases documented by the architecture.

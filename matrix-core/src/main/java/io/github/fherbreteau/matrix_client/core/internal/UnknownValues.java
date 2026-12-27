@@ -25,9 +25,10 @@ final class UnknownValues {
             "M_NOT_FOUND", "M_NOT_JSON", "M_NOT_YET_UPLOADED", "M_PROFILE_TOO_LARGE", "M_RESOURCE_LIMIT_EXCEEDED",
             "M_ROOM_IN_USE", "M_SERVER_NOT_TRUSTED", "M_THREEPID_AUTH_FAILED", "M_THREEPID_DENIED", "M_THREEPID_IN_USE",
             "M_THREEPID_MEDIUM_NOT_SUPPORTED", "M_THREEPID_NOT_FOUND", "M_TOO_LARGE", "M_UNABLE_TO_AUTHORISE_JOIN",
-            "M_UNABLE_TO_GRANT_JOIN", "M_UNAUTHORIZED", "M_UNKNOWN", "M_UNKNOWN_TOKEN", "M_UNRECOGNIZED",
-            "M_UNSUPPORTED_ROOM_VERSION", "M_URL_NOT_SET", "M_USER_DEACTIVATED", "M_USER_IN_USE", "M_USER_LOCKED",
-            "M_USER_SUSPENDED", "M_WEAK_PASSWORD", "M_WRONG_ROOM_KEYS_VERSION");
+            "M_UNABLE_TO_GRANT_JOIN", "M_UNAUTHORIZED", "M_UNKNOWN", "M_UNKNOWN_DEVICE", "M_UNKNOWN_TOKEN",
+            "M_UNRECOGNIZED", "M_UNSUPPORTED_ROOM_VERSION", "M_URL_NOT_SET", "M_USER_DEACTIVATED", "M_USER_IN_USE",
+            "M_USER_LIMIT_EXCEEDED", "M_USER_LOCKED", "M_USER_SUSPENDED", "M_WEAK_PASSWORD",
+            "M_WRONG_ROOM_KEYS_VERSION");
 
     private static final Set<String> LOGIN_TYPES = Set.of("m.login.password", "m.login.token", "m.login.sso",
             "m.login.application_service");
@@ -38,6 +39,11 @@ final class UnknownValues {
     private static final Set<String> LOGGED = ConcurrentHashMap.newKeySet();
 
     private UnknownValues() {
+    }
+
+    /** For tests only: forgets the logged values, which are shared by the whole JVM. */
+    static void forgetAll() {
+        LOGGED.clear();
     }
 
     static void errorCode(String value) {

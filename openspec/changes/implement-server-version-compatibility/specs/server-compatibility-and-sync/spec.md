@@ -56,3 +56,26 @@ The SDK MUST log each distinct unknown event type, message type, encryption algo
 #### Scenario: The bound is reached
 - **WHEN** the memory of logged values is full
 - **THEN** further unknown identifiers are retained without being logged
+
+## MODIFIED Requirements
+
+### Requirement: The SDK targets homeservers implementing Matrix Client-Server API v1.10 or later
+The SDK MUST target homeservers implementing v1.10 or later, with v1.19 as the current reference, and MUST refuse to build a client for a homeserver that advertises no such version. Application service clients are not yet covered.
+
+#### Scenario: Application connects to a supported homeserver
+- **WHEN** the homeserver advertises Matrix Client-Server API v1.10 or later
+- **THEN** the SDK builds a client that communicates with that server
+
+#### Scenario: Application connects to an unsupported homeserver
+- **WHEN** the homeserver advertises no version v1.10 or later
+- **THEN** building the client fails with `UnsupportedServerMatrixException`
+
+#### Scenario: Application relies on complete version-aware behavior
+- **WHEN** an operation depends on server-advertised specification versions
+- **THEN** user clients apply the version-aware behavior of this specification, and application service clients are not yet covered
+
+## REMOVED Requirements
+
+### Requirement: Newer and unstable features are not silently suppressed based on server versions
+**Reason**: The planned behavior is now implemented and specified in more detail.
+**Migration**: See "Newer features are sent using stable identifiers with compatibility warnings".
