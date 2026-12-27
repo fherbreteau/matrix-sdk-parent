@@ -448,6 +448,23 @@ public class RoomManagementImpl implements RoomManagement {
     }
 
     @Override
+    public EventId sendEvent(String transactionId, EventContent content) {
+        Objects.requireNonNull(content);
+        if (content instanceof StateEventContent) {
+            throw new IllegalArgumentException("State event contents must be sent with sendState");
+        }
+        URI sendUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/send/{eventType}/{txnId}",
+                roomId, content.eventType(), Objects.requireNonNull(transactionId)).build();
+        String body = serializeEventContent(content);
+        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
+        Response response = transport.put(sendUri, authHeaders, body);
+        if (response.isSuccess()) {
+            return codec.deserialize(response.body(), EventIdBody.class).eventId();
+        }
+        throw handler.handleException(response);
+    }
+
+    @Override
     public EventId sendRedaction(String transactionId, Redaction content) {
         Objects.requireNonNull(content);
         URI sendUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/send/{eventType}/{txnId}",

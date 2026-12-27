@@ -12,6 +12,7 @@ public class JsonCodecTester implements JsonCodec {
 
     private final Map<String, Object> deserializationMap = new HashMap<>();
     private final Map<Class<?>, String> serializationMap = new HashMap<>();
+    private JsonSerializationMode lastSerializationMode;
 
     public void registerSerialization(Class<?> type, String result) {
         serializationMap.put(type, result);
@@ -21,7 +22,12 @@ public class JsonCodecTester implements JsonCodec {
         deserializationMap.put(response, result);
     }
 
+    public JsonSerializationMode lastSerializationMode() {
+        return lastSerializationMode;
+    }
+
     public void reset() {
+        lastSerializationMode = null;
         deserializationMap.clear();
         serializationMap.clear();
     }
@@ -66,6 +72,7 @@ public class JsonCodecTester implements JsonCodec {
 
     @Override
     public <T> String serialize(T value, JsonSerializationMode mode) {
+        lastSerializationMode = mode;
         String result = serialize(value);
         if (result == null && value != null) {
             result = serializationMap.entrySet().stream().filter(entry -> entry.getKey().isInstance(value))
