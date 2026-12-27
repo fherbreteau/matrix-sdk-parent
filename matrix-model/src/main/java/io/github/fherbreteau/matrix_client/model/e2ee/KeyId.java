@@ -2,8 +2,6 @@ package io.github.fherbreteau.matrix_client.model.e2ee;
 
 import static java.util.Objects.requireNonNull;
 
-import java.util.Locale;
-
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 
 /**
@@ -51,15 +49,21 @@ public record KeyId(KeyAlgorithm algorithm, String keyIdentifier) {
      * @param value the key identifier, for example {@code ed25519:JLAFKJWSCS}
      * @return the key identifier
      * @throws NullPointerException     if {@code value} is {@code null}
-     * @throws IllegalArgumentException if {@code value} has no colon, or its algorithm is not a {@link KeyAlgorithm}
+     * @throws IllegalArgumentException if {@code value} has no colon, or its algorithm is not the exact
+     *                                      {@linkplain KeyAlgorithm#wireValue() token} of a {@link KeyAlgorithm}
      */
     public static KeyId of(String value) {
         int colon = value.indexOf(':');
         if (colon < 0) {
             throw new IllegalArgumentException("key identifier must be <algorithm>:<key_identifier>: " + value);
         }
-        KeyAlgorithm algorithm = KeyAlgorithm.valueOf(value.substring(0, colon).toUpperCase(Locale.ROOT));
-        return new KeyId(algorithm, value.substring(colon + 1));
+        String token = value.substring(0, colon);
+        for (KeyAlgorithm algorithm : KeyAlgorithm.values()) {
+            if (algorithm.wireValue().equals(token)) {
+                return new KeyId(algorithm, value.substring(colon + 1));
+            }
+        }
+        throw new IllegalArgumentException("unknown key algorithm: " + value);
     }
 
     /**
@@ -69,6 +73,6 @@ public record KeyId(KeyAlgorithm algorithm, String keyIdentifier) {
      */
     @Override
     public String toString() {
-        return algorithm.name().toLowerCase(Locale.ROOT) + ":" + keyIdentifier;
+        return algorithm.wireValue() + ":" + keyIdentifier;
     }
 }

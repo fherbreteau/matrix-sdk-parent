@@ -29,12 +29,15 @@ import io.github.fherbreteau.matrix_client.model.e2ee.KeysClaimResponse;
 import io.github.fherbreteau.matrix_client.model.e2ee.KeysQueryRequest;
 import io.github.fherbreteau.matrix_client.model.e2ee.KeysQueryResponse;
 import io.github.fherbreteau.matrix_client.model.e2ee.KeysUploadRequest;
+import io.github.fherbreteau.matrix_client.model.e2ee.SignatureUploadFailure;
+import io.github.fherbreteau.matrix_client.model.e2ee.Signed;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.CreateKeyBackupVersionRequest;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.KeyBackupData;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.KeyBackupVersionResponse;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.RoomKeyBackup;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.RoomKeysUpdateResponse;
 import io.github.fherbreteau.matrix_client.model.e2ee.backup.UpdateKeyBackupVersionRequest;
+import io.github.fherbreteau.matrix_client.model.events.EventContent;
 
 public class EncryptionManagementImpl implements EncryptionManagement {
 
@@ -119,22 +122,24 @@ public class EncryptionManagementImpl implements EncryptionManagement {
     }
 
     @Override
-    public Map<UserId, Map<String, Map<String, Object>>> uploadSignatures(Map<UserId, Map<String, Object>> signatures) {
+    public Map<UserId, Map<String, SignatureUploadFailure>> uploadSignatures(
+            Map<UserId, Map<String, Signed>> signatures) {
         URI uri = uri("/_matrix/client/v3/keys/signatures/upload");
         Response response = transport.post(uri, headers(),
                 codec.serialize(Objects.requireNonNull(signatures), JsonSerializationMode.CANONICAL_JSON));
         if (response.isSuccess()) {
-            return codec.deserialize(response.body(), SignaturesUploadResponse.class).failures();
+            var failures = codec.deserialize(response.body(), SignaturesUploadResponse.class).failures();
+            return failures == null ? Map.of() : failures;
         }
         throw handler.handleException(response);
     }
 
     @Override
-    public void sendToDevice(String eventType, String txnId, Map<UserId, Map<DeviceId, Map<String, Object>>> messages) {
+    public void sendToDevice(String eventType, String txnId, Map<UserId, Map<DeviceId, EventContent>> messages) {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/sendToDevice/{eventType}/{txnId}",
                 Objects.requireNonNull(eventType), Objects.requireNonNull(txnId)).build();
-        Response response = transport.put(uri, headers(),
-                codec.serialize(new ToDeviceRequest(Objects.requireNonNull(messages))));
+        requireEventType(eventType, Objects.requireNonNull(messages));
+        Response response = transport.put(uri, headers(), codec.serialize(new ToDeviceRequest(messages)));
         if (!response.isSuccess()) {
             throw handler.handleException(response);
         }
@@ -304,6 +309,14 @@ public class EncryptionManagementImpl implements EncryptionManagement {
             return codec.deserialize(response.body(), RoomKeysUpdateResponse.class);
         }
         throw handler.handleException(response);
+    }
+
+    private static void requireEventType(String eventType, Map<UserId, Map<DeviceId, EventContent>> messages) {
+        boolean mismatch = messages.values().stream().flatMap(devices -> devices.values().stream())
+                .anyMatch(content -> !eventType.equals(content.eventType()));
+        if (mismatch) {
+            throw new IllegalArgumentException("Every to-device content must be of event type " + eventType);
+        }
     }
 
     private URI uri(String path) {

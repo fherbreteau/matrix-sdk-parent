@@ -30,7 +30,10 @@ The shared mapper is responsible for:
 - recursively converting neutral JSON values into parameterized collections, maps, arrays, and nested records, leaving provider-specific scalar conversion to the fallback;
 - parsing duration strings as either millisecond counts or ISO-8601 durations consistently across providers;
 - applying shared exact-integer validation for bounded integer targets;
-- assigning unknown keys to `otherProperties`/`other` where the record exposes such a component.
+- assigning unknown keys to `otherProperties`/`other` where the record exposes such a component;
+- converting map keys that are strings, SDK identifiers, `KeyId`s or enums with a wire value, and rejecting any other key type;
+- converting unsigned (`Key`) and signed (`SignedKey`) one-time keys;
+- writing an `UnknownEventContent` as its raw content. It therefore cannot be decoded from its own JSON, which holds no event type.
 
 This is a common SDK mapping utility, not a codec SPI and not an extension point for arbitrary Jackson-specific configuration. Keep it in `matrix-core` only while it can remain dependency-free and consistent with the core/model dependency rules.
 

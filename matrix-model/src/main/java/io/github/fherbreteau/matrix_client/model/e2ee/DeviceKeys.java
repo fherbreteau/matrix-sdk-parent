@@ -25,7 +25,7 @@ import io.github.fherbreteau.matrix_client.model.UserId;
  * @spec https://spec.matrix.org/v1.19/client-server-api/#device-keys Device keys
  */
 public record DeviceKeys(UserId userId, DeviceId deviceId, List<String> algorithms, Map<KeyId, String> keys,
-        Map<UserId, Map<KeyId, String>> signatures) {
+        Map<UserId, Map<KeyId, String>> signatures) implements Signed {
 
     /**
      * Creates the identity keys of a device.

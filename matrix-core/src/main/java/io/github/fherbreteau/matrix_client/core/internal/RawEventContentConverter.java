@@ -20,17 +20,12 @@ import java.util.Objects;
 import java.util.Set;
 
 import io.github.fherbreteau.matrix_client.core.codec.ModelJsonMapper;
-import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.state.room.ServerAcl;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
-import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
-import io.github.fherbreteau.matrix_client.model.RoomId;
-import io.github.fherbreteau.matrix_client.model.RoomIdOrAlias;
-import io.github.fherbreteau.matrix_client.model.UserId;
 
 /**
  * Converts raw JSON-compatible event values into model records without relying on a JSON provider.
@@ -164,12 +159,9 @@ public final class RawEventContentConverter {
         if (type == RoomAlias.class && value instanceof String string && string.isEmpty()) {
             return null;
         }
-        if (type.isRecord() && value instanceof String string) {
-            RecordComponent[] components = type.getRecordComponents();
-            if (components.length == 1 && components[0].getType() == String.class
-                    && ModelJsonMapper.isIdentifierRecord(type)) {
-                return type.getDeclaredConstructor(String.class).newInstance(string);
-            }
+        if (type.isRecord() && value instanceof String && ModelJsonMapper.isIdentifierRecord(type)) {
+            // A string identifier is built by the shared mapper, which never needs the fallback
+            return ModelJsonMapper.fromJsonValue(value, type, (raw, rawType) -> raw);
         }
         if (type == Boolean.class || type == boolean.class) {
             if (!(value instanceof Boolean))
@@ -210,18 +202,6 @@ public final class RawEventContentConverter {
             }
             throw new IllegalArgumentException("Unknown enum identifier");
         }
-        if (type == UserId.class)
-            return new UserId(asString(value));
-        if (type == RoomId.class)
-            return new RoomId(asString(value));
-        if (type == EventId.class)
-            return new EventId(asString(value));
-        if (type == DeviceId.class)
-            return new DeviceId(asString(value));
-        if (type == RoomAlias.class)
-            return asString(value).isEmpty() ? null : new RoomAlias(asString(value));
-        if (type == RoomIdOrAlias.class)
-            return new RoomIdOrAlias(asString(value));
         if (value instanceof Map<?, ?> map) {
             if (type.isSealed()) {
                 Class<?>[] permittedTypes = type.getPermittedSubclasses();
