@@ -45,7 +45,24 @@ class RawEventContentConverterTest {
         assertThat(converter.convert(Map.of("m_value", "v"), ApplicationFixture.class).mValue()).isEqualTo("v");
     }
 
+    @Test
+    void readsApplicationRecordsUnderTheirComponentNames() {
+        NamedLikeNamespacedFixture fixture = converter.convert(Map.of("homeServer", "a", "mRead", "b"),
+                NamedLikeNamespacedFixture.class);
+        LegacyReceiptFixture receipts = converter.convert(Map.of("m.read", "a", "m_read_private", "b"),
+                LegacyReceiptFixture.class);
+
+        assertThat(fixture).isEqualTo(new NamedLikeNamespacedFixture("a", "b"));
+        assertThat(receipts).isEqualTo(new LegacyReceiptFixture("a", "b"));
+    }
+
     private record ApplicationFixture(String mValue) {
+    }
+
+    private record NamedLikeNamespacedFixture(String homeServer, String mRead) {
+    }
+
+    private record LegacyReceiptFixture(String m_read, String m_read_private) {
     }
 
     @Test

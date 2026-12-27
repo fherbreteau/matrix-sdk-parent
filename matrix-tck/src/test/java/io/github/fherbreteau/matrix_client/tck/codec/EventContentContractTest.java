@@ -6,9 +6,11 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import java.lang.reflect.RecordComponent;
 import java.util.stream.Stream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -19,8 +21,10 @@ import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
 import io.github.fherbreteau.matrix_client.model.auth.LoginFlowsResponse;
 import io.github.fherbreteau.matrix_client.model.capabilities.CapabilitiesResponse;
 import io.github.fherbreteau.matrix_client.model.profile.UserProfileResponse;
+import io.github.fherbreteau.matrix_client.model.receipt.SetReadMarkersRequest;
 import io.github.fherbreteau.matrix_client.model.sync.SyncResponse;
 import io.github.fherbreteau.matrix_client.model.events.e2ee.MegolmV1Encrypted;
+import io.github.fherbreteau.matrix_client.model.events.ephemeral.Receipt;
 import io.github.fherbreteau.matrix_client.model.events.e2ee.UnknownEncrypted;
 import io.github.fherbreteau.matrix_client.model.events.message.AudioMessage;
 import io.github.fherbreteau.matrix_client.model.events.message.EmoteMessage;
@@ -59,7 +63,11 @@ public abstract class EventContentContractTest extends JsonCodecContractTest {
     protected abstract JsonCodec codec();
 
     private static Stream<Map.Entry<Class<?>, String>> namespacedKeyPayloads() {
-        return Stream.of(
+        return Stream.of(Map.<Class<?>, String>entry(SetReadMarkersRequest.class, """
+                {"m.fully_read":"$a","m.read":"$b","m.read.private":"$c"}
+                """), Map.<Class<?>, String>entry(Receipt.EventReceipts.class, """
+                {"m.read":{"@alice:example.org":{"ts":1}},"m.read.private":{"@bob:example.org":{"ts":2}}}
+                """),
                 Map.<Class<?>, String>entry(TextMessage.class,
                         """
                                 {"msgtype":"m.text","body":"hi","m.relates_to":{"rel_type":"m.thread","event_id":"$root","is_falling_back":true,"m.in_reply_to":{"event_id":"$last"}},"m.mentions":{"user_ids":["@alice:example.org"],"room":true},"m.new_content":{"msgtype":"m.text","body":"edited"}}
@@ -189,12 +197,30 @@ public abstract class EventContentContractTest extends JsonCodecContractTest {
                 assertThat((Map<?, ?>) component.getAccessor().invoke(decoded)).isNullOrEmpty();
             }
         }
-        source.keySet().stream().map(String.class::cast).filter(key -> key.startsWith("m.")).forEach(key -> {
-            assertThat(written).containsKey(key);
-            assertThat(written.get(key)).as(key).isNotNull();
-        });
+        assertThat(namespacedKeys(written)).containsAll(namespacedKeys(source));
         assertThat(written.keySet()).map(String::valueOf)
                 .noneMatch(key -> key.startsWith("m_") || key.matches("m[A-Z].*"));
+    }
+
+    // Paths of the "m." keys holding a value, at every level
+    private static Set<String> namespacedKeys(Object value) {
+        Set<String> paths = new HashSet<>();
+        collectNamespacedKeys(value, "", paths);
+        return paths;
+    }
+
+    private static void collectNamespacedKeys(Object value, String path, Set<String> paths) {
+        if (value instanceof Map<?, ?> map) {
+            map.forEach((key, item) -> {
+                String child = path + "/" + key;
+                if (item != null && String.valueOf(key).startsWith("m.")) {
+                    paths.add(child);
+                }
+                collectNamespacedKeys(item, child, paths);
+            });
+        } else if (value instanceof List<?> list) {
+            list.forEach(item -> collectNamespacedKeys(item, path + "[]", paths));
+        }
     }
 
     @Test

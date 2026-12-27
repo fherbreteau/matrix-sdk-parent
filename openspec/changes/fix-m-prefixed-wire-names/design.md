@@ -27,7 +27,7 @@ A `null` component of an SDK model record with an `m.` wire name is not written.
 
 ### 5. One naming rule
 
-`RawEventContentConverter` drops its own `wireName` and uses the mapper's.
+`RawEventContentConverter` drops its own `wireName` and uses the mapper's. It still reads `m.read` and `m.read.private` into components named `m_read` and `m_read_private`, as before, so that application records are not affected.
 
 ## Risks
 
