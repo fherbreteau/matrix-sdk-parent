@@ -4,6 +4,7 @@ import static java.lang.System.Logger.Level.WARNING;
 
 import java.net.URI;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.exception.UnsupportedServerMatrixException;
@@ -22,7 +23,7 @@ final class ServerCompatibility {
     private final URI versionsUri;
     private final JsonCodec codec;
     private final Transport transport;
-    private volatile VersionsResponse versions;
+    private final AtomicReference<VersionsResponse> versions = new AtomicReference<>();
 
     private ServerCompatibility() {
         this.versionsUri = null;
@@ -48,7 +49,7 @@ final class ServerCompatibility {
      * it ahead of that version. Unknown versions count as supporting it.
      */
     boolean supports(ServerFeature feature) {
-        VersionsResponse current = versions;
+        VersionsResponse current = versions.get();
         return current == null || current.supports(feature.introducedIn()) || isPreStable(current, feature);
     }
 
@@ -56,7 +57,7 @@ final class ServerCompatibility {
      * Logs that an endpoint about to be called is pre-stable on the server.
      */
     void checkEndpoint(ServerFeature feature) {
-        VersionsResponse current = versions;
+        VersionsResponse current = versions.get();
         if (current != null && !current.supports(feature.introducedIn()) && isPreStable(current, feature)) {
             LOGGER.log(WARNING, "{0} is pre-stable on this server: it does not advertise {1}", feature,
                     feature.introducedIn());
@@ -67,7 +68,7 @@ final class ServerCompatibility {
      * Logs that a parameter about to be sent is pre-stable on the server, or may be ignored by it without error.
      */
     void checkParameter(ServerFeature feature, String parameter) {
-        VersionsResponse current = versions;
+        VersionsResponse current = versions.get();
         if (current == null || current.supports(feature.introducedIn())) {
             return;
         }
@@ -92,7 +93,7 @@ final class ServerCompatibility {
         if (!response.supports(MatrixVersion.MINIMUM_SUPPORTED)) {
             throw new UnsupportedServerMatrixException(String.join(", ", response.versions()));
         }
-        versions = response;
+        versions.set(response);
     }
 
     /**
@@ -101,14 +102,14 @@ final class ServerCompatibility {
      */
     void refresh(String accessToken) {
         try {
-            versions = read(Map.of("Authorization", "Bearer " + accessToken));
+            versions.set(read(Map.of("Authorization", "Bearer " + accessToken)));
         } catch (RuntimeException failure) {
             LOGGER.log(WARNING, "Could not read the server versions after login, keeping the previous ones", failure);
         }
     }
 
     VersionsResponse versions() {
-        return versions;
+        return versions.get();
     }
 
     private VersionsResponse read(Map<String, String> headers) {

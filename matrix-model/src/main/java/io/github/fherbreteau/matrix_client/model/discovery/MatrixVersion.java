@@ -22,9 +22,9 @@ import java.util.regex.Pattern;
  */
 public record MatrixVersion(int major, int minor, int patch, boolean historical) implements Comparable<MatrixVersion> {
 
-    private static final Pattern GLOBAL = Pattern.compile("v(\\d{1,9})\\.(\\d{1,9})");
+    private static final Pattern GLOBAL_PATTERN = Pattern.compile("v(\\d{1,9})\\.(\\d{1,9})");
 
-    private static final Pattern HISTORICAL = Pattern.compile("r(\\d{1,9})\\.(\\d{1,9})\\.(\\d{1,9})");
+    private static final Pattern HISTORICAL_PATTERN = Pattern.compile("r(\\d{1,9})\\.(\\d{1,9})\\.(\\d{1,9})");
 
     private static final Comparator<MatrixVersion> ORDER = Comparator
             .<MatrixVersion, Boolean>comparing(version -> !version.historical()).thenComparingInt(MatrixVersion::major)
@@ -72,11 +72,11 @@ public record MatrixVersion(int major, int minor, int patch, boolean historical)
      */
     public static Optional<MatrixVersion> parse(String value) {
         requireNonNull(value);
-        Matcher global = GLOBAL.matcher(value);
+        Matcher global = GLOBAL_PATTERN.matcher(value);
         if (global.matches()) {
             return Optional.of(of(Integer.parseInt(global.group(1)), Integer.parseInt(global.group(2))));
         }
-        Matcher old = HISTORICAL.matcher(value);
+        Matcher old = HISTORICAL_PATTERN.matcher(value);
         if (old.matches()) {
             return Optional.of(new MatrixVersion(Integer.parseInt(old.group(1)), Integer.parseInt(old.group(2)),
                     Integer.parseInt(old.group(3)), true));

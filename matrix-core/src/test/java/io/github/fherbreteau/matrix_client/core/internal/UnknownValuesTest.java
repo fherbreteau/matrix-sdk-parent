@@ -22,8 +22,8 @@ class UnknownValuesTest {
     private final Logger logger = Logger.getLogger(UnknownValues.class.getName());
     private final Handler handler = new Handler() {
         @Override
-        public void publish(LogRecord record) {
-            logged.add(record.getParameters()[0] + " " + record.getParameters()[1]);
+        public void publish(LogRecord logRecord) {
+            logged.add(logRecord.getParameters()[0] + " " + logRecord.getParameters()[1]);
         }
 
         @Override

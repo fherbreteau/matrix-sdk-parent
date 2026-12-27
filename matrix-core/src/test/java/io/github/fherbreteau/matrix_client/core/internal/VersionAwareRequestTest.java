@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.JsonCodecTester;
 import io.github.fherbreteau.matrix_client.core.MatrixClient;
+import io.github.fherbreteau.matrix_client.core.MediaManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthenticationProvider;
 import io.github.fherbreteau.matrix_client.core.exception.NotFoundMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.ResponseMatrixException;
@@ -40,8 +41,8 @@ class VersionAwareRequestTest {
     private final Logger logger = Logger.getLogger("io.github.fherbreteau.matrix_client.core.internal");
     private final Handler handler = new Handler() {
         @Override
-        public void publish(LogRecord record) {
-            logs.add(record.getLevel() + " " + record.getMessage());
+        public void publish(LogRecord logRecord) {
+            logs.add(logRecord.getLevel() + " " + logRecord.getMessage());
         }
 
         @Override
@@ -89,9 +90,10 @@ class VersionAwareRequestTest {
     void retriesMediaOnceWhenTheEndpointIsNotRecognized() {
         responses = path -> new Response(404, Map.of(), "unrecognized");
         MatrixClient client = client(Map.of(), "v1.11");
+        MediaManagement media = client.mediaManagement();
 
         assertThatExceptionOfType(ResponseMatrixException.class)
-                .isThrownBy(() -> client.mediaManagement().download("example.org", "media", null));
+                .isThrownBy(() -> media.download("example.org", "media", null));
 
         assertThat(paths()).containsExactly("/_matrix/client/v1/media/download/example.org/media",
                 "/_matrix/media/v3/download/example.org/media");
@@ -101,9 +103,10 @@ class VersionAwareRequestTest {
     void doesNotRetryMediaAfterAnotherError() {
         responses = path -> new Response(404, Map.of(), "missing");
         MatrixClient client = client(Map.of(), "v1.11");
+        MediaManagement media = client.mediaManagement();
 
         assertThatExceptionOfType(NotFoundMatrixException.class)
-                .isThrownBy(() -> client.mediaManagement().download("example.org", "media", null));
+                .isThrownBy(() -> media.download("example.org", "media", null));
 
         assertThat(paths()).containsExactly("/_matrix/client/v1/media/download/example.org/media");
     }
