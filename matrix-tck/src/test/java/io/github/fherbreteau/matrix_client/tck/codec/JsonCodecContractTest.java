@@ -588,11 +588,13 @@ public abstract class JsonCodecContractTest {
     void rejectsInvalidKeyIdentifiersAndUnsupportedMapKeys() {
         TypeRef<Map<KeyId, String>> type = new TypeRef<>() {
         };
+        JsonCodec codec = codec();
         for (String key : List.of("ed25519", "ED25519:DEVICE", "unknown:DEVICE")) {
-            assertThatExceptionOfType(CodecMatrixException.class)
-                    .isThrownBy(() -> codec().deserialize("{\"" + key + "\":\"v\"}", type));
+            String json = "{\"" + key + "\":\"v\"}";
+            assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize(json, type));
         }
-        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec().serialize(Map.of(1, "value")));
+        Map<Integer, String> unsupported = Map.of(1, "value");
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.serialize(unsupported));
     }
 
     @Test
@@ -627,9 +629,10 @@ public abstract class JsonCodecContractTest {
         assertThat(claimed.oneTimeKeys().get(ALICE).get(DEVICE).values()).containsExactlyInAnyOrder(new Key("unsigned"),
                 new SignedKey("signed", Map.of()));
         assertThat(queried.deviceKeys().get(ALICE).get(DEVICE).keys()).containsEntry(DEVICE_KEY, "public");
+        JsonCodec codec = codec();
         assertThatExceptionOfType(CodecMatrixException.class)
-                .isThrownBy(() -> codec().deserialize("{\"key\":\"signed\"}", SignedKey.class));
-        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec().deserialize("1", Key.class));
+                .isThrownBy(() -> codec.deserialize("{\"key\":\"signed\"}", SignedKey.class));
+        assertThatExceptionOfType(CodecMatrixException.class).isThrownBy(() -> codec.deserialize("1", Key.class));
     }
 
     @Test
