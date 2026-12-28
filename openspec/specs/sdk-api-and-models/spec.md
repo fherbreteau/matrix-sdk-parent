@@ -206,3 +206,10 @@ The SDK MUST apply application-service identity, registration, ping, directory, 
 #### Scenario: Application-service client asks for mutual rooms
 - **WHEN** an application-service client, sender or virtual user, asks for the rooms shared with another user
 - **THEN** the SDK rejects the call locally before sending a request, because the endpoint uses the `user_id` query parameter of identity assertion for the other user
+
+### Requirement: Requests use the specified endpoint path
+The SDK MUST send requests to the path the specification gives for the endpoint, including a trailing slash.
+
+#### Scenario: All push rules are retrieved
+- **WHEN** an application retrieves the push ruleset
+- **THEN** the request path is `/_matrix/client/v3/pushrules/`

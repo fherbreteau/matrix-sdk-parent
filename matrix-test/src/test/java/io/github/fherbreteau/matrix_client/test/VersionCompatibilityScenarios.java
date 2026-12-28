@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.MatrixClient;
 import io.github.fherbreteau.matrix_client.core.MatrixClientFactory;
+import io.github.fherbreteau.matrix_client.core.PushManagement;
 import io.github.fherbreteau.matrix_client.core.RoomManagement;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.http.jdk.JdkHttpTransport;
@@ -19,6 +20,11 @@ import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.RoomIdOrAlias;
 import io.github.fherbreteau.matrix_client.model.discovery.MatrixVersion;
 import io.github.fherbreteau.matrix_client.model.discovery.VersionsResponse;
+import io.github.fherbreteau.matrix_client.model.push.PushAction;
+import io.github.fherbreteau.matrix_client.model.push.PushCondition;
+import io.github.fherbreteau.matrix_client.model.push.PushRule;
+import io.github.fherbreteau.matrix_client.model.push.PushValue;
+import io.github.fherbreteau.matrix_client.model.push.SetPushRuleRequest;
 import io.github.fherbreteau.matrix_client.model.room.CreateRoomRequest;
 
 /**
@@ -72,6 +78,32 @@ abstract class VersionCompatibilityScenarios {
                     null, List.of(serverName));
 
             assertThat(joined.roomId()).isEqualTo(roomId);
+        }
+    }
+
+    @Test
+    void setsAPushRuleAndItsActions(MatrixServer server) throws Exception {
+        String ruleId = "compatibility_" + UUID.randomUUID();
+        List<PushAction> actions = List.of(new PushAction.Notify(),
+                new PushAction.SetTweak("sound", new PushValue.StringValue("default")),
+                new PushAction.SetTweak("highlight", null));
+        PushCondition condition = new PushCondition("event_property_is", "content.body", null, null,
+                new PushValue.StringValue("ping"));
+        try (MatrixClient client = client(server)) {
+            PushManagement push = client.pushManagement();
+            push.setPushRule("override", ruleId, null, null, new SetPushRuleRequest(actions, List.of(condition), null));
+
+            PushRule rule = push.getPushRule("override", ruleId);
+            assertThat(rule.actions()).isEqualTo(actions);
+            assertThat(rule.conditions()).containsExactly(condition);
+
+            List<PushAction> changed = List.of(new PushAction.SetTweak("highlight", new PushValue.BooleanValue(false)));
+            push.setPushRuleActions("override", ruleId, changed);
+
+            assertThat(push.getPushRuleActions("override", ruleId)).isEqualTo(changed);
+            // The whole ruleset includes the default rules of the server
+            assertThat(push.getPushRules().override()).extracting(PushRule::ruleId).contains(ruleId);
+            push.deletePushRule("override", ruleId);
         }
     }
 

@@ -14,6 +14,7 @@ import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 final class UriBuilder {
     private final String baseUri;
     private final List<String> pathSegments = new ArrayList<>();
+    private boolean trailingSlash;
     private final Map<String, Object> queryParameters = new LinkedHashMap<>();
 
     private UriBuilder(String baseUri) {
@@ -31,6 +32,8 @@ final class UriBuilder {
         if (template == null || template.isBlank()) {
             throw new MatrixException("SDK_URI", "Path template cannot be null or empty");
         }
+        // Part of the path of some endpoints, such as /pushrules/
+        trailingSlash = template.endsWith("/");
         int valueIndex = 0;
         String[] segments = template.split("/", -1);
         for (int segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
@@ -86,6 +89,9 @@ final class UriBuilder {
 
         if (!pathSegments.isEmpty()) {
             sb.append('/').append(String.join("/", pathSegments));
+            if (trailingSlash) {
+                sb.append('/');
+            }
         }
 
         if (!queryParameters.isEmpty()) {

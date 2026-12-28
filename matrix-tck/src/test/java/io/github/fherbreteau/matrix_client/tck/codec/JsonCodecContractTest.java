@@ -10,6 +10,10 @@ import io.github.fherbreteau.matrix_client.core.internal.model.AuthBody;
 import io.github.fherbreteau.matrix_client.model.account.RegisterRequest;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.push.SetPusherRequest;
+import io.github.fherbreteau.matrix_client.model.push.PushAction;
+import io.github.fherbreteau.matrix_client.model.push.PushRule;
+import io.github.fherbreteau.matrix_client.model.events.call.CallReject;
+import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
 import io.github.fherbreteau.matrix_client.model.room.CreateRoomRequest;
 import java.util.HashMap;
 import java.time.Instant;
@@ -299,6 +303,69 @@ public abstract class JsonCodecContractTest {
     }
 
     private record ApplicationRecord(String someValue) {
+    }
+
+    @Test
+    void roundTripsScalarUnionsAsScalars() {
+        assertRoundTrip(new PushValue.StringValue("d"), PushValue.class, "\"d\"");
+        assertRoundTrip(new PushValue.IntegerValue(7), PushValue.class, "7");
+        assertRoundTrip(new PushValue.BooleanValue(false), PushValue.class, "false");
+        assertRoundTrip(CallVersion.V1, CallVersion.class, "\"1\"");
+        assertRoundTrip(CallVersion.V0, CallVersion.class, "0");
+        assertRoundTrip(new CallReject("call", "party", CallVersion.V1, Map.of()), CallReject.class,
+                "{\"call_id\":\"call\",\"party_id\":\"party\",\"version\":\"1\"}");
+        assertRoundTrip(new IdentityServer.BaseUrl.Url(URI.create("https://id.example.org")),
+                IdentityServer.BaseUrl.class, "\"https://id.example.org\"");
+        assertRoundTrip(new PushCondition("event_property_is", "k", null, null, new PushValue.IntegerValue(2)),
+                PushCondition.class, "{\"key\":\"k\",\"kind\":\"event_property_is\",\"value\":2}");
+        assertRoundTrip(
+                new IdentityServer(new IdentityServer.BaseUrl.Url(URI.create("https://id.example.org")), Map.of()),
+                IdentityServer.class, "{\"base_url\":\"https://id.example.org\"}");
+    }
+
+    @Test
+    void roundTripsPushActions() {
+        List<PushAction> actions = List.of(new PushAction.Notify(),
+                new PushAction.SetTweak("sound", new PushValue.StringValue("default")),
+                new PushAction.SetTweak("highlight", new PushValue.BooleanValue(false)),
+                new PushAction.SetTweak("highlight", null),
+                new PushAction.SetTweak("custom", new PushValue.NullValue()));
+        String json = "[\"notify\",{\"set_tweak\":\"sound\",\"value\":\"default\"},"
+                + "{\"set_tweak\":\"highlight\",\"value\":false},{\"set_tweak\":\"highlight\"},"
+                + "{\"set_tweak\":\"custom\",\"value\":null}]";
+
+        assertThat(codec().serialize(actions)).isEqualTo(json);
+        assertThat(codec().deserialize(json, new TypeRef<List<PushAction>>() {
+        })).isEqualTo(actions);
+        assertRoundTrip(new PushRule(actions, true, true, ".m.rule.x", List.of(), null), PushRule.class, null);
+        assertRoundTrip(new PushAction.Notify(), PushAction.class, "\"notify\"");
+    }
+
+    @Test
+    void ignoresHistoricalPushActions() {
+        PushRule rule = codec().deserialize("{\"actions\":[\"dont_notify\",\"coalesce\"],\"default\":false,"
+                + "\"enabled\":true,\"rule_id\":\"r\"}", PushRule.class);
+
+        assertThat(rule.actions()).isEmpty();
+        assertThat(codec().deserialize("[\"coalesce\",\"notify\"]", new TypeRef<List<PushAction>>() {
+        })).containsExactly(new PushAction.Notify());
+    }
+
+    @Test
+    void rejectsUnrecognisedPushActions() {
+        JsonCodec codec = codec();
+        for (String json : List.of("\"other\"", "\"dont_notify\"", "{\"value\":true}", "{\"set_tweak\":1}", "1")) {
+            assertThatExceptionOfType(CodecMatrixException.class)
+                    .isThrownBy(() -> codec.deserialize(json, PushAction.class));
+        }
+    }
+
+    private <T> void assertRoundTrip(T value, Class<T> type, String json) {
+        String written = codec().serialize(value);
+        if (json != null) {
+            assertThat(written).isEqualTo(json);
+        }
+        assertThat(codec().deserialize(written, type)).isEqualTo(value);
     }
 
     @Test

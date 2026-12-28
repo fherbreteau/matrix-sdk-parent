@@ -41,6 +41,8 @@ import io.github.fherbreteau.matrix_client.model.e2ee.KeyId;
 import io.github.fherbreteau.matrix_client.model.e2ee.SignedKey;
 import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
+import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
+import io.github.fherbreteau.matrix_client.model.push.PushAction;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
 import io.github.fherbreteau.matrix_client.model.push.SetPusherRequest;
 import io.github.fherbreteau.matrix_client.model.sync.SyncResponse;
@@ -133,6 +135,10 @@ public final class ModelJsonMapper {
         return value == ExplicitNull.INSTANCE;
     }
 
+    private static final String NOTIFY = "notify";
+    private static final Set<String> HISTORICAL_PUSH_ACTIONS = Set.of("dont_notify", "coalesce");
+    private static final String SET_TWEAK = "set_tweak";
+    private static final String TWEAK_VALUE = "value";
     private static final String OTHER = "other";
     private static final String OTHER_PROPERTIES = "otherProperties";
 
@@ -150,11 +156,13 @@ public final class ModelJsonMapper {
      * names are mapped to Matrix wire names and {@code otherProperties}/{@code other} are flattened. An unset component
      * of an SDK record is left out, unless the specification requires it; records defined by applications, maps and
      * lists keep their {@code null} values. {@link PushValue.NullValue} and
-     * {@link IdentityServer.BaseUrl.NoIdentityServer} are written as {@code null}. An {@link Instant} inside a record
-     * is written as milliseconds since the Unix epoch, the unit of Matrix timestamps; outside a record it has no
-     * declared unit and is written as an ISO-8601 string. Map keys may be strings, identifiers, {@link KeyId}s or enums
-     * with a wire value. An unsigned {@link Key} is written as a string and a {@link SignedKey} as an object, and an
-     * {@link UnknownEventContent} is written as its raw content.
+     * {@link IdentityServer.BaseUrl.NoIdentityServer} are written as {@code null}, the other push values,
+     * {@link CallVersion}s and identity server URLs as the scalar they hold, and a {@link PushAction} as {@code notify}
+     * or as a {@code set_tweak} object. An {@link Instant} inside a record is written as milliseconds since the Unix
+     * epoch, the unit of Matrix timestamps; outside a record it has no declared unit and is written as an ISO-8601
+     * string. Map keys may be strings, identifiers, {@link KeyId}s or enums with a wire value. An unsigned {@link Key}
+     * is written as a string and a {@link SignedKey} as an object, and an {@link UnknownEventContent} is written as its
+     * raw content.
      *
      * @param value value to convert
      * @return a neutral JSON-compatible value
@@ -183,8 +191,8 @@ public final class ModelJsonMapper {
         if (value instanceof Enum<?>) {
             throw new IllegalArgumentException("Enum declares no wire value: " + value.getClass().getName());
         }
-        if (value instanceof PushValue.NullValue || value instanceof IdentityServer.BaseUrl.NoIdentityServer) {
-            return null;
+        if (isUnion(value)) {
+            return toJsonUnion(value);
         }
         if (value instanceof Key key) {
             return toJsonOneTimeKey(key);
@@ -205,6 +213,89 @@ public final class ModelJsonMapper {
             return toJsonRecordValue(value);
         }
         throw new IllegalArgumentException("Unsupported JSON value type: " + value.getClass().getName());
+    }
+
+    private static boolean isUnion(Object value) {
+        return value instanceof PushValue || value instanceof CallVersion || value instanceof PushAction
+                || value instanceof IdentityServer.BaseUrl;
+    }
+
+    // Sealed types of the model whose wire form is not an object holding their components
+    private static Object toJsonUnion(Object value) {
+        return switch (value) {
+        case PushValue pushValue -> toJsonScalar(pushValue);
+        case CallVersion.StringVersion(var version) -> version;
+        case CallVersion.IntegerVersion(var version) -> version;
+        case IdentityServer.BaseUrl.Url(var uri) -> uri.toString();
+        case IdentityServer.BaseUrl.NoIdentityServer() -> null;
+        case PushAction.Notify() -> NOTIFY;
+        case PushAction.SetTweak(var tweak, var tweakValue) -> toJsonSetTweak(tweak, tweakValue);
+        default -> throw new IllegalArgumentException("Unsupported union type: " + value.getClass().getName());
+        };
+    }
+
+    private static Object toJsonScalar(PushValue value) {
+        return switch (value) {
+        case PushValue.StringValue(var text) -> text;
+        case PushValue.IntegerValue(var number) -> number;
+        case PushValue.BooleanValue(var bool) -> bool;
+        case PushValue.NullValue() -> null;
+        };
+    }
+
+    private static Map<String, Object> toJsonSetTweak(String tweak, PushValue value) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put(SET_TWEAK, tweak);
+        if (value != null) {
+            result.put(TWEAK_VALUE, toJsonScalar(value));
+        }
+        return result;
+    }
+
+    /**
+     * Converts a neutral JSON value to a push action: the string {@code notify}, or an object with a {@code set_tweak}
+     * key.
+     *
+     * @param value the neutral JSON value
+     * @return the push action
+     * @throws IllegalArgumentException if the value is not a push action of the specification
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#actions Push rule actions
+     */
+    public static PushAction toPushAction(Object value) {
+        if (NOTIFY.equals(value)) {
+            return new PushAction.Notify();
+        }
+        if (value instanceof Map<?, ?> action && action.get(SET_TWEAK) instanceof String tweak) {
+            return new PushAction.SetTweak(tweak,
+                    action.containsKey(TWEAK_VALUE) ? toTweakValue(action.get(TWEAK_VALUE)) : null);
+        }
+        throw new IllegalArgumentException("Unsupported push action");
+    }
+
+    private static PushValue toTweakValue(Object value) {
+        if (value == null || isExplicitNull(value))
+            return new PushValue.NullValue();
+        if (!isPushValueScalar(value))
+            throw new IllegalArgumentException("Unsupported push value");
+        try {
+            return pushValue(value);
+        } catch (ArithmeticException exception) {
+            throw new IllegalArgumentException("Expected an integer", exception);
+        }
+    }
+
+    /**
+     * Returns whether an element of an array must be skipped: the specification requires clients to ignore the
+     * {@code dont_notify} and {@code coalesce} push actions.
+     *
+     * @param elementType the requested type of the elements of the array
+     * @param element     the neutral JSON element
+     * @return true if the element is a historical push action
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#actions Push rule actions
+     */
+    public static boolean isIgnoredElement(Type elementType, Object element) {
+        return elementType == PushAction.class && element instanceof String action
+                && HISTORICAL_PUSH_ACTIONS.contains(action);
     }
 
     private static Object toJsonTimestamp(Instant instant, boolean inRecord) {
@@ -498,6 +589,8 @@ public final class ModelJsonMapper {
             return fromJsonSignedKey(map, fallback);
         if (targetClass == PushValue.class && isPushValueScalar(value))
             return pushValue(value);
+        if (targetClass == PushAction.class)
+            return toPushAction(value);
         if (targetClass.isInstance(value))
             return targetClass == Map.class || targetClass == List.class || targetClass == Set.class
                     ? immutableCopy(value)
@@ -526,7 +619,7 @@ public final class ModelJsonMapper {
         return value instanceof String || value instanceof Boolean || value instanceof Number;
     }
 
-    private static Object pushValue(Object value) {
+    private static PushValue pushValue(Object value) {
         if (value instanceof String text)
             return new PushValue.StringValue(text);
         if (value instanceof Boolean bool)
@@ -588,7 +681,10 @@ public final class ModelJsonMapper {
         if (!(value instanceof List<?> values))
             throw new IllegalArgumentException("Expected a JSON array");
         List<Object> result = new ArrayList<>(values.size());
-        values.forEach(item -> result.add(fromJsonValue(item, elementType, fallback)));
+        for (Object item : values) {
+            if (!isIgnoredElement(elementType, item))
+                result.add(fromJsonValue(item, elementType, fallback));
+        }
         return Collections.unmodifiableList(result);
     }
 

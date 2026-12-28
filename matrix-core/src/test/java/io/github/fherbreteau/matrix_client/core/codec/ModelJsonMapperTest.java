@@ -40,11 +40,60 @@ import io.github.fherbreteau.matrix_client.model.account.EmailAddress;
 import io.github.fherbreteau.matrix_client.model.room.Direction;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
+import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
+import io.github.fherbreteau.matrix_client.model.push.PushAction;
 import io.github.fherbreteau.matrix_client.model.events.message.UnknownRoomMessage;
 import io.github.fherbreteau.matrix_client.model.events.space.SpaceChild;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
 
 class ModelJsonMapperTest {
+    @Test
+    void writesUnionsInTheirWireForm() {
+        assertThat(ModelJsonMapper.toJsonValue(new PushValue.StringValue("d"))).isEqualTo("d");
+        assertThat(ModelJsonMapper.toJsonValue(new PushValue.IntegerValue(7))).isEqualTo(7L);
+        assertThat(ModelJsonMapper.toJsonValue(new PushValue.BooleanValue(true))).isEqualTo(true);
+        assertThat(ModelJsonMapper.toJsonValue(new PushValue.NullValue())).isNull();
+        assertThat(ModelJsonMapper.toJsonValue(CallVersion.V1)).isEqualTo("1");
+        assertThat(ModelJsonMapper.toJsonValue(CallVersion.V0)).isEqualTo(0L);
+        assertThat(ModelJsonMapper.toJsonValue(new IdentityServer.BaseUrl.Url(URI.create("https://id.example.org"))))
+                .isEqualTo("https://id.example.org");
+        assertThat(ModelJsonMapper.toJsonValue(new IdentityServer.BaseUrl.NoIdentityServer())).isNull();
+        assertThat(ModelJsonMapper.toJsonValue(new PushAction.Notify())).isEqualTo("notify");
+        assertThat(ModelJsonMapper.toJsonValue(new PushAction.SetTweak("highlight", null)))
+                .isEqualTo(Map.of("set_tweak", "highlight"));
+        assertThat(ModelJsonMapper.toJsonValue(new PushAction.SetTweak("sound", new PushValue.StringValue("default"))))
+                .isEqualTo(Map.of("set_tweak", "sound", "value", "default"));
+    }
+
+    @Test
+    void readsPushActionsAndSkipsTheHistoricalOnes() {
+        Map<String, Object> nullValue = new LinkedHashMap<>();
+        nullValue.put("set_tweak", "custom");
+        nullValue.put("value", null);
+        List<Object> actions = List.of("dont_notify", "notify", "coalesce", Map.of("set_tweak", "highlight"),
+                Map.of("set_tweak", "sound", "value", "default"), nullValue);
+        Type type = new TypeRef<List<PushAction>>() {
+        }.type();
+
+        assertThat(ModelJsonMapper.<Object>fromJsonValue(actions, type, (value, target) -> value))
+                .isEqualTo(List.of(new PushAction.Notify(), new PushAction.SetTweak("highlight", null),
+                        new PushAction.SetTweak("sound", new PushValue.StringValue("default")),
+                        new PushAction.SetTweak("custom", new PushValue.NullValue())));
+        assertThat(ModelJsonMapper
+                .toPushAction(Map.of("set_tweak", "custom", "value", ModelJsonMapper.ExplicitNull.INSTANCE)))
+                .isEqualTo(new PushAction.SetTweak("custom", new PushValue.NullValue()));
+        assertThat(ModelJsonMapper.isIgnoredElement(String.class, "dont_notify")).isFalse();
+        assertThat(ModelJsonMapper.isIgnoredElement(PushAction.class, "notify")).isFalse();
+    }
+
+    @Test
+    void rejectsValuesThatAreNotPushActions() {
+        for (Object value : List.of("dont_notify", 1, Map.of("value", true), Map.of("set_tweak", 1),
+                Map.of("set_tweak", "x", "value", Map.of()), Map.of("set_tweak", "x", "value", 1.5))) {
+            assertThatIllegalArgumentException().isThrownBy(() -> ModelJsonMapper.toPushAction(value));
+        }
+    }
+
     private record Fixture(String displayName, Map<String, Object> otherProperties) {
     }
 

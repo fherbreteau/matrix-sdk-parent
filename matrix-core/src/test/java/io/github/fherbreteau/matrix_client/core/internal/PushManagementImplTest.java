@@ -64,6 +64,15 @@ class PushManagementImplTest extends ManagementTestSupport {
     }
 
     @Test
+    void requestsAllPushRulesWithTheTrailingSlashOfTheSpecifiedPath() {
+        codec.values.put(PushRulesResponse.class, new PushRulesResponse(new PushRuleset(null, null, null, null, null)));
+
+        management().getPushRules();
+
+        assertThat(transport.request.url().getRawPath()).endsWith("/_matrix/client/v3/pushrules/");
+    }
+
+    @Test
     void mapsFailuresAndValidatesRuleFields() {
         PushManagementImpl management = management();
         assertThatThrownBy(() -> management.getPushRule(" ", "rule")).isInstanceOf(IllegalArgumentException.class);

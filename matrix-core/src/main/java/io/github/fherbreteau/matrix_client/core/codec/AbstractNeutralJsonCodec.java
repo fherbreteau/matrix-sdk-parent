@@ -20,6 +20,7 @@ import io.github.fherbreteau.matrix_client.model.e2ee.Key;
 import io.github.fherbreteau.matrix_client.model.e2ee.SignedKey;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
+import io.github.fherbreteau.matrix_client.model.push.PushAction;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
 
 /**
@@ -171,6 +172,8 @@ public abstract class AbstractNeutralJsonCodec implements JsonCodec {
                     : new CallVersion.StringVersion(string(value));
         if (type == PushValue.class)
             return convertPushValue(value);
+        if (type == PushAction.class)
+            return ModelJsonMapper.toPushAction(value);
         if (type == IdentityServer.BaseUrl.class)
             return new IdentityServer.BaseUrl.Url(URI.create(string(value)));
         if (type.isRecord() && value instanceof String)
