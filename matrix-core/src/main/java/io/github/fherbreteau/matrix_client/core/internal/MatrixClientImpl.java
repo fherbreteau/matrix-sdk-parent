@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.core.internal;
 import static java.lang.System.Logger.Level.INFO;
 
 import java.net.URI;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import static java.util.Objects.requireNonNull;
@@ -33,6 +34,7 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.exception.LegacyAuthenticationMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.OAuth2AuthenticationMatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.RoomUpgradeRequiredMatrixException.Feature;
 import io.github.fherbreteau.matrix_client.core.internal.model.JoinedRoomsResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.ReasonBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.RoomIdBody;
@@ -70,6 +72,7 @@ public class MatrixClientImpl implements MatrixClient {
     private final EventMapperImpl eventMapper;
     private final boolean ownsTransport;
     private final ServerCompatibility compatibility;
+    private final RoomVersions roomVersions;
 
     public MatrixClientImpl(URI baseUri, boolean discover, JsonCodec codec, Transport transport,
             MatrixAuthenticationProvider authenticator) {
@@ -91,6 +94,7 @@ public class MatrixClientImpl implements MatrixClient {
                 new LoginAwareTransport(transport, codec, compatibility));
         this.transport = RefreshOnUnauthorizedTransport.wrap(transport, authentication, codec);
         eventMapper = new EventMapperImpl();
+        roomVersions = new RoomVersions(this.baseUri, this.transport, codec, authentication);
     }
 
     private static URI resolveBaseUri(boolean discover, URI baseUri, JsonCodec codec, Transport transport) {
@@ -302,6 +306,11 @@ public class MatrixClientImpl implements MatrixClient {
     public RoomManagement createRoom(CreateRoomRequest createRoomRequest) {
         URI createRoomUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/createRoom").build();
         Create creationContent = createRoomRequest.creationContent();
+        String roomVersion = createRoomRequest.roomVersion();
+        if (hasAdditionalCreators(creationContent)) {
+            roomVersions.require(null, roomVersion != null ? roomVersion : roomVersions.serverDefault(),
+                    Feature.ADDITIONAL_CREATORS);
+        }
         if (creationContent != null && creationContent.additionalCreators() != null) {
             compatibility.checkParameter(ServerFeature.ADDITIONAL_CREATORS, "additional_creators");
         }
@@ -310,9 +319,17 @@ public class MatrixClientImpl implements MatrixClient {
         Response response = transport.post(createRoomUri, authHeaders, body);
         if (response.isSuccess()) {
             RoomId roomId = codec.deserialize(response.body(), RoomIdBody.class).roomId();
+            roomVersions.remember(roomId, roomVersion);
             return createRoomManagement(roomId);
         }
         throw errorHandler.handleException(response);
+    }
+
+    private static boolean hasAdditionalCreators(Create creationContent) {
+        if (creationContent == null || creationContent.additionalCreators() == null) {
+            return false;
+        }
+        return !(creationContent.additionalCreators() instanceof Collection<?> creators && creators.isEmpty());
     }
 
     @Override
@@ -418,6 +435,10 @@ public class MatrixClientImpl implements MatrixClient {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/knock/{roomIdOrAlias}",
                 roomIdOrAlias);
         addCandidateServers(builder, via);
+        // The version cannot be found from an alias without resolving it, so only room IDs are checked.
+        if (roomIdOrAlias.value().startsWith("!")) {
+            roomVersions.require(RoomId.of(roomIdOrAlias.value()), Feature.KNOCKING);
+        }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         ReasonBody request = new ReasonBody(reason);
         String body = codec.serialize(request);
@@ -486,6 +507,7 @@ public class MatrixClientImpl implements MatrixClient {
     }
 
     private RoomManagement createRoomManagement(RoomId roomId) {
-        return new RoomManagementImpl(baseUri, roomId, transport, codec, authentication, eventMapper, compatibility);
+        return new RoomManagementImpl(roomId,
+                new RoomContext(baseUri, transport, codec, authentication, eventMapper, compatibility, roomVersions));
     }
 }

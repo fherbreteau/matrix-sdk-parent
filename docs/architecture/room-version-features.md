@@ -2,7 +2,7 @@
 
 How the SDK handles operations that only work in some [room versions](https://spec.matrix.org/v1.19/rooms/), such as knocking or restricted join rules.
 
-Status: **accepted**, not implemented.
+Status: **accepted**, implemented (the application service mode sharing of the cache waits for that mode).
 
 ## Problem
 
@@ -18,7 +18,7 @@ The version of a room fixes its rules for its whole life: it never changes, and 
 The specification only says that these features are "expected to work" in the room versions that support them ([join rules](https://spec.matrix.org/v1.19/client-server-api/#mroomjoin_rules)). Using them in an older room does not always fail:
 
 - **Certain**: for `additional_creators` on `/upgrade`, the specification says the field "is ignored and has no effect" when the target room version does not support additional creators ([room_upgrades.yaml](https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3roomsroomidupgrade)).
-- **Assumed, to check against a reference homeserver**: a `knock` or `restricted` join rule set in an older room is accepted by the server, since the authorization rules of those room versions do not check the content of `m.room.join_rules`, and then has no effect (nobody can knock, joining through the `allow` conditions fails).
+- **Verified against Synapse 1.164.1** (`RoomVersionSynapseIntegrationTest`), not guaranteed by the specification for other homeservers: a `knock` join rule in a version 6 room, a `restricted` one in a version 7 room and a `knock_restricted` one in a version 9 room are accepted (`200`) and have no effect. Joining through the `allow` conditions fails with `403`; knocking fails with `500`.
 
 So the application may get no error at all, only a room that does not behave as requested.
 
@@ -38,12 +38,14 @@ This is different from the [server version](server-version-compatibility.md): a 
 7. **`additional_creators` on `/upgrade` towards a room version without additional creators is refused** like the other cases, although the specification defines it as ignored: the application asked for something that will not happen.
 8. **Generic state events.** The check applies to the typed contents of the SDK (for example a `JoinRules` content sent through a generic state method), not to raw maps.
 
-## Points to settle when implementing
+## Implementation
 
-- **The cache.** Bound (number of rooms) and sharing: in [application service mode](application-service-mode.md), the cache belongs to the shared context, since the room version does not depend on the user. A version read by one virtual user is then visible to the others, which only reveals the version of a room whose ID they already know.
-- **The feature table** (the [feature matrix](https://spec.matrix.org/v1.19/rooms/#feature-matrix)) is part of the SDK: a new room version needs an SDK update before its features are allowed; until then it is an unknown version (decision 6), so the request is sent.
+- **Checked operations.** `knockRoom` with a room ID, `sendState` with a `JoinRules` content, `createRoom` with a non-empty `additional_creators`, and `upgrade` with a non-empty list of additional creators.
+- **Not checked.** A knock by alias (finding its version would need to resolve it first), and `initial_state` of `createRoom`, whose contents are raw maps (decision 8).
+- **The cache.** 10 000 rooms per client, least recently used first out, shared by all the room handles of a client. An evicted version is read again. Concurrent first lookups of a room may each read it. Only versions actually read, or given to `createRoom` and `upgrade` in a successful request, are kept. In [application service mode](application-service-mode.md), not implemented yet, the cache is to belong to the shared context, since the room version does not depend on the user; a version read by one virtual user is then visible to the others, which only reveals the version of a room whose ID they already know.
+- **`m.room.create` without `room_version`** is version 1, except when its content holds nothing but `creator`: up to room version 10 a redacted event looks like that, so the version is then unknown.
+- **The feature table** (the [feature matrix](https://spec.matrix.org/v1.19/rooms/#feature-matrix)) is part of the SDK (`RoomUpgradeRequiredMatrixException.Feature`): a new room version needs an SDK update before its features are allowed; until then it is an unknown version (decision 6), so the request is sent.
 - **Knocking** usually happens before joining, when `m.room.create` is not readable: the check is then skipped (decision 6). The room summary (`GET /room_summary/{roomIdOrAlias}`, Matrix v1.15) could give the version before joining; not retained for now.
-- **Tests** against a reference homeserver: confirm that a `knock` or `restricted` join rule in an older room is accepted without effect (the assumption of the [Problem](#problem) section).
 
 ## Related documents
 

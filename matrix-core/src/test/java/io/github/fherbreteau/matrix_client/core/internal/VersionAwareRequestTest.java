@@ -149,7 +149,7 @@ class VersionAwareRequestTest {
         Create creation = new Create(creators, null, null, null, null, null, null);
 
         RoomManagement room = client.createRoom(
-                new CreateRoomRequest(creation, null, null, null, null, null, null, null, null, null, null, null));
+                new CreateRoomRequest(creation, null, null, null, null, null, null, null, null, "12", null, null));
         codec.registerDeserialization("ok", new UpgradeRoomResponse(RoomId.of("!new:example.org")));
         room.upgrade(creators, "12");
 

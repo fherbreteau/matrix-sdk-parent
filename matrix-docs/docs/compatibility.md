@@ -31,9 +31,13 @@ the server does not advertise the version that introduced it.
 ## Room versions
 
 Operations that only work in some room versions (knocking, restricted join rules, additional room creators) are
-checked against the version of the room. When the room version does not support the operation, the SDK refuses it
-without contacting the server, and the room has to be
-[upgraded](https://spec.matrix.org/v1.19/client-server-api/#room-upgrades) to use it.
+checked against the version of the room. When the room version does not support the operation, the SDK does not send
+it, and the room has to be [upgraded](https://spec.matrix.org/v1.19/client-server-api/#room-upgrades) to use it. To
+find the version, the SDK may first read the room's `m.room.create` event or, for a new room without an explicit
+`room_version`, the server capabilities.
+
+When the version cannot be established, the request is sent. Raw contents, such as the `initial_state` of a new room,
+and knocks by room alias are not checked.
 
 ## Power levels of rooms older than version 10
 
