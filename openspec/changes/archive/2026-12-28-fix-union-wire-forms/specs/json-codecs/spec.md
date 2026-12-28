@@ -23,7 +23,7 @@ Every JSON codec and the event mapper MUST represent the notify action as the st
 - **THEN** decoding fails with the shared codec exception
 
 ### Requirement: Historical push actions are ignored
-Every JSON codec and the event mapper MUST remove `dont_notify` and `coalesce` from the action arrays they read.
+Every JSON codec and the event mapper MUST remove `dont_notify` and `coalesce` from the lists of actions they read.
 
 #### Scenario: Rule with only a historical action
 - **WHEN** a rule with the actions `["dont_notify"]` is decoded
