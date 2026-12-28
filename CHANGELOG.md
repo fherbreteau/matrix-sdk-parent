@@ -54,4 +54,4 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 ### 🔧 Build System
 
 - **Continuous integration**: GitHub Actions build on JDK 21 and 25 with a Javadoc check, SonarCloud analysis with JaCoCo coverage, CodeQL and Trivy security scanning, and Dependabot updates
-- **Release**: Two-step release to Maven Central — *Prepare Release* updates the changelog and the version and pushes the tag, *Release* builds the tag and publishes `matrix-model` and `matrix-core`
+- **Release**: Two-step release to Maven Central — *Prepare Release* updates the changelog and the version and pushes the tag, *Release* builds the tag and publishes the model, core, HTTP transports and JSON codecs, not the internal test modules
