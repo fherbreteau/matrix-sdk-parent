@@ -36,8 +36,8 @@ matrix-sdk-parent
 ├── matrix-json-jackson3 Jackson 3 JSON codec
 ├── matrix-json-gson     Gson JSON codec
 ├── matrix-json-jsonb    JSON-B JSON codec
-├── matrix-test          Shared test tooling
-├── matrix-tck           Technology Compatibility Kit (contracts every implementation must pass)
+├── matrix-test          Shared test tooling (internal, not published)
+├── matrix-tck           Technology Compatibility Kit (contracts the implementations of this repository must pass; not published)
 └── matrix-docs          User documentation (project site on GitHub Pages)
 ```
 
