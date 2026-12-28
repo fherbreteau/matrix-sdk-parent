@@ -12,6 +12,7 @@ import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.push.SetPusherRequest;
 import io.github.fherbreteau.matrix_client.model.push.PushAction;
 import io.github.fherbreteau.matrix_client.model.push.PushRule;
+import io.github.fherbreteau.matrix_client.model.events.call.CallReject;
 import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
 import io.github.fherbreteau.matrix_client.model.room.CreateRoomRequest;
 import java.util.HashMap;
@@ -311,6 +312,10 @@ public abstract class JsonCodecContractTest {
         assertRoundTrip(new PushValue.BooleanValue(false), PushValue.class, "false");
         assertRoundTrip(CallVersion.V1, CallVersion.class, "\"1\"");
         assertRoundTrip(CallVersion.V0, CallVersion.class, "0");
+        assertRoundTrip(new CallReject("call", "party", CallVersion.V1, Map.of()), CallReject.class,
+                "{\"call_id\":\"call\",\"party_id\":\"party\",\"version\":\"1\"}");
+        assertRoundTrip(new IdentityServer.BaseUrl.Url(URI.create("https://id.example.org")),
+                IdentityServer.BaseUrl.class, "\"https://id.example.org\"");
         assertRoundTrip(new PushCondition("event_property_is", "k", null, null, new PushValue.IntegerValue(2)),
                 PushCondition.class, "{\"key\":\"k\",\"kind\":\"event_property_is\",\"value\":2}");
         assertRoundTrip(

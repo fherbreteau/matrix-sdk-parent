@@ -13,4 +13,5 @@ All codecs write through `ModelJsonMapper.toJsonValue`. Reading happens in two p
 ## Risks / Trade-offs
 
 - A homeserver returning a non-specified action makes `getPushRules` fail → it already fails today for every action. Accepting such actions would need a new `PushAction` variant in `matrix-model`, a separate public API change.
+- A `set_tweak` value that is an object, an array or a non-integer number fails to decode, so one such rule makes `getPushRules` fail → `PushValue` only holds strings, integers, booleans and `null`, while the specification lets clients and push gateways agree on their own tweaks and states no type for their values. Reading actions failed entirely before this change. Supporting those values needs a public model change, to be planned separately.
 - The Java API gains `ModelJsonMapper.toPushAction` and `isIgnoredElement`, needed by the event mapper in `core.internal`.
