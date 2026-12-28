@@ -29,14 +29,21 @@ public class AccountManagementImpl implements AccountManagement {
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
+    private final boolean applicationService;
 
     public AccountManagementImpl(URI baseUri, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
+        this(baseUri, transport, codec, authentication, false);
+    }
+
+    AccountManagementImpl(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication,
+            boolean applicationService) {
         this.baseUri = Objects.requireNonNull(baseUri);
         this.transport = Objects.requireNonNull(transport);
         this.codec = Objects.requireNonNull(codec);
         this.authentication = Objects.requireNonNull(authentication);
         handler = new ErrorHandler(codec);
+        this.applicationService = applicationService;
     }
 
     @Override
@@ -52,6 +59,7 @@ public class AccountManagementImpl implements AccountManagement {
 
     @Override
     public List<ThirdPartyIdentifier> getThirdPartyIdentifiers() {
+        requireAccountManagement();
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/3pid").build();
         Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
         if (response.isSuccess()) {
@@ -62,6 +70,7 @@ public class AccountManagementImpl implements AccountManagement {
 
     @Override
     public RequestTokenResponse requestEmailValidationToken(EmailValidationRequest request) {
+        requireAccountManagement();
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/3pid/email/requestToken").build();
         Response response = transport.post(uri, authentication.buildAuthenticationHeaders(false),
                 codec.serialize(Objects.requireNonNull(request)));
@@ -73,6 +82,7 @@ public class AccountManagementImpl implements AccountManagement {
 
     @Override
     public RequestTokenResponse requestMsisdnValidationToken(MsisdnValidationRequest request) {
+        requireAccountManagement();
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/3pid/msisdn/requestToken").build();
         Response response = transport.post(uri, authentication.buildAuthenticationHeaders(false),
                 codec.serialize(Objects.requireNonNull(request)));
@@ -84,6 +94,7 @@ public class AccountManagementImpl implements AccountManagement {
 
     @Override
     public void addThirdPartyIdentifier(Add3pidRequest request) {
+        requireAccountManagement();
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/3pid/add").build();
         Response response = transport.post(uri, authentication.buildAuthenticationHeaders(true),
                 codec.serialize(Objects.requireNonNull(request)));
@@ -95,6 +106,7 @@ public class AccountManagementImpl implements AccountManagement {
 
     @Override
     public void bindThirdPartyIdentifier(Bind3pidRequest request) {
+        requireAccountManagement();
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/3pid/bind").build();
         Response response = transport.post(uri, authentication.buildAuthenticationHeaders(true),
                 codec.serialize(Objects.requireNonNull(request)));
@@ -106,6 +118,7 @@ public class AccountManagementImpl implements AccountManagement {
 
     @Override
     public IdServerUnbindResult deleteThirdPartyIdentifier(Delete3pidRequest request) {
+        requireAccountManagement();
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/3pid/delete").build();
         Response response = transport.post(uri, authentication.buildAuthenticationHeaders(true),
                 codec.serialize(Objects.requireNonNull(request)));
@@ -117,6 +130,7 @@ public class AccountManagementImpl implements AccountManagement {
 
     @Override
     public IdServerUnbindResult unbindThirdPartyIdentifier(Unbind3pidRequest request) {
+        requireAccountManagement();
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/3pid/unbind").build();
         Response response = transport.post(uri, authentication.buildAuthenticationHeaders(true),
                 codec.serialize(Objects.requireNonNull(request)));
@@ -124,5 +138,12 @@ public class AccountManagementImpl implements AccountManagement {
             return codec.deserialize(response.body(), AccountManagementUnbindResponse.class).idServerUnbindResult();
         }
         throw handler.handleUIAException(response);
+    }
+
+    private void requireAccountManagement() {
+        if (applicationService) {
+            throw new UnsupportedOperationException(
+                    "Account management is not available to application service clients");
+        }
     }
 }

@@ -1,0 +1,374 @@
+package io.github.fherbreteau.matrix_client.core.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+
+import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+import java.util.stream.IntStream;
+
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import io.github.fherbreteau.matrix_client.core.AccountManagement;
+import io.github.fherbreteau.matrix_client.core.MatrixClient;
+import io.github.fherbreteau.matrix_client.core.MatrixClientFactory;
+import io.github.fherbreteau.matrix_client.core.RoomManagement;
+import io.github.fherbreteau.matrix_client.core.UserManagement;
+import io.github.fherbreteau.matrix_client.core.appservice.ApplicationService;
+import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
+import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
+import io.github.fherbreteau.matrix_client.core.internal.model.AppservicePingRequest;
+import io.github.fherbreteau.matrix_client.core.internal.model.AppservicePingResponse;
+import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
+import io.github.fherbreteau.matrix_client.core.internal.model.EventIdBody;
+import io.github.fherbreteau.matrix_client.core.internal.model.FilterIdBody;
+import io.github.fherbreteau.matrix_client.core.internal.model.VisibilityBody;
+import io.github.fherbreteau.matrix_client.core.transport.Request;
+import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.Transport;
+import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.EventId;
+import io.github.fherbreteau.matrix_client.model.RoomId;
+import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.model.account.RegisterResponse;
+import io.github.fherbreteau.matrix_client.model.account.WhoAmIResponse;
+import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
+import io.github.fherbreteau.matrix_client.model.discovery.VersionsResponse;
+import io.github.fherbreteau.matrix_client.model.events.message.TextMessage;
+import io.github.fherbreteau.matrix_client.model.events.room.Redaction;
+import io.github.fherbreteau.matrix_client.model.events.state.room.Name;
+import io.github.fherbreteau.matrix_client.model.room.Visibility;
+import io.github.fherbreteau.matrix_client.model.sync.SyncResponse;
+
+class ApplicationServiceImplTest {
+
+    private static final UserId ALICE = UserId.of("@_irc_alice:example.org");
+    private static final String ALICE_QUERY = "user_id=%40_irc_alice%3Aexample.org";
+    private static final RoomId ROOM = RoomId.of("!room:example.org");
+
+    private final RecordingTransport transport = new RecordingTransport();
+    private final StubCodec codec = new StubCodec();
+    private ApplicationService appService;
+
+    @BeforeEach
+    void createApplicationService() {
+        appService = MatrixClientFactory.factory("https://example.org").discover(true).jsonCodec(codec)
+                .transport(transport).applicationService("secret");
+    }
+
+    @Test
+    void discoversOnceAndReadsTheVersionsWithAndWithoutTheToken() {
+        assertThat(transport.requests).extracting(request -> request.url().toString()).containsExactly(
+                "https://example.org/.well-known/matrix/client", "https://hs.example.org/_matrix/client/versions",
+                "https://hs.example.org/_matrix/client/versions");
+        assertThat(transport.requests.get(1).headers()).isEmpty();
+        assertThat(transport.requests.get(2).headers()).containsEntry("Authorization", "Bearer secret");
+    }
+
+    @Test
+    void createsClientsWithoutAnyRequest() {
+        transport.requests.clear();
+
+        appService.senderClient();
+        appService.client(ALICE);
+        appService.client(ALICE, DeviceId.of("ABC"));
+
+        assertThat(transport.requests).isEmpty();
+    }
+
+    @Test
+    void assertsTheUserAndDeviceOfTheClient() {
+        transport.requests.clear();
+
+        appService.client(ALICE, DeviceId.of("A&B")).getRoomById(ROOM).leave("bye");
+
+        Request request = transport.requests.getFirst();
+        assertThat(request.url().toString()).isEqualTo("https://hs.example.org/_matrix/client/v3/rooms/"
+                + "%21room%3Aexample.org/leave?" + ALICE_QUERY + "&device_id=A%26B");
+        assertThat(request.headers()).containsEntry("Authorization", "Bearer secret");
+    }
+
+    @Test
+    void actsAsTheSenderWithoutIdentityParameters() {
+        transport.requests.clear();
+
+        appService.senderClient().getRoomById(ROOM).leave();
+
+        assertThat(transport.requests.getFirst().url().getRawQuery()).isNull();
+    }
+
+    @Test
+    void readsTheUserOfTheSenderOnceWhenItIsNeeded() {
+        transport.requests.clear();
+        MatrixClient sender = appService.senderClient();
+
+        sender.userDataManagement().removeRoomTag(ROOM, "m.favourite");
+        sender.userDataManagement().removeRoomTag(ROOM, "m.lowpriority");
+
+        assertThat(transport.requests).extracting(request -> request.url().getRawPath()).containsExactly(
+                "/_matrix/client/v3/account/whoami",
+                "/_matrix/client/v3/user/%40bot%3Aexample.org/rooms/%21room%3Aexample.org/tags/m.favourite",
+                "/_matrix/client/v3/user/%40bot%3Aexample.org/rooms/%21room%3Aexample.org/tags/m.lowpriority");
+    }
+
+    @Test
+    void refusesToSyncAsTheSender() {
+        transport.requests.clear();
+        MatrixClient sender = appService.senderClient();
+
+        assertThatIllegalStateException().isThrownBy(sender::syncClient);
+        assertThat(transport.requests).isEmpty();
+    }
+
+    @Test
+    void syncsAsAVirtualUserOnAnyExecutor() {
+        transport.requests.clear();
+
+        appService.client(ALICE).syncClient().sync(null, null, null, "s1", 10, null).join();
+
+        assertThat(transport.requests.getFirst().url().getRawQuery()).isEqualTo("since=s1&timeout=10&" + ALICE_QUERY);
+    }
+
+    @Test
+    void refusesAccountManagementBeforeAnyRequest() {
+        transport.requests.clear();
+        for (MatrixClient client : List.of(appService.senderClient(), appService.client(ALICE))) {
+            UserManagement users = client.userManagement();
+            AccountManagement accounts = client.accountManagement();
+            List<ThrowingCallable> calls = List.of(() -> users.changePassword(null, null, "pw"),
+                    () -> users.resetPasswordForEmail("s", null, null, null, null, 1),
+                    () -> users.resetPasswordForMsisdn("s", "FR", "1", null, null, null, 1),
+                    () -> users.deactivateAccount(null, null, null), accounts::getThirdPartyIdentifiers,
+                    () -> accounts.requestEmailValidationToken(null), () -> accounts.requestMsisdnValidationToken(null),
+                    () -> accounts.addThirdPartyIdentifier(null), () -> accounts.bindThirdPartyIdentifier(null),
+                    () -> accounts.deleteThirdPartyIdentifier(null), () -> accounts.unbindThirdPartyIdentifier(null));
+
+            calls.forEach(call -> assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(call));
+        }
+        assertThat(transport.requests).isEmpty();
+    }
+
+    @Test
+    void sendsTheTimestampOnSendAndStateOnly() {
+        transport.requests.clear();
+        RoomManagement room = appService.client(ALICE).getRoomById(ROOM);
+        Instant time = Instant.ofEpochMilli(1234);
+
+        timestamped(time).forEach(send -> send.accept(room));
+        room.redactEvent(EventId.of("$e"), "t4", null);
+
+        assertThat(transport.requests.subList(0, 4)).extracting(request -> request.url().getRawQuery())
+                .containsOnly("ts=1234&" + ALICE_QUERY);
+        assertThat(transport.requests.get(4).url().getRawQuery()).isEqualTo(ALICE_QUERY);
+    }
+
+    @Test
+    void omitsAnAbsentTimestamp() {
+        transport.requests.clear();
+        RoomManagement room = appService.client(ALICE).getRoomById(ROOM);
+
+        timestamped(null).forEach(send -> send.accept(room));
+
+        assertThat(transport.requests).extracting(request -> request.url().getRawQuery()).containsOnly(ALICE_QUERY);
+    }
+
+    @Test
+    void refusesATimestampFromARegularClientBeforeAnyRequest() throws Exception {
+        RecordingTransport regular = new RecordingTransport();
+        try (MatrixClient client = MatrixClientFactory.factory("https://example.org").jsonCodec(codec)
+                .transport(regular).withAccessToken("@bot:example.org", "token").build()) {
+            RoomManagement room = client.getRoomById(ROOM);
+            regular.requests.clear();
+
+            timestamped(Instant.EPOCH)
+                    .forEach(send -> assertThatIllegalStateException().isThrownBy(() -> send.accept(room)));
+            assertThat(regular.requests).isEmpty();
+
+            room.leave();
+            assertThat(regular.requests.getFirst().url().getRawQuery()).isNull();
+        }
+    }
+
+    @Test
+    void registersAUserWithoutLoggingItIn() {
+        transport.requests.clear();
+
+        assertThat(appService.registerUser("_irc_alice")).isEqualTo(ALICE);
+
+        assertRequest("POST https://hs.example.org/_matrix/client/v3/register");
+        assertThat(codec.serialized).containsExactly(
+                Map.of("type", "m.login.application_service", "username", "_irc_alice", "inhibit_login", true));
+    }
+
+    @Test
+    void pingsTheApplicationService() {
+        transport.requests.clear();
+
+        assertThat(appService.ping("irc bridge", "t1")).isEqualTo(Duration.ofMillis(42));
+
+        assertRequest("POST https://hs.example.org/_matrix/client/v1/appservice/irc%20bridge/ping");
+        assertThat(codec.serialized).containsExactly(new AppservicePingRequest("t1"));
+    }
+
+    @Test
+    void publishesARoomInTheDirectoryOfANetwork() {
+        transport.requests.clear();
+
+        appService.publishRoom("irc", ROOM, Visibility.PUBLIC);
+
+        assertRequest("PUT https://hs.example.org/_matrix/client/v3/directory/list/appservice/irc/"
+                + "%21room%3Aexample.org");
+        assertThat(codec.serialized).containsExactly(new VisibilityBody(Visibility.PUBLIC));
+    }
+
+    @Test
+    void reportsTheErrorOfTheHomeserver() {
+        transport.failing = true;
+
+        assertThatExceptionOfType(MatrixException.class).isThrownBy(() -> appService.registerUser("bob"))
+                .returns("M_EXCLUSIVE", MatrixException::getCode);
+        assertThatExceptionOfType(MatrixException.class).isThrownBy(() -> appService.ping("irc", null));
+        assertThatExceptionOfType(MatrixException.class)
+                .isThrownBy(() -> appService.publishRoom("irc", ROOM, Visibility.PRIVATE));
+    }
+
+    @Test
+    void keepsIdentitiesApartAcrossThreads() {
+        transport.requests.clear();
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            IntStream.range(0, 200).mapToObj(index -> {
+                RoomManagement room = appService.client(UserId.of("@u" + index + ":example.org")).getRoomById(ROOM);
+                return CompletableFuture.runAsync(() -> room.leave("u" + index), executor);
+            }).toList().forEach(CompletableFuture::join);
+        }
+
+        assertThat(transport.requests).hasSize(200).extracting(request -> request.url().getRawQuery())
+                .doesNotHaveDuplicates();
+    }
+
+    @Test
+    void closesTheTransportOnlyWhenItOwnsIt() throws Exception {
+        appService.client(ALICE).close();
+        appService.close();
+
+        assertThat(transport.closed).isFalse();
+
+        new ApplicationServiceImpl(URI.create("https://hs.example.org"), false, codec, transport, "secret", true)
+                .close();
+        assertThat(transport.closed).isTrue();
+    }
+
+    @Test
+    void requiresATokenAndNoOtherAuthentication() {
+        MatrixClientFactory factory = MatrixClientFactory.factory("https://example.org").jsonCodec(codec)
+                .transport(transport);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> factory.applicationService(" "));
+        assertThatIllegalArgumentException().isThrownBy(() -> factory.applicationService(null));
+        factory.withAccessToken("@bot:example.org", "token");
+        assertThatIllegalStateException().isThrownBy(() -> factory.applicationService("secret"));
+    }
+
+    private void assertRequest(String methodAndUrl) {
+        Request request = transport.requests.getFirst();
+        assertThat(request.method() + " " + request.url()).isEqualTo(methodAndUrl);
+        assertThat(request.headers()).containsEntry("Authorization", "Bearer secret");
+    }
+
+    private static List<Consumer<RoomManagement>> timestamped(Instant time) {
+        return List.of(room -> room.sendState("", new Name("name", null), time),
+                room -> room.sendMessage("t1", new TextMessage("hi", null, null, null, null, null, null), time),
+                room -> room.sendEvent("t2", new Redaction(null, null, null), time),
+                room -> room.sendRedaction("t3", new Redaction(null, null, null), time));
+    }
+
+    private static final class RecordingTransport implements Transport {
+
+        private final List<Request> requests = new CopyOnWriteArrayList<>();
+        private volatile boolean failing;
+        private volatile boolean closed;
+
+        @Override
+        public Response execute(Request request) {
+            requests.add(request);
+            String path = request.url().getPath();
+            if (path.endsWith("/.well-known/matrix/client")) {
+                return ok("wellknown");
+            }
+            if (path.endsWith("/versions")) {
+                return ok("versions");
+            }
+            if (failing) {
+                return new Response(400, Map.of(), "exclusive");
+            }
+            if (path.endsWith("/whoami")) {
+                return ok("whoami");
+            }
+            if (path.endsWith("/register")) {
+                return ok("register");
+            }
+            if (path.endsWith("/ping")) {
+                return ok("ping");
+            }
+            return ok(path.endsWith("/sync") ? "sync" : "event");
+        }
+
+        private static Response ok(String body) {
+            return new Response(200, Map.of(), body);
+        }
+
+        @Override
+        public CompletableFuture<Response> executeAsync(Request request) {
+            return CompletableFuture.supplyAsync(() -> execute(request));
+        }
+
+        @Override
+        public void close() {
+            closed = true;
+        }
+    }
+
+    private static final class StubCodec implements JsonCodec {
+
+        private final List<Object> serialized = new CopyOnWriteArrayList<>();
+
+        @Override
+        public <T> T deserialize(String json, Class<T> type) {
+            return type.cast(switch (json) {
+            case "wellknown" -> new ServerDiscoveryInformation(
+                    new ServerDiscoveryInformation.HomeServerInfo(URI.create("https://hs.example.org")), null, null);
+            case "versions" -> new VersionsResponse(Map.of(), List.of("v1.17"));
+            case "whoami" -> new WhoAmIResponse(null, null, UserId.of("@bot:example.org"));
+            case "register" -> new RegisterResponse(null, null, null, null, null, ALICE);
+            case "ping" -> new AppservicePingResponse(Duration.ofMillis(42));
+            case "sync" -> new SyncResponse(null, null, null, null, "s2", null, null, null);
+            case "exclusive" -> new ErrorBody("M_EXCLUSIVE", "exclusive", null);
+            case "event" -> type == FilterIdBody.class ? new FilterIdBody("f") : new EventIdBody(EventId.of("$e"));
+            default -> null;
+            });
+        }
+
+        @Override
+        public <T> String serialize(T value) {
+            serialized.add(value);
+            return "{}";
+        }
+
+        @Override
+        public <T> String serialize(T value, JsonSerializationMode mode) {
+            return serialize(value);
+        }
+    }
+}

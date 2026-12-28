@@ -8,5 +8,6 @@ import io.github.fherbreteau.matrix_client.core.transport.Transport;
 
 /** What the room handles of a client share. */
 record RoomContext(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication,
-        EventMapperImpl eventMapper, ServerCompatibility compatibility, RoomVersions roomVersions) {
+        EventMapperImpl eventMapper, ServerCompatibility compatibility, RoomVersions roomVersions,
+        boolean applicationService) {
 }

@@ -1,0 +1,122 @@
+package io.github.fherbreteau.matrix_client.core.appservice;
+
+import java.time.Duration;
+
+import io.github.fherbreteau.matrix_client.core.MatrixClient;
+import io.github.fherbreteau.matrix_client.core.MatrixClientFactory;
+import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
+import io.github.fherbreteau.matrix_client.model.DeviceId;
+import io.github.fherbreteau.matrix_client.model.RoomId;
+import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.model.room.Visibility;
+
+/**
+ * An application service acting as a client of its homeserver: its own operations, and one {@link MatrixClient} per
+ * identity. All of them share the discovery, the JSON codec and the HTTP transport. Create it with
+ * {@link MatrixClientFactory#applicationService(String)}.
+ * <p>
+ * Instances are immutable and thread-safe, as are the clients they create. An identity is fixed when its client is
+ * created and follows it across threads and executors.
+ * <p>
+ * The {@code Management} objects of these clients behave as those of a regular client, with these exceptions:
+ * <ul>
+ * <li>every authenticated request of a virtual user carries its {@code user_id}, and its {@code device_id} if any;</li>
+ * <li>password change, account deactivation and third-party identifier operations throw
+ * {@link UnsupportedOperationException} without sending a request;</li>
+ * <li>{@link MatrixClient#syncClient()} throws {@link IllegalStateException} on the {@linkplain #senderClient() sender
+ * client};</li>
+ * <li>closing one of these clients does nothing: close the application service.</li>
+ * </ul>
+ *
+ * @spec https://spec.matrix.org/v1.19/application-service-api/#client-server-api-extensions Client-Server API
+ *       extensions
+ */
+public interface ApplicationService extends AutoCloseable {
+
+    /**
+     * Returns the client acting as the {@code sender_localpart} user of the registration. No request is sent. The
+     * operations which need the user ID of the sender read it from the homeserver on first use, with
+     * {@code GET /_matrix/client/v3/account/whoami}.
+     *
+     * @return the client of the sender
+     * @spec https://spec.matrix.org/v1.19/application-service-api/#identity-assertion Identity assertion
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3accountwhoami GET
+     *       /_matrix/client/v3/account/whoami
+     */
+    MatrixClient senderClient();
+
+    /**
+     * Returns a client acting as a user of the application service namespaces. No request is sent, and the namespaces
+     * are not checked locally: the homeserver refuses the requests of other users.
+     * <p>
+     * The server versions seen by this client are those read for the application service, not for this user.
+     *
+     * @param userId the user to act as
+     * @return a new client for that user
+     * @throws NullPointerException if {@code userId} is {@code null}
+     * @spec https://spec.matrix.org/v1.19/application-service-api/#identity-assertion Identity assertion
+     */
+    MatrixClient client(UserId userId);
+
+    /**
+     * Returns a client acting as a device of a user of the application service namespaces. No request is sent. The
+     * homeserver refuses an unknown device with {@code M_UNKNOWN_DEVICE}; a homeserver older than v1.17 may ignore the
+     * device.
+     *
+     * @param userId   the user to act as
+     * @param deviceId the device to act as
+     * @return a new client for that device
+     * @throws NullPointerException if {@code userId} or {@code deviceId} is {@code null}
+     * @spec https://spec.matrix.org/v1.19/application-service-api/#identity-assertion Identity assertion
+     * @matrix.added v1.17
+     */
+    MatrixClient client(UserId userId, DeviceId deviceId);
+
+    /**
+     * Creates a user of the application service namespaces, without logging it in.
+     *
+     * @param localpart localpart of the user to create
+     * @return the ID of the created user
+     * @throws NullPointerException if {@code localpart} is {@code null}
+     * @throws MatrixException      if the homeserver rejects the request, for example with {@code M_EXCLUSIVE} or
+     *                                  {@code M_USER_IN_USE}, or the response cannot be decoded
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3register POST
+     *       /_matrix/client/v3/register
+     * @spec https://spec.matrix.org/v1.19/application-service-api/#server-admin-style-permissions Server admin style
+     *       permissions
+     */
+    UserId registerUser(String localpart);
+
+    /**
+     * Asks the homeserver to ping the application service, to check the connection from the homeserver to it.
+     *
+     * @param appserviceId  the {@code id} of the registration
+     * @param transactionId a transaction ID sent back to the application service, or {@code null}
+     * @return the time the homeserver waited for the answer
+     * @throws NullPointerException if {@code appserviceId} is {@code null}
+     * @throws MatrixException      if the homeserver rejects the request or cannot reach the application service
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv1appserviceappserviceidping POST
+     *       /_matrix/client/v1/appservice/{appserviceId}/ping
+     */
+    Duration ping(String appserviceId, String transactionId);
+
+    /**
+     * Sets the visibility of a room in the room directory of a network of the application service.
+     *
+     * @param networkId  the protocol-specific network ID
+     * @param roomId     the room
+     * @param visibility whether the room is listed
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws MatrixException      if the homeserver rejects the request
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#put_matrixclientv3directorylistappservicenetworkidroomid
+     *       PUT /_matrix/client/v3/directory/list/appservice/{networkId}/{roomId}
+     */
+    void publishRoom(String networkId, RoomId roomId, Visibility visibility);
+
+    /**
+     * Releases the HTTP transport, if the factory loaded it. A transport given to the factory stays open. The clients
+     * of this application service must not be used afterwards.
+     */
+    @Override
+    void close();
+}

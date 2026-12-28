@@ -42,7 +42,9 @@ public interface AccountManagement {
      * Lists the third-party identifiers associated with the authenticated account.
      *
      * @return the identifiers currently associated with the account
-     * @throws MatrixException if the homeserver rejects the authenticated request, including for rate limiting
+     * @throws MatrixException               if the homeserver rejects the authenticated request, including for rate
+     *                                           limiting
+     * @throws UnsupportedOperationException if the client belongs to an application service; no request is sent
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3account3pid GET
      *       /_matrix/client/v3/account/3pid
      */
@@ -53,8 +55,9 @@ public interface AccountManagement {
      *
      * @param request email address and identity-server details for the token request
      * @return the homeserver's token-request response
-     * @throws NullPointerException if {@code request} is {@code null}
-     * @throws MatrixException      if the homeserver rejects the request, including for rate limiting
+     * @throws NullPointerException          if {@code request} is {@code null}
+     * @throws MatrixException               if the homeserver rejects the request, including for rate limiting
+     * @throws UnsupportedOperationException if the client belongs to an application service; no request is sent
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3account3pidemailrequesttoken POST
      *       /_matrix/client/v3/account/3pid/email/requestToken
      */
@@ -65,8 +68,9 @@ public interface AccountManagement {
      *
      * @param request phone number and identity-server details for the token request
      * @return the homeserver's token-request response
-     * @throws NullPointerException if {@code request} is {@code null}
-     * @throws MatrixException      if the homeserver rejects the request, including for rate limiting
+     * @throws NullPointerException          if {@code request} is {@code null}
+     * @throws MatrixException               if the homeserver rejects the request, including for rate limiting
+     * @throws UnsupportedOperationException if the client belongs to an application service; no request is sent
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3account3pidmsisdnrequesttoken POST
      *       /_matrix/client/v3/account/3pid/msisdn/requestToken
      */
@@ -81,6 +85,8 @@ public interface AccountManagement {
      *                                                             authentication stage
      * @throws MatrixException                                 if the homeserver rejects the request, including for rate
      *                                                             limiting
+     * @throws UnsupportedOperationException                   if the client belongs to an application service; no
+     *                                                             request is sent
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3account3pidadd POST
      *       /_matrix/client/v3/account/3pid/add
      */
@@ -95,6 +101,8 @@ public interface AccountManagement {
      *                                                             authentication stage
      * @throws MatrixException                                 if the homeserver rejects the request, including for rate
      *                                                             limiting
+     * @throws UnsupportedOperationException                   if the client belongs to an application service; no
+     *                                                             request is sent
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3account3pidbind POST
      *       /_matrix/client/v3/account/3pid/bind
      */
@@ -110,6 +118,8 @@ public interface AccountManagement {
      *                                                             authentication stage
      * @throws MatrixException                                 if the homeserver rejects the request, including for rate
      *                                                             limiting
+     * @throws UnsupportedOperationException                   if the client belongs to an application service; no
+     *                                                             request is sent
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3account3piddelete POST
      *       /_matrix/client/v3/account/3pid/delete
      */
@@ -125,6 +135,8 @@ public interface AccountManagement {
      *                                                             authentication stage
      * @throws MatrixException                                 if the homeserver rejects the request, including for rate
      *                                                             limiting
+     * @throws UnsupportedOperationException                   if the client belongs to an application service; no
+     *                                                             request is sent
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3account3pidunbind POST
      *       /_matrix/client/v3/account/3pid/unbind
      */

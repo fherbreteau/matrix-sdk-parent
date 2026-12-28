@@ -37,18 +37,33 @@ final class RoomVersions {
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
 
-    private final Map<RoomId, String> cache = new LinkedHashMap<>(16, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<RoomId, String> eldest) {
-            return size() > CACHE_LIMIT;
-        }
-    };
+    private final Map<RoomId, String> cache;
 
     RoomVersions(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication) {
+        this(baseUri, transport, codec, authentication, newCache());
+    }
+
+    /**
+     * Creates a reader for one identity over a cache that several of them may share: a room version does not depend on
+     * the user.
+     */
+    RoomVersions(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication,
+            Map<RoomId, String> cache) {
+        this.cache = cache;
         this.baseUri = baseUri;
         this.transport = transport;
         this.codec = codec;
         this.authentication = authentication;
+    }
+
+    /** Creates a bounded cache of room versions, to be accessed through this class only. */
+    static Map<RoomId, String> newCache() {
+        return new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<RoomId, String> eldest) {
+                return size() > CACHE_LIMIT;
+            }
+        };
     }
 
     /** Refuses the feature if the version of the existing room does not support it. */

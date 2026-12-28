@@ -1,8 +1,8 @@
 # Application service mode
 
-Design proposal for using the SDK as the Client-Server client of an application service (AS).
+Design for using the SDK as the Client-Server client of an application service (AS).
 
-Status: **accepted**, not implemented. See [Decisions](#decisions) and [Follow-up](#follow-up).
+Status: **accepted**, implemented except for the [follow-up](#follow-up) items. See [Decisions](#decisions) and [Follow-up](#follow-up).
 
 Sources: [Application Service API v1.19 — Client-Server API Extensions](https://spec.matrix.org/v1.19/application-service-api/#client-server-api-extensions), [Client-Server API v1.19](https://spec.matrix.org/v1.19/client-server-api/), OpenAPI definitions `data/api/client-server/appservice_*.yaml` of the `v1.19` tag of [`matrix-org/matrix-spec`](https://github.com/matrix-org/matrix-spec).
 
@@ -41,7 +41,7 @@ The bot drives **several virtual users at the same time**: one transaction may c
 5. **No impersonation on an existing client**: a client never changes identity and never produces another identity from itself (no `client.asUser(userId)`).
 6. **No I/O when obtaining a client** for a virtual user: a bot may handle thousands of users.
 
-## Proposed design
+## Design
 
 ### Principle: identity is fixed at creation, infrastructure is shared
 
@@ -63,7 +63,7 @@ ApplicationService appService = MatrixClientFactory.factory("https://matrix.exam
 
 // Operations of the AS itself, authenticated with the as_token only
 UserId alice = appService.registerUser("_irc_alice");   // POST /register, m.login.application_service, inhibit_login=true
-PingResult ping = appService.ping("irc-bridge", null);  // POST /_matrix/client/v1/appservice/{appserviceId}/ping
+Duration ping = appService.ping("irc-bridge", null);    // POST /_matrix/client/v1/appservice/{appserviceId}/ping
 appService.publishRoom("irc", roomId, Visibility.PUBLIC); // PUT /directory/list/appservice/{networkId}/{roomId}
 
 // Clients, one per identity
@@ -83,6 +83,8 @@ try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
     }
 }
 ```
+
+The `ApplicationService` is `AutoCloseable`: closing it closes a transport loaded by the factory. Closing one of its clients does nothing ([transport resource lifecycle](transport-resource-lifecycle.md)).
 
 Properties:
 
@@ -111,40 +113,59 @@ If the issue with `asUser` was having one object per virtual user at all, see th
 MatrixClientFactory ──applicationService(asToken)──▶ ApplicationService
         │ build()                                         │ senderClient() / client(userId[, deviceId])
         ▼                                                 ▼
-  MatrixClientImpl(context, RequestIdentity.NONE)   MatrixClientImpl(context, RequestIdentity.of(userId, deviceId))
+  MatrixClientImpl(context, REGULAR)               MatrixClientImpl(context, virtual user)
                       │                                   │
                       └──────────────┬────────────────────┘
                                      ▼
-                     internal.RequestFactory (shared, in the context)
-                       path + query parameters
-                       + identity parameters (user_id, device_id)
-                       + authentication headers (MatrixAuthentication)
+                     internal.IdentityTransport (one per identity)
+                       + user_id, device_id on authenticated requests
                                      ▼
-                               HttpTransport
+                          shared HttpTransport
 ```
 
-- `internal.MatrixContext`: shared immutable state. Built once by `MatrixClientFactory`, including discovery. It also holds the event type registry and the `EventMapper`, shared by every virtual user ([event-content-typing.md](event-content-typing.md#access-to-the-mapper-and-caching)).
-- `internal.RequestIdentity`: `NONE`, or `(UserId, DeviceId)` with an optional device. Its only job is to append `user_id` and `device_id` to the query string.
-- `internal.RequestFactory`: the only place that builds an `HttpRequest`. Every endpoint method gives it a path and query parameters; it adds the identity and the authentication headers.
-- `MatrixAuthentication` keeps its role: **authentication only**. The AS uses a fixed-token authentication with the `as_token`. Identity assertion is not authentication and does not go through this SPI, which therefore does not change.
+- `internal.MatrixContext`: shared immutable state, built once, including discovery and the server versions. It also holds the `EventMapper` and the room version cache ([room version features](room-version-features.md)).
+- `internal.RequestIdentity`: who a client acts as: regular client, AS sender, or virtual user with an optional device.
+- `internal.IdentityTransport`: the only place which adds `user_id` and `device_id`. It wraps the shared transport inside the SDK and leaves requests without `Authorization` header, such as discovery, unchanged. Unlike the rejected [alternative D](#d-httptransport-decorator-added-by-the-bot), the identity is a field, and the endpoint rules are applied by the SDK above it.
+- `MatrixAuthentication` keeps its role: **authentication only**. AS clients use a fixed authentication with the `as_token`. Identity assertion is not authentication and does not go through this SPI, which does not change.
+- The user ID of the sender is not given to the SDK. The operations which need it (account data, filters, push rules of the sender) read it once with `GET /account/whoami`.
 
 ### Endpoint-specific rules
 
-| Case | Behaviour | Status |
-|---|---|---|
-| `ts` on `send` / `state` | Exposed as an optional `Instant` on the send and state methods of `RoomManagement` (not written yet). A non-AS client given a timestamp throws `IllegalStateException` before any request. Converted to milliseconds since the epoch. | Certain for the spec rule. The fail-fast choice is a proposal. |
-| `ts` on other endpoints | Not exposed. The spec forbids it (e.g. `/kick`). | Certain. |
-| `/sync` on `senderClient()` | `syncClient()` throws `IllegalStateException`: the spec requires a `user_id`. | Certain for the spec rule. |
-| Account management on an AS client (password change, deactivation, 3PID) | The spec says identity assertion does not apply. The corresponding `UserManagement` methods throw `UnsupportedOperationException` on AS clients. | Decided for the first version. **Assumed**: the spec does not list which endpoints form "account management"; the behaviour must be checked against a reference homeserver before the final version (see [Follow-up](#follow-up)). |
-| Device deletion and cross-signing upload | AS clients send them without an `auth` object; the server must not ask for UIA. If it still answers 401 with flows, the SDK surfaces it as usual (`AdditionalAuthenticationRequiredMatrixException`). | Certain for the spec rule. |
-| New error codes | `M_EXCLUSIVE`, `M_UNKNOWN_DEVICE`, `M_APPSERVICE_LOGIN_UNSUPPORTED` are carried by `MatrixException#code`. No new exception type needed. | Proposal. |
-| `POST /login` with `m.login.application_service` | Not in the first version. Since v1.17, `device_id` masquerading covers the need for per-user devices without per-user access tokens, and this login type is not available on OAuth-only servers. | Decided: deferred, **must be added later** (see [Follow-up](#follow-up)). |
+| Case | Behaviour |
+|---|---|
+| `ts` on `send` / `state` | Optional `Instant` on `sendMessage`, `sendEvent`, `sendRedaction` and `sendState` of `RoomManagement`, sent as milliseconds since the epoch. A regular client given a timestamp throws `IllegalStateException` before any request. |
+| `ts` on other endpoints | Not exposed. The spec forbids it (e.g. `/kick`). |
+| `/sync` on `senderClient()` | `syncClient()` throws `IllegalStateException`: the spec requires a `user_id`. |
+| Account management on an AS client | The spec says identity assertion does not apply. `UserManagement#changePassword`, `resetPasswordForEmail`, `resetPasswordForMsisdn`, `deactivateAccount`, and every `AccountManagement` method on third-party identifiers throw `UnsupportedOperationException` without sending a request. The spec does not list which endpoints form "account management": this list is a choice of the SDK. See [observed behaviour](#observed-behaviour-of-synapse). |
+| Registering a user | `registerUser` sends `type`, `username` and `inhibit_login: true` only: the codecs write unset record components as `null`, which Synapse rejects for this endpoint. |
+| Device deletion and cross-signing upload | AS clients send them without authentication data; the server must not ask for UIA. If it still answers 401 with flows, the SDK surfaces it as usual (`AdditionalAuthenticationRequiredMatrixException`). |
+| New error codes | `M_EXCLUSIVE`, `M_UNKNOWN_DEVICE`, `M_APPSERVICE_LOGIN_UNSUPPORTED` are carried by `MatrixException#getCode`. No new exception type. |
+| Server versions | Read once, authenticated with the `as_token`, when the `ApplicationService` is created. Virtual user clients share them ([follow-up](#follow-up)). `client(userId, deviceId)` logs a warning when the server does not advertise v1.17. |
+| `POST /login` with `m.login.application_service` | Deferred, **must be added later** (see [Follow-up](#follow-up)). |
+
+### Observed behaviour of Synapse
+
+Recorded with `matrixdotorg/synapse:v1.164.1` by `ApplicationServiceSynapseIntegrationTest` (`-Psynapse-integration`), with an `as_token` and the `user_id` of a virtual user:
+
+| Request | Result |
+|---|---|
+| `GET /account/3pid` | 200 |
+| `POST /account/password` | 500 `M_UNKNOWN` |
+| `POST /account/deactivate` | 200, and **the virtual user is deactivated** |
+| Unknown `device_id` | 400 `M_UNKNOWN_DEVICE` |
+| `PUT /devices/{deviceId}`, then `DELETE` through the SDK | Device created, then deleted without UIA |
+| `send` with `ts` | The event has that `origin_server_ts` |
+| `ping` with a registration without `url` | `M_URL_NOT_SET` |
+
+Synapse does not refuse account management with identity assertion, so the SDK block is the only protection. It is kept: the specification excludes these endpoints from identity assertion.
+
+Not tested: cross-signing upload, a successful ping, `device_id` against a server older than v1.17, and `POST /logout` on an AS client (not blocked; its effect with an `as_token` is unknown).
 
 ### Thread safety
 
-- `ApplicationService`, `MatrixContext`, `RequestIdentity` and AS clients are immutable.
+- `ApplicationService`, `MatrixContext`, `RequestIdentity` and AS clients are immutable, apart from the room version cache (synchronized) and the user ID of the sender, read on first use.
 - The `EventMapper` is shared by all virtual users; it is stateless (no cache), immutable and thread-safe.
-- `HttpTransport` and `JsonCodec` are shared by all virtual users. Their SPI Javadoc must state that implementations **must be thread-safe**. This is not documented today.
+- `HttpTransport` and `JsonCodec` are shared by all virtual users. Their SPI Javadoc states that implementations **must be thread-safe**.
 - The fixed `as_token` needs no refresh, so the AS mode is not affected by the refresh race described in [sync-async-endpoints.md § 4](sync-async-endpoints.md).
 
 ### Asynchronous mode
@@ -194,30 +215,19 @@ Extending `MatrixAuthentication` so that it returns query parameters as well as 
 
 ## Compatibility
 
-The project is at `1.0.0-SNAPSHOT` and has never been released, so no existing code depends on it. The answers below describe the effect on the API as it stands today.
+The project is at `1.0.0-SNAPSHOT` and has never been released.
 
 | Question | Answer |
 |---|---|
-| 1. Does it break existing code? | No. New types (`ApplicationService`, `PingResult`) and a new terminal method `MatrixClientFactory#applicationService(String)`. `MatrixClient`, `MatrixAuthentication` and `HttpTransport` are unchanged. The constructor of `internal.MatrixClientImpl` changes, but it is not public API. |
-| 2. Does it break serialization? | No. New request and response bodies only (`m.login.application_service` registration, ping, AS room directory). Existing model records are unchanged. |
-| 3. Does it break binary compatibility? | No. Additions only on public types. |
+| 1. Does it break existing code? | Only external implementations of `RoomManagement`, which must implement the four new timestamp methods. `MatrixClient`, `MatrixAuthentication` and `HttpTransport` signatures are unchanged; `JsonCodec` and `Transport` implementations must now be thread-safe. |
+| 2. Does it break serialization? | No. Existing model records are unchanged. |
+| 3. Does it break binary compatibility? | No for callers: additions only on public types. An external `RoomManagement` compiled before has no timestamp methods. |
 | 4. Could it be done through an extension? | Partly, through a transport decorator (alternative D), but not correctly: the `ts` and `/sync` rules need to know the endpoint, and the identity would have to travel through a `ThreadLocal`. The design belongs in `matrix-core`. |
-
-## Prerequisites found in the current code
-
-These problems block the AS mode or affect it directly. They were found while writing this document and are reported here, not fixed.
-
-| Location | Problem | Certainty |
-|---|---|---|
-| [`FixedTokenMatrixAuthentication.java:7`](../../matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/auth/FixedTokenMatrixAuthentication.java), [`SessionHolder.java:11`](../../matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/auth/SessionHolder.java) | The header is named `Authentication`. The spec requires `Authorization: Bearer <token>` ([Using access tokens](https://spec.matrix.org/v1.19/client-server-api/#using-access-tokens)). Every authenticated request, AS ones included, is rejected with 401 `M_MISSING_TOKEN`. | Certain |
-| [`MatrixClientImpl.java:56`](../../matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/internal/MatrixClientImpl.java) | The authentication is created with the constructor parameter `baseUri` (the URL before discovery), not with the resolved `this.baseUri`. With `discover(true)`, `/login` and `/refresh` are sent to the well-known host instead of the homeserver. | Certain |
-| [`MatrixClientImpl.java:55`](../../matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/internal/MatrixClientImpl.java) | Discovery (a network call) runs in the client constructor. Creating one client per virtual user would repeat it each time. It must move to the shared context (requirement 6). | Certain |
-| `HttpTransport`, `JsonCodec` | No documented thread-safety contract, while the AS mode shares them between all virtual users. | Certain |
 
 ## Decisions
 
-1. **Names**: `ApplicationService`, `senderClient()`, `client(UserId)`, `client(UserId, DeviceId)`, `MatrixClientFactory#applicationService(String)` are accepted.
-2. **Account management**: blocked in the SDK on AS clients (`UnsupportedOperationException`) for the first version. To be revisited after testing against a reference homeserver.
+1. **Names**: `ApplicationService`, `senderClient()`, `client(UserId)`, `client(UserId, DeviceId)`, `MatrixClientFactory#applicationService(String)`. `ping` returns the `Duration` of the response, its only field.
+2. **Account management**: blocked in the SDK on AS clients (`UnsupportedOperationException`). Kept after the tests against Synapse, which does not refuse it.
 3. **Namespace check**: no local check. The SDK relies on the server error (`M_EXCLUSIVE` / `M_FORBIDDEN`) and does not take the registration namespace patterns.
 4. **AS login** (`POST /login` with `m.login.application_service`): out of the first version, but required before the final version.
 5. **Homeserver → AS side**: never handled by the SDK, in any module. The SDK is limited to client → homeserver communication, whether the client is an application service or a regular user. The Application Service API endpoints (transactions, user and room alias queries, ping, third-party lookups) are implemented by each application service project.
@@ -228,6 +238,5 @@ Work deferred by the decisions above. **Each item must be done before the final 
 
 | Item | What to do |
 |---|---|
-| Account management on AS clients | Run the account management endpoints (password change, deactivation, 3PID operations) with an `as_token` and a `user_id` against a reference homeserver. Keep the SDK block, or replace it with the observed server behaviour, and update the [Endpoint-specific rules](#endpoint-specific-rules). |
 | AS login | Add `POST /login` with `m.login.application_service` to `ApplicationService` ([spec](https://spec.matrix.org/v1.19/application-service-api/#server-admin-style-permissions)). It returns a regular `MatrixClient` with its own access token. On servers without the legacy authentication API, the server answers 400 `M_APPSERVICE_LOGIN_UNSUPPORTED`. |
-| Versions of a virtual user | Decide how `client(UserId)` reads the versions of its user: `/versions` with identity assertion, or a login first. Deferred until tested against a reference homeserver ([server-version-compatibility.md](server-version-compatibility.md#2-version-detection-after-discovery-and-after-each-login), test 5). |
+| Versions of a virtual user | Decide how `client(UserId)` reads the versions of its user: `/versions` with identity assertion, or a login first. Not tested yet ([server-version-compatibility.md](server-version-compatibility.md#2-version-detection-after-discovery-and-after-each-login), test 5). Until then virtual user clients use the versions read for the application service. |

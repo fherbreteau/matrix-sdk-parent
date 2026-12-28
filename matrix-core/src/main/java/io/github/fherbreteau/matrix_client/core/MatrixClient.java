@@ -227,6 +227,7 @@ public interface MatrixClient extends AutoCloseable {
      * Provides sync and filter operations.
      *
      * @return the synchronizer
+     * @throws IllegalStateException if the client is the sender client of an application service, which cannot sync
      */
     Synchronizer syncClient();
 

@@ -247,7 +247,7 @@ Consequences, to take into account when implementing:
 - The event type registry lives in `matrix-core`, built by `EventMapperImpl` while constructing the client.
 - SDK mappings are registered first; available `EventTypeProvider` contributions are loaded through `ServiceLoader`.
 - Duplicate registrations throw `SDK_EVENT_REGISTER`; the registry does not log the rejection.
-- The current application-service implementation does not yet provide a shared multi-user context; see [application-service-mode.md](application-service-mode.md#follow-up).
+- The [application-service implementation](application-service-mode.md#internal-structure) shares one `EventMapper` between all virtual users.
 
 Implementation notes:
 
