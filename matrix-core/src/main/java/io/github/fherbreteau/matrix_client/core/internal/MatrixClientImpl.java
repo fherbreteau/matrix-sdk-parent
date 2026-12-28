@@ -507,7 +507,7 @@ public class MatrixClientImpl implements MatrixClient {
     }
 
     private RoomManagement createRoomManagement(RoomId roomId) {
-        return new RoomManagementImpl(baseUri, roomId, transport, codec, authentication, eventMapper, compatibility,
-                roomVersions);
+        return new RoomManagementImpl(roomId,
+                new RoomContext(baseUri, transport, codec, authentication, eventMapper, compatibility, roomVersions));
     }
 }

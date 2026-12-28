@@ -79,8 +79,9 @@ class RoomVersionSynapseIntegrationTest {
 
             assertThatExceptionOfType(RoomUpgradeRequiredMatrixException.class)
                     .isThrownBy(() -> olderRoom.sendState("", knock));
+            RoomIdOrAlias olderId = RoomIdOrAlias.of(older.value());
             assertThatExceptionOfType(RoomUpgradeRequiredMatrixException.class)
-                    .isThrownBy(() -> client.knockRoom(RoomIdOrAlias.of(older.value()), null, null));
+                    .isThrownBy(() -> client.knockRoom(olderId, null, null));
             assertThat(client.getRoomById(recent).sendState("", knock)).isNotNull();
         }
     }
@@ -92,8 +93,9 @@ class RoomVersionSynapseIntegrationTest {
         register(server, outsider);
 
         try (MatrixClient client = VersionCompatibilityScenarios.client(server, outsider, "password-" + outsider)) {
+            RoomIdOrAlias olderId = RoomIdOrAlias.of(older.value());
             assertThatExceptionOfType(ForbiddenMatrixException.class)
-                    .isThrownBy(() -> client.knockRoom(RoomIdOrAlias.of(older.value()), null, null));
+                    .isThrownBy(() -> client.knockRoom(olderId, null, null));
         }
     }
 

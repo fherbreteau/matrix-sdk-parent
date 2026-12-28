@@ -67,6 +67,7 @@ public class RoomManagementImpl implements RoomManagement {
     private final ServerCompatibility compatibility;
     private final ErrorHandler handler;
     private final RoomVersions roomVersions;
+    private final RoomContext context;
 
     public RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
@@ -75,26 +76,20 @@ public class RoomManagementImpl implements RoomManagement {
 
     RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication, EventMapperImpl eventMapper) {
-        this(baseUri, roomId, transport, codec, authentication, eventMapper, ServerCompatibility.unknown());
+        this(roomId, new RoomContext(baseUri, transport, codec, authentication, eventMapper,
+                ServerCompatibility.unknown(), new RoomVersions(baseUri, transport, codec, authentication)));
     }
 
-    RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,
-            MatrixAuthentication authentication, EventMapperImpl eventMapper, ServerCompatibility compatibility) {
-        this(baseUri, roomId, transport, codec, authentication, eventMapper, compatibility,
-                new RoomVersions(baseUri, transport, codec, authentication));
-    }
-
-    RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,
-            MatrixAuthentication authentication, EventMapperImpl eventMapper, ServerCompatibility compatibility,
-            RoomVersions roomVersions) {
-        this.compatibility = compatibility;
-        this.roomVersions = roomVersions;
-        this.baseUri = baseUri;
+    RoomManagementImpl(RoomId roomId, RoomContext context) {
         this.roomId = roomId;
-        this.transport = transport;
-        this.codec = codec;
-        this.authentication = authentication;
-        this.eventMapper = eventMapper;
+        this.context = context;
+        this.baseUri = context.baseUri();
+        this.transport = context.transport();
+        this.codec = context.codec();
+        this.authentication = context.authentication();
+        this.eventMapper = context.eventMapper();
+        this.compatibility = context.compatibility();
+        this.roomVersions = context.roomVersions();
         handler = new ErrorHandler(codec);
     }
 
@@ -282,8 +277,7 @@ public class RoomManagementImpl implements RoomManagement {
         if (response.isSuccess()) {
             UpgradeRoomResponse output = codec.deserialize(response.body(), UpgradeRoomResponse.class);
             roomVersions.remember(output.replacementRoom(), newVersion);
-            return new RoomManagementImpl(baseUri, output.replacementRoom(), transport, codec, authentication,
-                    eventMapper, compatibility, roomVersions);
+            return new RoomManagementImpl(output.replacementRoom(), context);
         }
         throw handler.handleException(response);
     }

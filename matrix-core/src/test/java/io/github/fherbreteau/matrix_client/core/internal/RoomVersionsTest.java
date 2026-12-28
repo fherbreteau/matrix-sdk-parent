@@ -74,10 +74,12 @@ class RoomVersionsTest {
     };
 
     private Response createResponse = new Response(200, Map.of(), "create");
+    private Response capabilitiesResponse = new Response(200, Map.of(), "capabilities");
 
     @BeforeEach
     void setUp() {
         logger.addHandler(handler);
+        logger.setLevel(Level.ALL);
         codec.registerDeserialization("versions", new VersionsResponse(Map.of(), List.of("v1.16")));
         codec.registerDeserialization("event", new EventIdBody(new EventId("$event:example.org")));
         codec.registerDeserialization("room", new RoomIdBody(ROOM_ID));
@@ -91,6 +93,7 @@ class RoomVersionsTest {
     @AfterEach
     void tearDown() {
         logger.removeHandler(handler);
+        logger.setLevel(null);
     }
 
     @Test
@@ -151,7 +154,7 @@ class RoomVersionsTest {
     }
 
     @Test
-    void refusesFromConcurrentLookups() throws Exception {
+    void refusesFromConcurrentLookups() {
         roomVersion("6");
         RoomManagement room = client().getRoomById(ROOM_ID);
         JoinRules content = new JoinRules(null, JoinRule.KNOCK, null);
@@ -162,7 +165,7 @@ class RoomVersionsTest {
                             .supplyAsync(() -> catchThrowableOfType(RoomUpgradeRequiredMatrixException.class,
                                     () -> room.sendState("", content)), executor))
                     .toList();
-            assertThat(refusals).allSatisfy(refusal -> assertThat(refusal.get()).isNotNull());
+            assertThat(refusals).hasSize(20).allSatisfy(refusal -> assertThat(refusal.get()).isNotNull());
         }
 
         assertThat(requests).containsOnly(createRequest());
@@ -179,15 +182,24 @@ class RoomVersionsTest {
 
         assertThat(requests).filteredOn(createRequest()::equals).hasSize(2);
         assertThat(requests).filteredOn(request -> request.startsWith("PUT ")).hasSize(2);
+        assertThat(logs).filteredOn(log -> log.getMessage().startsWith("Unknown room version")).hasSize(2);
     }
 
     @Test
     void sendsForAnUnknownRoomVersion() {
+        UnknownValues.forgetAll();
+        Logger values = Logger.getLogger(UnknownValues.class.getName());
+        values.addHandler(handler);
+        values.setLevel(Level.ALL);
         roomVersion("org.matrix.hydra.11");
 
         client().getRoomById(ROOM_ID).sendState("", new JoinRules(null, JoinRule.KNOCK_RESTRICTED, null));
 
         assertThat(requests).last().asString().startsWith("PUT ");
+        assertThat(logs).anyMatch(
+                log -> log.getParameters() != null && List.of(log.getParameters()).contains("org.matrix.hydra.11"));
+        values.removeHandler(handler);
+        values.setLevel(null);
     }
 
     @Test
@@ -267,6 +279,33 @@ class RoomVersionsTest {
                 "POST /_matrix/client/v3/createRoom");
     }
 
+    @Test
+    void sendsACreationWhenTheDefaultRoomVersionCannotBeRead() {
+        capabilitiesResponse = new Response(500, Map.of(), "error");
+
+        client().createRoom(creation(CREATORS, null));
+
+        assertThat(requests).containsExactly("GET /_matrix/client/v3/capabilities",
+                "POST /_matrix/client/v3/createRoom");
+        assertThat(logs).anyMatch(log -> log.getMessage().startsWith("Unknown room version"));
+    }
+
+    @Test
+    void evictsTheLeastRecentlyUsedRoomBeyondTheLimit() {
+        roomVersion("10");
+        RoomVersions versions = new RoomVersions(URI.create("https://matrix.example"), transport(), codec,
+                MatrixAuthenticationProvider.withFixedToken("@alice:example.org", "token")
+                        .create(URI.create("https://matrix.example"), codec, transport()));
+        IntStream.rangeClosed(0, RoomVersions.CACHE_LIMIT)
+                .forEach(i -> versions.remember(RoomId.of("!" + i + ":example.org"), "10"));
+
+        versions.require(RoomId.of("!1:example.org"), Feature.KNOCKING);
+        assertThat(requests).isEmpty();
+
+        versions.require(RoomId.of("!0:example.org"), Feature.KNOCKING);
+        assertThat(requests).containsExactly("GET /_matrix/client/v3/rooms/!0:example.org/state/m.room.create");
+    }
+
     private void defaultRoomVersion(String version) {
         codec.registerDeserialization("capabilities",
                 new CapabilitiesResponse(new CapabilitiesResponse.Capabilities(null, null, null, null, null, null,
@@ -323,7 +362,12 @@ class RoomVersionsTest {
     }
 
     private MatrixClient client() {
-        Transport transport = new Transport() {
+        return new MatrixClientImpl(URI.create("https://matrix.example"), false, codec, transport(),
+                MatrixAuthenticationProvider.withFixedToken("@alice:example.org", "token"));
+    }
+
+    private Transport transport() {
+        return new Transport() {
             @Override
             public Response execute(Request request) {
                 String path = request.url().getPath();
@@ -338,7 +382,7 @@ class RoomVersionsTest {
                     return createResponse;
                 }
                 if (path.endsWith("/capabilities")) {
-                    return new Response(200, Map.of(), "capabilities");
+                    return capabilitiesResponse;
                 }
                 return new Response(200, Map.of(), path.endsWith("/upgrade") ? "upgraded" : "room");
             }
@@ -348,8 +392,6 @@ class RoomVersionsTest {
                 return CompletableFuture.completedFuture(execute(request));
             }
         };
-        return new MatrixClientImpl(URI.create("https://matrix.example"), false, codec, transport,
-                MatrixAuthenticationProvider.withFixedToken("@alice:example.org", "token"));
     }
 
     private record RawJoinRules() implements StateEventContent {
