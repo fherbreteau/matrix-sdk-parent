@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
+import io.github.fherbreteau.matrix_client.model.events.account.PushRules;
 import io.github.fherbreteau.matrix_client.model.events.call.CallCandidates;
 import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
 import io.github.fherbreteau.matrix_client.model.events.ephemeral.Receipt;
@@ -22,12 +23,26 @@ import io.github.fherbreteau.matrix_client.model.events.state.room.Policy;
 import io.github.fherbreteau.matrix_client.model.events.state.room.PowerLevels;
 import io.github.fherbreteau.matrix_client.model.events.state.room.ServerAcl;
 import io.github.fherbreteau.matrix_client.model.events.space.SpaceChild;
+import io.github.fherbreteau.matrix_client.model.push.PushAction;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
 import io.github.fherbreteau.matrix_client.model.room.Direction;
 
 class RawEventContentConverterTest {
 
     private final RawEventContentConverter converter = new RawEventContentConverter();
+
+    @Test
+    void convertsPushRulesAndIgnoresHistoricalActions() {
+        Map<String, Object> rule = Map.of("rule_id", "r", "default", true, "enabled", true, "actions",
+                List.of("dont_notify", "notify", Map.of("set_tweak", "sound", "value", "default"), "coalesce",
+                        Map.of("set_tweak", "highlight")));
+
+        PushRules rules = converter.convert(Map.of("global", Map.of("override", List.of(rule))), PushRules.class);
+
+        assertThat(rules.global().override().getFirst().actions()).containsExactly(new PushAction.Notify(),
+                new PushAction.SetTweak("sound", new PushValue.StringValue("default")),
+                new PushAction.SetTweak("highlight", null));
+    }
 
     @Test
     void convertsNamespacedKeysOfModelRecordsOnly() {

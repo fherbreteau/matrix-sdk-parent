@@ -114,6 +114,18 @@ The implementation is complete for all four providers when these checks pass and
 
 Records defined by applications keep the plain camel case to snake case conversion.
 
+## Unions
+
+Sealed types that are not JSON objects with the record components have their own wire form:
+
+| Value | Written and read as |
+|---|---|
+| `PushValue`, `CallVersion`, `IdentityServer.BaseUrl` | the string, integer, boolean or `null` they hold |
+| `PushAction.Notify` | `"notify"` |
+| `PushAction.SetTweak` | `{"set_tweak": …, "value": …}`, without `value` when unset |
+
+`dont_notify` and `coalesce` are removed from the action arrays that are read. Any other unknown action fails to decode: the specification defines no handling for it, so the set is treated as closed.
+
 ## Unset components
 
 Homeservers reject some fields sent as `null`, so an unset component is not written:

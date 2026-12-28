@@ -24,6 +24,7 @@ import io.github.fherbreteau.matrix_client.model.ModelValues;
 import io.github.fherbreteau.matrix_client.model.ProtocolEnumValue;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.state.room.ServerAcl;
+import io.github.fherbreteau.matrix_client.model.push.PushAction;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
 
@@ -68,7 +69,9 @@ public final class RawEventContentConverter {
                 }
                 List<Object> result = new ArrayList<>(input.size());
                 for (Object item : input) {
-                    result.add(convertValue(item, arguments[0]));
+                    if (!ModelJsonMapper.isIgnoredElement(arguments[0], item)) {
+                        result.add(convertValue(item, arguments[0]));
+                    }
                 }
                 return Collections.unmodifiableList(result);
             }
@@ -127,6 +130,9 @@ public final class RawEventContentConverter {
         }
         if (type.getName().endsWith("CallVersion") && value instanceof String string) {
             return nested(type, "StringVersion", string);
+        }
+        if (type == PushAction.class) {
+            return ModelJsonMapper.toPushAction(value);
         }
         if (type.isSealed() && type != PushValue.class && value instanceof String) {
             throw new IllegalArgumentException("Unknown value for sealed type " + type.getSimpleName());

@@ -36,6 +36,8 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🐛 Bug Fixes
 
+- **Push rules**: Retrieving all push rules no longer fails as an unrecognised request, the trailing slash of the endpoint path being kept
+- **JSON codecs**: Push actions, push values, call versions and identity server URLs are now written in their Matrix form, push actions can be read, and the historical `dont_notify` and `coalesce` actions are ignored, which makes push rules usable
 - **JSON codecs**: Unset fields of requests and event contents are now omitted instead of written as `null`, which homeservers rejected on room creation and registration, and explicit `null` values are no longer written as `{}`
 - **JSON codecs**: Components standing for `m.` keys (mentions, relations, new content, topic, time zone, capabilities, room summary…) are now read and written under their specified names, and omitted when absent
 - **JSON codecs**: Identifier, key identifier and algorithm map keys, unsigned and signed one-time keys and unknown event contents are now written and read in their Matrix form, which makes key upload, query and claim, signature upload and to-device sending usable, and typed event contents keyed by key identifiers (such as `m.key.verification.mac`) are no longer returned as unknown

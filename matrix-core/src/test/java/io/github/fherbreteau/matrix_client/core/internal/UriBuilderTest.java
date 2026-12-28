@@ -25,6 +25,16 @@ class UriBuilderTest {
     }
 
     @Test
+    void keepsTheTrailingSlashOfTheLastPathTemplate() {
+        URI base = URI.create("https://example.org");
+
+        assertThat(UriBuilder.fromBase(base).path("/_matrix/client/v3/pushrules/").queryParam("a", "b").build())
+                .isEqualTo(URI.create("https://example.org/_matrix/client/v3/pushrules/?a=b"));
+        assertThat(UriBuilder.fromBase(base).path("/prefix/").path("/{suffix}", "end").build())
+                .isEqualTo(URI.create("https://example.org/prefix/end"));
+    }
+
+    @Test
     void omitsNullQueryParameters() {
         URI uri = UriBuilder.fromBase(URI.create("https://example.org")).path("/_matrix/client/v3/notifications")
                 .queryParam("from", null).queryParam("limit", null).queryParam("only", null).build();
