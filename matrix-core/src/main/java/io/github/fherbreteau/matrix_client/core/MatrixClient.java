@@ -71,6 +71,17 @@ public interface MatrixClient extends AutoCloseable {
     VersionsResponse getVersions();
 
     /**
+     * Returns the versions and unstable features the homeserver advertised to this client, without sending a request.
+     * <p>
+     * They are read when the client is built, without authentication, and again, authenticated, after each successful
+     * login, but not after a token refresh. {@link #getVersions()} asks the homeserver again without changing them.
+     *
+     * @return the last versions read
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientversions GET /_matrix/client/versions
+     */
+    VersionsResponse serverVersions();
+
+    /**
      * Retrieves the homeserver's advertised capabilities for the authenticated user.
      *
      * @return the advertised capabilities
@@ -302,6 +313,9 @@ public interface MatrixClient extends AutoCloseable {
 
     /**
      * Joins a room by its identifier or alias.
+     * <p>
+     * The candidate servers are sent as {@code via}, added in v1.12, and as {@code server_name}, removed in v1.14, for
+     * older servers. This applies to every join and knock.
      *
      * @param roomIdOrAlias room identifier or alias to join
      * @param via           candidate servers to try when joining, or {@code null} when none are supplied

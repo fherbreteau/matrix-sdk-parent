@@ -1,13 +1,18 @@
 package io.github.fherbreteau.matrix_client.core.internal;
 
+import static java.lang.System.Logger.Level.INFO;
+import static java.lang.System.Logger.Level.WARNING;
+
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 import io.github.fherbreteau.matrix_client.core.MediaManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.model.ContentUriResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.MediaConfigResponse;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
@@ -17,13 +22,22 @@ import io.github.fherbreteau.matrix_client.model.media.UrlPreviewResponse;
 
 public class MediaManagementImpl implements MediaManagement {
 
+    private static final System.Logger LOGGER = System.getLogger(MediaManagementImpl.class.getName());
+
     private final URI baseUri;
     private final Transport transport;
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
+    private final ServerCompatibility compatibility;
 
     public MediaManagementImpl(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication) {
+        this(baseUri, transport, codec, authentication, ServerCompatibility.unknown());
+    }
+
+    MediaManagementImpl(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication,
+            ServerCompatibility compatibility) {
+        this.compatibility = Objects.requireNonNull(compatibility);
         this.baseUri = Objects.requireNonNull(baseUri);
         this.transport = Objects.requireNonNull(transport);
         this.codec = Objects.requireNonNull(codec);
@@ -33,34 +47,27 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public Long getConfig() {
-        URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v1/media/config").build();
-        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(false));
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), MediaConfigResponse.class).mUploadSize();
-        }
-        throw handler.handleException(response);
+        Response response = getMedia("config", builder -> {
+        }, false);
+        return codec.deserialize(response.body(), MediaConfigResponse.class).mUploadSize();
     }
 
     @Override
     public Response download(String serverName, String mediaId, Boolean allowRemote) {
-        UriBuilder builder = UriBuilder.fromBase(baseUri).path(
-                "/_matrix/client/v1/media/download/{serverName}/{mediaId}", Objects.requireNonNull(serverName),
-                Objects.requireNonNull(mediaId));
-        if (allowRemote != null) {
-            builder.queryParam("allow_remote", allowRemote);
-        }
-        return getResponse(builder.build());
+        return getMedia("download/{serverName}/{mediaId}", builder -> {
+            if (allowRemote != null) {
+                builder.queryParam("allow_remote", allowRemote);
+            }
+        }, true, Objects.requireNonNull(serverName), Objects.requireNonNull(mediaId));
     }
 
     @Override
     public Response download(String serverName, String mediaId, String fileName, Boolean allowRemote) {
-        UriBuilder builder = UriBuilder.fromBase(baseUri).path(
-                "/_matrix/client/v1/media/download/{serverName}/{mediaId}/{fileName}",
-                Objects.requireNonNull(serverName), Objects.requireNonNull(mediaId), Objects.requireNonNull(fileName));
-        if (allowRemote != null) {
-            builder.queryParam("allow_remote", allowRemote);
-        }
-        return getResponse(builder.build());
+        return getMedia("download/{serverName}/{mediaId}/{fileName}", builder -> {
+            if (allowRemote != null) {
+                builder.queryParam("allow_remote", allowRemote);
+            }
+        }, true, Objects.requireNonNull(serverName), Objects.requireNonNull(mediaId), Objects.requireNonNull(fileName));
     }
 
     @Override
@@ -69,32 +76,31 @@ public class MediaManagementImpl implements MediaManagement {
         if (width <= 0 || height <= 0) {
             throw new IllegalArgumentException("Thumbnail dimensions must be positive");
         }
-        UriBuilder builder = UriBuilder.fromBase(baseUri)
-                .path("/_matrix/client/v1/media/thumbnail/{serverName}/{mediaId}", Objects.requireNonNull(serverName),
-                        Objects.requireNonNull(mediaId))
-                .queryParam("width", width).queryParam("height", height)
-                .queryParam("method", Objects.requireNonNull(method));
-        if (allowRemote != null) {
-            builder.queryParam("allow_remote", allowRemote);
-        }
+        Objects.requireNonNull(method);
         if (animated != null) {
-            builder.queryParam("animated", animated);
+            compatibility.checkParameter(ServerFeature.ANIMATED_THUMBNAILS, "animated");
         }
-        return getResponse(builder.build());
+        return getMedia("thumbnail/{serverName}/{mediaId}", builder -> {
+            builder.queryParam("width", width).queryParam("height", height).queryParam("method", method);
+            if (allowRemote != null) {
+                builder.queryParam("allow_remote", allowRemote);
+            }
+            if (animated != null) {
+                builder.queryParam("animated", animated);
+            }
+        }, true, Objects.requireNonNull(serverName), Objects.requireNonNull(mediaId));
     }
 
     @Override
     public UrlPreviewResponse previewUrl(String url, Long timestamp) {
-        UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v1/media/preview_url").queryParam("url",
-                Objects.requireNonNull(url));
-        if (timestamp != null) {
-            builder.queryParam("ts", timestamp);
-        }
-        Response response = transport.get(builder.build(), authentication.buildAuthenticationHeaders(false));
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), UrlPreviewResponse.class);
-        }
-        throw handler.handleException(response);
+        Objects.requireNonNull(url);
+        Response response = getMedia("preview_url", builder -> {
+            builder.queryParam("url", url);
+            if (timestamp != null) {
+                builder.queryParam("ts", timestamp);
+            }
+        }, false);
+        return codec.deserialize(response.body(), UrlPreviewResponse.class);
     }
 
     @Override
@@ -147,12 +153,39 @@ public class MediaManagementImpl implements MediaManagement {
         }
     }
 
-    private Response getResponse(URI uri) {
-        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
-        if (!response.isSuccess()) {
-            throw handler.handleException(response);
+    /**
+     * Calls an authenticated media endpoint, or its deprecated {@code /_matrix/media/v3} form on a server which does
+     * not support it. Both are {@code GET} requests, and the second one is only sent after {@code M_UNRECOGNIZED},
+     * which proves that the first one was not processed.
+     */
+    private Response getMedia(String path, Consumer<UriBuilder> query, boolean required, Object... pathValues) {
+        Map<String, String> headers = authentication.buildAuthenticationHeaders(required);
+        if (compatibility.supports(ServerFeature.AUTHENTICATED_MEDIA)) {
+            compatibility.checkEndpoint(ServerFeature.AUTHENTICATED_MEDIA);
+            Response response = get("/_matrix/client/v1/media/" + path, query, headers, pathValues);
+            if (response.isSuccess()) {
+                return response;
+            }
+            MatrixException failure = handler.handleException(response);
+            if (!"M_UNRECOGNIZED".equals(failure.getCode())) {
+                throw failure;
+            }
+            LOGGER.log(WARNING,
+                    "Authenticated media is not recognized by the server, retrying once with " + "/_matrix/media/v3",
+                    failure);
         }
-        return response;
+        LOGGER.log(INFO, "Using the deprecated endpoint /_matrix/media/v3/{0}", path);
+        Response response = get("/_matrix/media/v3/" + path, query, headers, pathValues);
+        if (response.isSuccess()) {
+            return response;
+        }
+        throw handler.handleException(response);
+    }
+
+    private Response get(String path, Consumer<UriBuilder> query, Map<String, String> headers, Object[] pathValues) {
+        UriBuilder builder = UriBuilder.fromBase(baseUri).path(path, pathValues);
+        query.accept(builder);
+        return transport.get(builder.build(), headers);
     }
 
     private URI uploadUri(String path, String filename, Object... pathValues) {

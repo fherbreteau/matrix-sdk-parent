@@ -2,13 +2,18 @@ package io.github.fherbreteau.matrix_client.core;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.codec.TypeRef;
+import io.github.fherbreteau.matrix_client.model.discovery.VersionsResponse;
 
 public class JsonCodecTester implements JsonCodec {
+
+    /** Body decoded as a supported server version list, without registration. */
+    public static final String SUPPORTED_VERSIONS = "supported-versions";
 
     private final Map<String, Object> deserializationMap = new HashMap<>();
     private final Map<Class<?>, String> serializationMap = new HashMap<>();
@@ -45,6 +50,9 @@ public class JsonCodecTester implements JsonCodec {
     @Override
     public <T> T deserialize(String json, Class<T> type) {
         Object result = deserializationMap.get(json);
+        if (result == null && SUPPORTED_VERSIONS.equals(json)) {
+            result = new VersionsResponse(Map.of(), List.of("v1.10"));
+        }
         return type.cast(result);
     }
 

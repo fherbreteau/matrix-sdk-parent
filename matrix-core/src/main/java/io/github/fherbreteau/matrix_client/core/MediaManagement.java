@@ -15,6 +15,10 @@ import io.github.fherbreteau.matrix_client.model.media.UrlPreviewResponse;
  * Media download, upload, and reservation operations require an access token. Configuration and URL-preview requests
  * allow unauthenticated access. Homeserver and transport failures are reported as {@link MatrixException}; rate-limited
  * responses use {@link RateLimitMatrixException}.
+ * <p>
+ * Downloads, thumbnails, the configuration and URL previews use the authenticated endpoints added in v1.11. On a server
+ * which does not support them, or which answers {@code M_UNRECOGNIZED}, the deprecated {@code /_matrix/media/v3}
+ * endpoints are used instead.
  */
 public interface MediaManagement {
 

@@ -44,6 +44,21 @@ Each release is published under the same tag (with the `v` prefix) in two regist
 
 All the tags listed in this document exist in both registries (checked on 2026-10-30).
 
+## Tested releases
+
+The `synapse-integration` Maven profile of `matrix-test` runs these releases. Last run: 2026-12-28, all passing.
+
+| Release | Checked |
+|---|---|
+| `v1.106.0` | The SDK refuses to build a client |
+| `v1.110.0`, `v1.134.0`, `v1.162.0`, `v1.163.0`, `v1.164.1` | `/versions` before and after login, media upload and download, join by alias with `via` and `server_name` |
+
+```bash
+./mvnw -Psynapse-integration -pl matrix-test -am verify
+```
+
+Not covered by these tests: v1.18 and v1.19 behaviour, the retry after `M_UNRECOGNIZED`, the pre-stable unstable feature flags and the warnings for newer parameters (unit tests only), media thumbnails, configuration and URL preview, knocking, and application services. Releases published after the "Last checked" date are not listed.
+
 ## Limits
 
 - **Advertising a version does not prove full support.** Synapse may implement a feature before it advertises the version that introduced it (for example `use_state_after`, available behind the `msc4222_enabled` experimental flag before v1.164.0), and may advertise a version with parts still missing. The tests check the behaviour, not only the advertised versions.

@@ -20,9 +20,16 @@ public class ProfileManagementImpl implements ProfileManagement {
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
+    private final ServerCompatibility compatibility;
 
     public ProfileManagementImpl(URI baseUri, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
+        this(baseUri, transport, codec, authentication, ServerCompatibility.unknown());
+    }
+
+    ProfileManagementImpl(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication,
+            ServerCompatibility compatibility) {
+        this.compatibility = compatibility;
         this.baseUri = baseUri;
         this.transport = transport;
         this.codec = codec;
@@ -48,6 +55,7 @@ public class ProfileManagementImpl implements ProfileManagement {
         URI profileUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/profile/{userId}/{keyName}",
                 Objects.requireNonNull(userId), Objects.requireNonNull(keyName)).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
+        checkKey(keyName);
         Response response = transport.get(profileUri, authHeaders);
         if (response.isSuccess()) {
             Map<String, Object> body = codec.deserialize(response.body(), Map.class);
@@ -64,6 +72,7 @@ public class ProfileManagementImpl implements ProfileManagement {
         body.put(keyName, value);
         String requestBody = codec.serialize(body);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
+        checkKey(keyName);
         Response response = transport.put(profileUri, authHeaders, requestBody);
         if (response.isSuccess()) {
             return;
@@ -76,10 +85,17 @@ public class ProfileManagementImpl implements ProfileManagement {
         URI profileUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/profile/{userId}/{keyName}",
                 Objects.requireNonNull(userId), Objects.requireNonNull(keyName)).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
+        checkKey(keyName);
         Response response = transport.delete(profileUri, authHeaders);
         if (response.isSuccess()) {
             return;
         }
         throw handler.handleException(response);
+    }
+
+    private void checkKey(String keyName) {
+        if (!"displayname".equals(keyName) && !"avatar_url".equals(keyName)) {
+            compatibility.checkEndpoint(ServerFeature.CUSTOM_PROFILE_FIELDS);
+        }
     }
 }

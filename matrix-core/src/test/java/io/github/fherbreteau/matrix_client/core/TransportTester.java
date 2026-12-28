@@ -24,6 +24,9 @@ public class TransportTester implements Transport {
     @Override
     public Response execute(Request request) throws MatrixException {
         Response found = responses.get(request);
+        if (found == null && request.url().getPath().endsWith("/_matrix/client/versions")) {
+            return new Response(200, Map.of(), JsonCodecTester.SUPPORTED_VERSIONS);
+        }
         if (found == null) {
             return new Response(404, Map.of(), "");
         }

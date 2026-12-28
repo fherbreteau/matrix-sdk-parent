@@ -21,9 +21,16 @@ public class UserDirectoryManagementImpl implements UserDirectoryManagement {
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
+    private final ServerCompatibility compatibility;
 
     public UserDirectoryManagementImpl(URI baseUri, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
+        this(baseUri, transport, codec, authentication, ServerCompatibility.unknown());
+    }
+
+    UserDirectoryManagementImpl(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication,
+            ServerCompatibility compatibility) {
+        this.compatibility = compatibility;
         this.baseUri = baseUri;
         this.transport = transport;
         this.codec = codec;
@@ -54,6 +61,7 @@ public class UserDirectoryManagementImpl implements UserDirectoryManagement {
             builder.queryParam("limit", limit);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
+        compatibility.checkEndpoint(ServerFeature.MUTUAL_ROOMS);
         Response response = transport.get(builder.build(), authHeaders);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), MutualRoomsResponse.class);

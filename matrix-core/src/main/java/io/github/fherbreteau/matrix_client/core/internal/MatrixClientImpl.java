@@ -1,5 +1,7 @@
 package io.github.fherbreteau.matrix_client.core.internal;
 
+import static java.lang.System.Logger.Level.INFO;
+
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +42,7 @@ import io.github.fherbreteau.matrix_client.model.discovery.VersionsResponse;
 import io.github.fherbreteau.matrix_client.model.events.EventMapper;
 import io.github.fherbreteau.matrix_client.model.capabilities.CapabilitiesResponse;
 import io.github.fherbreteau.matrix_client.model.room.CreateRoomRequest;
+import io.github.fherbreteau.matrix_client.model.events.state.room.Create;
 import io.github.fherbreteau.matrix_client.model.room.RoomSummaryResponse;
 import io.github.fherbreteau.matrix_client.model.room.directory.PublicRoomsRequest;
 import io.github.fherbreteau.matrix_client.model.room.directory.PublicRoomsResponse;
@@ -56,6 +59,8 @@ import io.github.fherbreteau.matrix_client.model.discovery.ServerSupportInformat
 
 public class MatrixClientImpl implements MatrixClient {
 
+    private static final System.Logger LOGGER = System.getLogger(MatrixClientImpl.class.getName());
+
     private final URI baseUri;
     private final URI wellknownUri;
     private final JsonCodec codec;
@@ -64,6 +69,7 @@ public class MatrixClientImpl implements MatrixClient {
     private final ErrorHandler errorHandler;
     private final EventMapperImpl eventMapper;
     private final boolean ownsTransport;
+    private final ServerCompatibility compatibility;
 
     public MatrixClientImpl(URI baseUri, boolean discover, JsonCodec codec, Transport transport,
             MatrixAuthenticationProvider authenticator) {
@@ -79,7 +85,10 @@ public class MatrixClientImpl implements MatrixClient {
         errorHandler = new ErrorHandler(codec);
         this.wellknownUri = baseUri;
         this.baseUri = resolveBaseUri(discover, baseUri, codec, transport);
-        authentication = authenticator.create(this.baseUri, codec, transport);
+        compatibility = new ServerCompatibility(this.baseUri, codec, transport);
+        compatibility.discover();
+        authentication = authenticator.create(this.baseUri, codec,
+                new LoginAwareTransport(transport, codec, compatibility));
         this.transport = RefreshOnUnauthorizedTransport.wrap(transport, authentication, codec);
         eventMapper = new EventMapperImpl();
     }
@@ -163,12 +172,19 @@ public class MatrixClientImpl implements MatrixClient {
     }
 
     @Override
+    public VersionsResponse serverVersions() {
+        return compatibility.versions();
+    }
+
+    @Override
     public CapabilitiesResponse getCapabilities() {
         URI capabilityUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/capabilities").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
         Response response = transport.get(capabilityUri, authHeaders);
         if (response.isSuccess()) {
-            return codec.deserialize(response.body(), CapabilitiesResponse.class);
+            CapabilitiesResponse capabilities = codec.deserialize(response.body(), CapabilitiesResponse.class);
+            logUnknownValues(capabilities);
+            return capabilities;
         }
         throw errorHandler.handleException(response);
     }
@@ -179,7 +195,11 @@ public class MatrixClientImpl implements MatrixClient {
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
         Response response = transport.get(loginUri, authHeaders);
         if (response.isSuccess()) {
-            return codec.deserialize(response.body(), LoginFlowsResponse.class);
+            LoginFlowsResponse logins = codec.deserialize(response.body(), LoginFlowsResponse.class);
+            if (logins.flows() != null) {
+                logins.flows().forEach(flow -> UnknownValues.loginType(flow.type()));
+            }
+            return logins;
         } else if (response.isNotFound()) {
             throw new LegacyAuthenticationMatrixException();
         }
@@ -205,7 +225,7 @@ public class MatrixClientImpl implements MatrixClient {
 
     @Override
     public UserDirectoryManagement userDirectoryManagement() {
-        return new UserDirectoryManagementImpl(baseUri, transport, codec, authentication);
+        return new UserDirectoryManagementImpl(baseUri, transport, codec, authentication, compatibility);
     }
 
     @Override
@@ -235,7 +255,7 @@ public class MatrixClientImpl implements MatrixClient {
 
     @Override
     public ProfileManagement profileManagement() {
-        return new ProfileManagementImpl(baseUri, transport, codec, authentication);
+        return new ProfileManagementImpl(baseUri, transport, codec, authentication, compatibility);
     }
 
     @Override
@@ -265,7 +285,7 @@ public class MatrixClientImpl implements MatrixClient {
 
     @Override
     public MediaManagement mediaManagement() {
-        return new MediaManagementImpl(baseUri, transport, codec, authentication);
+        return new MediaManagementImpl(baseUri, transport, codec, authentication, compatibility);
     }
 
     @Override
@@ -281,6 +301,10 @@ public class MatrixClientImpl implements MatrixClient {
     @Override
     public RoomManagement createRoom(CreateRoomRequest createRoomRequest) {
         URI createRoomUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/createRoom").build();
+        Create creationContent = createRoomRequest.creationContent();
+        if (creationContent != null && creationContent.additionalCreators() != null) {
+            compatibility.checkParameter(ServerFeature.ADDITIONAL_CREATORS, "additional_creators");
+        }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(createRoomRequest, JsonSerializationMode.CANONICAL_JSON);
         Response response = transport.post(createRoomUri, authHeaders, body);
@@ -377,9 +401,7 @@ public class MatrixClientImpl implements MatrixClient {
             List<String> via) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/join/{roomIdOrAlias}",
                 roomIdOrAlias);
-        if (via != null) {
-            builder.queryParam("via", via);
-        }
+        addCandidateServers(builder, via);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         JoinRoomRequest request = new JoinRoomRequest(reason, thirdPartySigned);
         String body = codec.serialize(request);
@@ -395,9 +417,7 @@ public class MatrixClientImpl implements MatrixClient {
     public RoomManagement knockRoom(RoomIdOrAlias roomIdOrAlias, String reason, List<String> via) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/knock/{roomIdOrAlias}",
                 roomIdOrAlias);
-        if (via != null) {
-            builder.queryParam("via", via);
-        }
+        addCandidateServers(builder, via);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         ReasonBody request = new ReasonBody(reason);
         String body = codec.serialize(request);
@@ -436,7 +456,36 @@ public class MatrixClientImpl implements MatrixClient {
         }
     }
 
+    private static void logUnknownValues(CapabilitiesResponse response) {
+        CapabilitiesResponse.Capabilities capabilities = response.capabilities();
+        if (capabilities == null) {
+            return;
+        }
+        if (capabilities.otherProperties() != null) {
+            capabilities.otherProperties().keySet().forEach(name -> UnknownValues.log("capability", name));
+        }
+        CapabilitiesResponse.Capabilities.RoomVersionsCapability rooms = capabilities.roomVersions();
+        if (rooms != null) {
+            UnknownValues.roomVersion(rooms.defaultVersion());
+            if (rooms.available() != null) {
+                rooms.available().keySet().forEach(UnknownValues::roomVersion);
+            }
+        }
+    }
+
+    /**
+     * Adds the candidate servers as {@code via}, and as {@code server_name} for servers older than v1.12. The latter
+     * was removed in v1.14 and is kept for those servers.
+     */
+    private static void addCandidateServers(UriBuilder builder, List<String> via) {
+        if (via == null || via.isEmpty()) {
+            return;
+        }
+        LOGGER.log(INFO, "Sending server_name, removed in v1.14, alongside via for older servers");
+        builder.queryParam("via", via).queryParam("server_name", via);
+    }
+
     private RoomManagement createRoomManagement(RoomId roomId) {
-        return new RoomManagementImpl(baseUri, roomId, transport, codec, authentication, eventMapper);
+        return new RoomManagementImpl(baseUri, roomId, transport, codec, authentication, eventMapper, compatibility);
     }
 }

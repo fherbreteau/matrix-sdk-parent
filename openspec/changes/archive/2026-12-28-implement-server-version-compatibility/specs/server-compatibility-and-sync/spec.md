@@ -39,9 +39,43 @@ The SDK MUST retain required removed elements for older servers and MUST retry w
 - **WHEN** the server returns `M_UNRECOGNIZED` and the specification defines an alternative form
 - **THEN** the SDK retries once using the alternative
 
-### Requirement: Unknown open-set values are retained and logged
-The SDK MUST preserve unknown values of open protocol sets and log each distinct type/value once; closed specification sets remain represented only by their defined enum values.
+### Requirement: Unknown open-set values are retained
+The SDK MUST preserve unknown values of open protocol sets; closed specification sets remain represented only by their defined enum values.
 
-#### Scenario: Unknown open-set value is received repeatedly
-- **WHEN** the same unknown open-set value is decoded more than once
-- **THEN** it is retained as raw data and logged once for that type and value
+#### Scenario: Unknown open-set value is received
+- **WHEN** a response holds a value of an open set that the SDK does not know
+- **THEN** the value is retained as raw data and decoding does not fail
+
+### Requirement: Unknown identifiers are logged once
+The SDK MUST log each distinct unknown event type, message type, encryption algorithm, verification method, error code, login type, capability name and room version once. Other open-set fields are not logged. The memory of logged values MUST be bounded.
+
+#### Scenario: Unknown identifier is received repeatedly
+- **WHEN** the same unknown identifier is decoded more than once
+- **THEN** it is logged once for that kind and value
+
+#### Scenario: The bound is reached
+- **WHEN** the memory of logged values is full
+- **THEN** further unknown identifiers are retained without being logged
+
+## MODIFIED Requirements
+
+### Requirement: The SDK targets homeservers implementing Matrix Client-Server API v1.10 or later
+The SDK MUST target homeservers implementing v1.10 or later, with v1.19 as the current reference, and MUST refuse to build a client for a homeserver that advertises no such version. Application service clients are not yet covered.
+
+#### Scenario: Application connects to a supported homeserver
+- **WHEN** the homeserver advertises Matrix Client-Server API v1.10 or later
+- **THEN** the SDK builds a client that communicates with that server
+
+#### Scenario: Application connects to an unsupported homeserver
+- **WHEN** the homeserver advertises no version v1.10 or later
+- **THEN** building the client fails with `UnsupportedServerMatrixException`
+
+#### Scenario: Application relies on complete version-aware behavior
+- **WHEN** an operation depends on server-advertised specification versions
+- **THEN** user clients apply the version-aware behavior of this specification, and application service clients are not yet covered
+
+## REMOVED Requirements
+
+### Requirement: Newer and unstable features are not silently suppressed based on server versions
+**Reason**: The planned behavior is now implemented and specified in more detail.
+**Migration**: See "Newer features are sent using stable identifiers with compatibility warnings".

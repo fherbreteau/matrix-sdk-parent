@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.lang.reflect.Field;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -62,6 +63,9 @@ class MatrixClientFactoryLifecycleTest {
 
         @Override
         public Response execute(Request request) throws MatrixException {
+            if (request.url().getPath().endsWith("/_matrix/client/versions")) {
+                return new Response(200, Map.of(), JsonCodecTester.SUPPORTED_VERSIONS);
+            }
             throw new AssertionError("Unexpected request");
         }
 

@@ -276,8 +276,10 @@ abstract class StreamingTransportContractTest {
     @Test
     void closingAClientLeavesAnInjectedTransportOpen() throws Exception {
         server.createContext("/ok", exchange -> reply(exchange, 200, "ok"));
+        server.createContext("/_matrix/client/versions",
+                exchange -> reply(exchange, 200, "{\"versions\":[\"v1.10\"]}"));
         try (Transport transport = createTransport()) {
-            MatrixClient client = MatrixClientFactory.factory("https://matrix.example").jsonCodec(new GsonJsonCodec())
+            MatrixClient client = MatrixClientFactory.factory(url("")).jsonCodec(new GsonJsonCodec())
                     .transport(transport).withAccessToken("@alice:matrix.example", "token").discover(false).build();
             client.close();
 

@@ -8,6 +8,8 @@ import java.util.ServiceConfigurationError;
 
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthenticationProvider;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.UnsupportedServerMatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.MatrixClientImpl;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 
@@ -123,12 +125,15 @@ public class MatrixClientFactory {
 
     /**
      * Builds the configured client, loading a JSON codec and HTTP transport with {@link ServiceLoader} when not
-     * explicitly selected.
+     * explicitly selected. Building sends {@code GET /_matrix/client/versions}, after discovery when it is enabled.
      *
      * @return a configured Matrix client
-     * @throws IllegalStateException     if no authenticator is configured, or if automatic discovery finds zero or
-     *                                       multiple implementations of an SPI
-     * @throws ServiceConfigurationError if an SPI provider cannot be loaded
+     * @throws UnsupportedServerMatrixException if the homeserver advertises no specification version v1.10 or later
+     * @throws MatrixException                  if the server versions cannot be read
+     * @throws IllegalStateException            if no authenticator is configured, or if automatic discovery finds zero
+     *                                              or multiple implementations of an SPI
+     * @throws ServiceConfigurationError        if an SPI provider cannot be loaded
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientversions GET /_matrix/client/versions
      */
     public MatrixClient build() {
         if (jsonCodec == null) {

@@ -502,6 +502,7 @@ public interface RoomManagement {
      * @throws MatrixException if the homeserver rejects the request
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3roomsroomidreport POST
      *       /_matrix/client/v3/rooms/{roomId}/report
+     * @matrix.added v1.13
      */
     void report(String reason);
 

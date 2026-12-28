@@ -38,6 +38,7 @@ public class ErrorHandler {
     public MatrixException handleException(Response response) {
         ErrorBody body = decodeErrorBody(response);
         String errcode = body.errcode();
+        UnknownValues.errorCode(errcode);
         String error = body.error();
         if ("M_LIMIT_EXCEEDED".equals(errcode) || response.statusCode() == 429) {
             return rateLimitException(errcode, error, body.retry_after_ms(), response);
@@ -66,6 +67,7 @@ public class ErrorHandler {
             return rateLimitException(errorBody.errcode(), errorBody.error(), errorBody.retry_after_ms(), response);
         }
         AuthenticationResponse body = codec.deserialize(response.body(), AuthenticationResponse.class);
+        UnknownValues.errorCode(body.errcode());
         switch (response.statusCode()) {
         case 400:
             return new InvalidRequestMatrixException(body.errcode(), body.error());
