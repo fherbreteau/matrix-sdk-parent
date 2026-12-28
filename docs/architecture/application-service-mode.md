@@ -47,7 +47,7 @@ The bot drives **several virtual users at the same time**: one transaction may c
 
 The design separates what is shared from what identifies the caller:
 
-- **Connection context** (shared, immutable): resolved base URI, `JsonCodec`, `HttpTransport`, authentication, retry policy. Built once, with discovery done once.
+- **Connection context** (shared, immutable): resolved base URI, `JsonCodec`, `HttpTransport`, authentication, server versions. Built once, with discovery done once.
 - **Identity** (per client, immutable): who the requests act as. For a regular client, it is implied by its access token. For an AS client, it is an optional `user_id` and an optional `device_id`.
 
 A `MatrixClient` is the pair *(context, identity)*. Its identity is given when it is created and never changes. The application service is **not** a `MatrixClient`: it is the object that owns the shared context and hands out clients.
@@ -137,6 +137,7 @@ MatrixClientFactory ──applicationService(asToken)──▶ ApplicationServic
 | `ts` on other endpoints | Not exposed. The spec forbids it (e.g. `/kick`). |
 | `/sync` on `senderClient()` | `syncClient()` throws `IllegalStateException`: the spec requires a `user_id`. |
 | Account management on an AS client | The spec says identity assertion does not apply. `UserManagement#changePassword`, `resetPasswordForEmail`, `resetPasswordForMsisdn`, `deactivateAccount`, and every `AccountManagement` method on third-party identifiers throw `UnsupportedOperationException` without sending a request. The spec does not list which endpoints form "account management": this list is a choice of the SDK. See [observed behaviour](#observed-behaviour-of-synapse). |
+| Mutual rooms (`getMutualRooms`) | `GET /mutual_rooms` already uses `user_id` for the other user, so it cannot also carry the asserted identity. Every AS client, sender included, throws `UnsupportedOperationException` without sending a request. |
 | Registering a user | `registerUser` sends `type`, `username` and `inhibit_login: true` only: the codecs write unset record components as `null`, which Synapse rejects for this endpoint. |
 | Device deletion and cross-signing upload | AS clients send them without authentication data; the server must not ask for UIA. If it still answers 401 with flows, the SDK surfaces it as usual (`AdditionalAuthenticationRequiredMatrixException`). |
 | New error codes | `M_EXCLUSIVE`, `M_UNKNOWN_DEVICE`, `M_APPSERVICE_LOGIN_UNSUPPORTED` are carried by `MatrixException#getCode`. No new exception type. |
@@ -155,6 +156,8 @@ Recorded with `matrixdotorg/synapse:v1.164.1` by `ApplicationServiceSynapseInteg
 | Unknown `device_id` | 400 `M_UNKNOWN_DEVICE` |
 | `PUT /devices/{deviceId}`, then `DELETE` through the SDK | Device created, then deleted without UIA |
 | `send` with `ts` | The event has that `origin_server_ts` |
+| `GET /mutual_rooms` with the other user and an asserted `user_id` | 400 `M_INVALID_PARAM`, duplicate parameter |
+| `GET /mutual_rooms` of the sender, naming another user | The server acts as **that user** |
 | `ping` with a registration without `url` | `M_URL_NOT_SET` |
 
 Synapse does not refuse account management with identity assertion, so the SDK block is the only protection. It is kept: the specification excludes these endpoints from identity assertion.
@@ -174,7 +177,7 @@ The identity is a field of the client object, not a property of the current thre
 
 ### Rate limiting
 
-Application services are usually registered with `rate_limited: false`, but the SDK must not assume it: the 429 handling and retry policy of the regular mode apply unchanged. The policy lives in the shared context, so all virtual users of one AS share it.
+Application services are usually registered with `rate_limited: false`, but the SDK must not assume it. The SDK does not retry a rate limited request yet: a 429 is reported as `RateLimitMatrixException`, for every client.
 
 ## Rejected alternatives
 

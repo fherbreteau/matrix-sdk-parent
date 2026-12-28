@@ -24,6 +24,7 @@ import io.github.fherbreteau.matrix_client.core.AccountManagement;
 import io.github.fherbreteau.matrix_client.core.MatrixClient;
 import io.github.fherbreteau.matrix_client.core.MatrixClientFactory;
 import io.github.fherbreteau.matrix_client.core.RoomManagement;
+import io.github.fherbreteau.matrix_client.core.UserDirectoryManagement;
 import io.github.fherbreteau.matrix_client.core.UserManagement;
 import io.github.fherbreteau.matrix_client.core.appservice.ApplicationService;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
@@ -156,6 +157,18 @@ class ApplicationServiceImplTest {
                     () -> accounts.deleteThirdPartyIdentifier(null), () -> accounts.unbindThirdPartyIdentifier(null));
 
             calls.forEach(call -> assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(call));
+        }
+        assertThat(transport.requests).isEmpty();
+    }
+
+    @Test
+    void refusesMutualRoomsBeforeAnyRequest() {
+        transport.requests.clear();
+        for (MatrixClient client : List.of(appService.senderClient(), appService.client(ALICE))) {
+            UserDirectoryManagement directory = client.userDirectoryManagement();
+
+            assertThatExceptionOfType(UnsupportedOperationException.class)
+                    .isThrownBy(() -> directory.getMutualRooms(ALICE, null, null));
         }
         assertThat(transport.requests).isEmpty();
     }

@@ -24,3 +24,8 @@
 - [x] 4.1 Run `./mvnw -pl matrix-core -am test` and verify core/upstream suites pass.
 - [x] 4.2 Run configured application-service Testcontainers tests and verify all supported identity and endpoint scenarios pass.
 - [x] 4.3 Review public API compatibility and Javadocs for every new public/protected element; verify regular-user APIs remain usable unchanged.
+
+## 5. Verification Findings
+
+- [x] 5.1 Refuse `getMutualRooms` on application-service clients before any request; verify with tests and record the Synapse behaviour with a duplicated `user_id`.
+- [x] 5.2 Remove the claims of a retry policy, and document that a failed authenticated `/versions` read does not fail the creation of the application service.

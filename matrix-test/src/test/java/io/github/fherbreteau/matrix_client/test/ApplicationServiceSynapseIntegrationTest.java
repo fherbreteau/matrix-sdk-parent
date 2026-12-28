@@ -125,6 +125,24 @@ class ApplicationServiceSynapseIntegrationTest {
         }
     }
 
+    /** Why the SDK refuses the mutual rooms of an application service: the server reads one parameter as both. */
+    @Test
+    void cannotNameAnotherUserOfMutualRooms(MatrixServer server) throws Exception {
+        try (ApplicationService appService = applicationService(server)) {
+            UserId user = appService.registerUser(localpart());
+            UserId other = appService.registerUser(localpart());
+            String path = "/_matrix/client/v1/mutual_rooms" + asUser(other);
+
+            HttpResponse<String> asVirtualUser = send(server, "GET", path + "&user_id=" + encode(user.value()),
+                    AS_TOKEN, null);
+            HttpResponse<String> asSender = send(server, "GET", path, AS_TOKEN, null);
+
+            assertThat(asVirtualUser.body()).contains("Duplicate user_id query parameter");
+            // The sender asks about the other user, and the server acts as that user.
+            assertThat(asSender.body()).contains("shared rooms with yourself");
+        }
+    }
+
     private static ApplicationService applicationService(MatrixServer server) {
         return MatrixClientFactory.factory(server.baseUri()).jsonCodec(new Jackson2JsonCodec())
                 .transport(new JdkHttpTransport()).applicationService(AS_TOKEN);

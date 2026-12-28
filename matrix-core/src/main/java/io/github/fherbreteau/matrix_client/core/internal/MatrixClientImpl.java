@@ -243,7 +243,8 @@ public class MatrixClientImpl implements MatrixClient {
 
     @Override
     public UserDirectoryManagement userDirectoryManagement() {
-        return new UserDirectoryManagementImpl(baseUri, transport, codec, authentication, compatibility);
+        return new UserDirectoryManagementImpl(baseUri, transport, codec, authentication, compatibility,
+                identity.applicationService());
     }
 
     @Override

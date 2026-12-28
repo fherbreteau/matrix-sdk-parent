@@ -22,14 +22,16 @@ public class UserDirectoryManagementImpl implements UserDirectoryManagement {
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
     private final ServerCompatibility compatibility;
+    private final boolean applicationService;
 
     public UserDirectoryManagementImpl(URI baseUri, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
-        this(baseUri, transport, codec, authentication, ServerCompatibility.unknown());
+        this(baseUri, transport, codec, authentication, ServerCompatibility.unknown(), false);
     }
 
     UserDirectoryManagementImpl(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication,
-            ServerCompatibility compatibility) {
+            ServerCompatibility compatibility, boolean applicationService) {
+        this.applicationService = applicationService;
         this.compatibility = compatibility;
         this.baseUri = baseUri;
         this.transport = transport;
@@ -52,6 +54,10 @@ public class UserDirectoryManagementImpl implements UserDirectoryManagement {
 
     @Override
     public MutualRoomsResponse getMutualRooms(UserId userId, String from, Integer limit) {
+        // The endpoint names the other user user_id, which is also how an application service names who it acts as.
+        if (applicationService) {
+            throw new UnsupportedOperationException("Mutual rooms are not available to application service clients");
+        }
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v1/mutual_rooms").queryParam("user_id",
                 Objects.requireNonNull(userId));
         if (from != null) {

@@ -38,6 +38,7 @@ Obtaining a client sends no request. The identity of a client never changes, wha
 - `sendMessage`, `sendEvent`, `sendRedaction` and `sendState` accept an `Instant` to set the time of the event. A regular client given one throws `IllegalStateException`.
 - `syncClient()` throws `IllegalStateException` on the sender client: only virtual users can sync. An application service usually relies on the transactions of the homeserver instead.
 - Password change, account deactivation and third-party identifier operations throw `UnsupportedOperationException`. Some homeservers, Synapse included, would not refuse them.
+- Listing the rooms shared with another user (`getMutualRooms`) throws `UnsupportedOperationException`: the endpoint uses the `user_id` parameter for the other user.
 - Closing a client does nothing; close the application service.
 
 ## Limitations

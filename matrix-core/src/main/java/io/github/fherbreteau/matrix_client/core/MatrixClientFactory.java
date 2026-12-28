@@ -155,7 +155,8 @@ public class MatrixClientFactory {
     /**
      * Builds an application service authenticated with its {@code as_token}, loading a JSON codec and HTTP transport as
      * {@link #build()} does. Discovery, when enabled, runs once for all the clients of the application service.
-     * {@code GET /_matrix/client/versions} is sent without authentication and then with the token.
+     * {@code GET /_matrix/client/versions} is sent without authentication and then with the token. A failure of the
+     * second request is only logged and the first answer is kept, so an invalid token is not detected here.
      *
      * @param asToken the {@code as_token} of the registration
      * @return the application service

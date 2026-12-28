@@ -23,6 +23,7 @@ import io.github.fherbreteau.matrix_client.model.room.Visibility;
  * <li>every authenticated request of a virtual user carries its {@code user_id}, and its {@code device_id} if any;</li>
  * <li>password change, account deactivation and third-party identifier operations throw
  * {@link UnsupportedOperationException} without sending a request;</li>
+ * <li>listing the rooms shared with another user throws {@link UnsupportedOperationException};</li>
  * <li>{@link MatrixClient#syncClient()} throws {@link IllegalStateException} on the {@linkplain #senderClient() sender
  * client};</li>
  * <li>closing one of these clients does nothing: close the application service.</li>
