@@ -80,8 +80,8 @@ class ApplicationServiceSynapseIntegrationTest {
             MatrixClient device = appService.client(user, DeviceId.of("DEV1"));
             UserDataManagement deviceData = device.userDataManagement();
 
-            assertThatExceptionOfType(MatrixException.class).isThrownBy(() -> deviceData.whoAmI())
-                    .returns("M_UNKNOWN_DEVICE", MatrixException::getCode);
+            assertThatExceptionOfType(MatrixException.class).isThrownBy(deviceData::whoAmI).returns("M_UNKNOWN_DEVICE",
+                    MatrixException::getCode);
             assertThat(
                     send(server, "PUT", "/_matrix/client/v3/devices/DEV1" + asUser(user), AS_TOKEN, "{}").statusCode())
                     .isEqualTo(201);
