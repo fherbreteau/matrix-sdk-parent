@@ -22,12 +22,17 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import org.apache.hc.client5.http.async.methods.SimpleHttpRequest;
+import org.apache.hc.client5.http.async.AsyncExecChain;
+import org.apache.hc.client5.http.async.AsyncExecRuntime;
 import org.apache.hc.client5.http.async.methods.SimpleHttpResponse;
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
 import org.apache.hc.client5.http.impl.async.CloseableHttpAsyncClient;
 import org.apache.hc.client5.http.impl.async.HttpAsyncClients;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManagerBuilder;
+import org.apache.hc.client5.http.nio.AsyncClientConnectionManager;
+import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.core5.concurrent.FutureCallback;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ContentType;
@@ -62,6 +67,10 @@ import io.github.fherbreteau.matrix_client.core.transport.Transport;
  * calls, the classic client runs on virtual threads owned by the transport.
  *
  * <p>
+ * Cancelling a buffered asynchronous call closes its connection. With an injected asynchronous client, HttpClient may
+ * ignore a cancellation issued while the connection is being established.
+ *
+ * <p>
  * Redirects are followed for media downloads and thumbnails only, as described by {@link MediaRedirects}. An injected
  * client configured to follow redirects itself applies its own rules instead.
  *
@@ -72,6 +81,7 @@ public final class Apache5HttpTransport implements Transport {
 
     private static final String REQUEST = "request";
     private static final String HTTP_COMMUNICATION_FAILED = "HTTP communication failed";
+    private static final String EXEC_RUNTIME = "matrix.exec-runtime";
     private static final ContentType UTF_8 = ContentType.APPLICATION_JSON.withCharset(StandardCharsets.UTF_8);
     private final CloseableHttpClient client;
     private final CloseableHttpAsyncClient asyncClient;
@@ -80,7 +90,23 @@ public final class Apache5HttpTransport implements Transport {
     /** Creates a transport with standard classic and asynchronous Apache HttpClient 5 clients. */
     public Apache5HttpTransport() {
         this(HttpClients.custom().disableRedirectHandling().build(),
-                HttpAsyncClients.custom().disableRedirectHandling().build());
+                defaultAsyncClient(PoolingAsyncClientConnectionManagerBuilder.create().build()));
+    }
+
+    static CloseableHttpAsyncClient defaultAsyncClient(AsyncClientConnectionManager connectionManager) {
+        return HttpAsyncClients.custom().setConnectionManager(connectionManager).disableRedirectHandling()
+                .addExecInterceptorFirst("matrix-cancellation", (request, entityProducer, scope, chain, callback) -> {
+                    keepRuntime(scope);
+                    chain.proceed(request, entityProducer, scope, callback);
+                }).build();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void keepRuntime(AsyncExecChain.Scope scope) {
+        Object holder = scope.clientContext.getAttribute(EXEC_RUNTIME);
+        if (holder != null) {
+            ((AtomicReference<AsyncExecRuntime>) holder).set(scope.execRuntime);
+        }
     }
 
     /**
@@ -232,14 +258,14 @@ public final class Apache5HttpTransport implements Transport {
     }
 
     private CompletableFuture<Response> sendAsync(Request request) {
-        AtomicReference<Future<?>> inFlight = new AtomicReference<>();
+        AtomicReference<Runnable> inFlight = new AtomicReference<>();
         // Set before the future is returned, so before it can be cancelled
-        CompletableFuture<Response> result = cancellable(() -> inFlight.get().cancel(true));
+        CompletableFuture<Response> result = cancellable(() -> inFlight.get().run());
         sendHop(request, 0, inFlight, result);
         return result;
     }
 
-    private void sendHop(Request request, int hop, AtomicReference<Future<?>> inFlight,
+    private void sendHop(Request request, int hop, AtomicReference<Runnable> inFlight,
             CompletableFuture<Response> result) {
         FutureCallback<SimpleHttpResponse> callback = new FutureCallback<>() {
             @Override
@@ -270,7 +296,11 @@ public final class Apache5HttpTransport implements Transport {
             }
         };
         try {
-            inFlight.set(asyncClient.execute(toSimpleRequest(request), callback));
+            AtomicReference<AsyncExecRuntime> runtime = new AtomicReference<>();
+            HttpClientContext context = HttpClientContext.create();
+            context.setAttribute(EXEC_RUNTIME, runtime);
+            Future<SimpleHttpResponse> exchange = asyncClient.execute(toSimpleRequest(request), context, callback);
+            inFlight.set(() -> abort(exchange, runtime.get()));
         } catch (IllegalArgumentException e) {
             // An invalid request of the caller is reported synchronously, like the other providers
             if (hop == 0) {
@@ -282,7 +312,18 @@ public final class Apache5HttpTransport implements Transport {
         }
         // cancel() may have run before the new hop was published
         if (hop > 0 && result.isCancelled()) {
-            inFlight.get().cancel(true);
+            inFlight.get().run();
+        }
+    }
+
+    /**
+     * Cancels an asynchronous exchange. HttpClient may have lost the cancel handle of the exchange, so its connection
+     * is also discarded, which does nothing once it is released.
+     */
+    private static void abort(Future<?> exchange, AsyncExecRuntime runtime) {
+        exchange.cancel(true);
+        if (runtime != null) {
+            runtime.discardEndpoint();
         }
     }
 
