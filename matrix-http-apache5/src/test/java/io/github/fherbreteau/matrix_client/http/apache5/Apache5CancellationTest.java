@@ -14,7 +14,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManager;
@@ -58,13 +58,14 @@ class Apache5CancellationTest {
 
     @Test
     void cancellationClosesAConnectionWhoseCancelHandleWasReplaced() throws Exception {
-        AtomicInteger requests = new AtomicInteger();
+        // Reaches zero only if the request is sent a second time
+        CountDownLatch requests = new CountDownLatch(2);
         CountDownLatch disconnected = new CountDownLatch(1);
         ExecutorService executor = Executors.newCachedThreadPool();
         HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.setExecutor(executor);
         server.createContext("/slow", exchange -> {
-            requests.incrementAndGet();
+            requests.countDown();
             received.countDown();
             try {
                 exchange.sendResponseHeaders(200, 0);
@@ -73,12 +74,10 @@ class Apache5CancellationTest {
                 while (true) {
                     output.write(new byte[16]);
                     output.flush();
-                    Thread.sleep(10);
+                    LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(10));
                 }
             } catch (IOException e) {
                 disconnected.countDown();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
             }
         });
         server.start();
@@ -92,8 +91,8 @@ class Apache5CancellationTest {
 
             assertThat(disconnected.await(5, TimeUnit.SECONDS)).isTrue();
             // Leaves the retry strategy of the client the time to send the request again
-            Thread.sleep(1500);
-            assertThat(requests).hasValue(1);
+            assertThat(requests.await(1500, TimeUnit.MILLISECONDS)).isFalse();
+            assertThat(requests.getCount()).isOne();
         } finally {
             server.stop(0);
             executor.shutdownNow();
