@@ -14,7 +14,7 @@ Join using a room ID or alias with `client.joinRoom(roomIdOrAlias, via)`. Room m
 
 ## Room-version-dependent operations
 
-Certain operations, such as knocking and restricted join behavior, depend on the room version. The SDK checks supported typed room data and can reject an operation locally with `RoomUpgradeRequiredMatrixException` before sending a request. Follow the exception guidance and upgrade the room when required.
+Knocking, the `knock`, `restricted` and `knock_restricted` join rules and additional creators depend on the room version. The SDK checks `knockRoom` with a room ID, `sendState` with a `JoinRules` content, and `additional_creators` in `createRoom` and `upgrade`. When the version of the room is known not to support the operation, it throws `RoomUpgradeRequiredMatrixException` without sending it; the exception gives the room, its version and the refused feature. An unreadable or unknown room version does not prevent sending. See [compatibility](../compatibility.md#room-versions).
 
 ## Limitations
 

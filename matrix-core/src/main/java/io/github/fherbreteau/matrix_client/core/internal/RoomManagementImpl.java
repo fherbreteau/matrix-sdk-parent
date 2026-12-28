@@ -12,6 +12,7 @@ import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.RoomUpgradeRequiredMatrixException.Feature;
 import io.github.fherbreteau.matrix_client.core.internal.model.EventIdBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.Invite3pidRequest;
 import io.github.fherbreteau.matrix_client.core.internal.model.MembersResponse;
@@ -33,6 +34,7 @@ import io.github.fherbreteau.matrix_client.model.events.EventContent;
 import io.github.fherbreteau.matrix_client.model.events.message.RoomMessage;
 import io.github.fherbreteau.matrix_client.model.events.room.Redaction;
 import io.github.fherbreteau.matrix_client.model.events.state.StateEventContent;
+import io.github.fherbreteau.matrix_client.model.events.state.room.JoinRules;
 import io.github.fherbreteau.matrix_client.model.message.EventContextResponse;
 import io.github.fherbreteau.matrix_client.model.message.MessagesResponse;
 import io.github.fherbreteau.matrix_client.model.message.TimestampToEventResponse;
@@ -64,6 +66,7 @@ public class RoomManagementImpl implements RoomManagement {
     private final EventMapperImpl eventMapper;
     private final ServerCompatibility compatibility;
     private final ErrorHandler handler;
+    private final RoomVersions roomVersions;
 
     public RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication) {
@@ -77,7 +80,15 @@ public class RoomManagementImpl implements RoomManagement {
 
     RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication, EventMapperImpl eventMapper, ServerCompatibility compatibility) {
+        this(baseUri, roomId, transport, codec, authentication, eventMapper, compatibility,
+                new RoomVersions(baseUri, transport, codec, authentication));
+    }
+
+    RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,
+            MatrixAuthentication authentication, EventMapperImpl eventMapper, ServerCompatibility compatibility,
+            RoomVersions roomVersions) {
         this.compatibility = compatibility;
+        this.roomVersions = roomVersions;
         this.baseUri = baseUri;
         this.roomId = roomId;
         this.transport = transport;
@@ -261,6 +272,7 @@ public class RoomManagementImpl implements RoomManagement {
     public RoomManagement upgrade(List<UserId> additionalCreators, String newVersion) {
         URI upgradeUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/upgrade", roomId).build();
         if (additionalCreators != null && !additionalCreators.isEmpty()) {
+            roomVersions.require(roomId, newVersion, Feature.ADDITIONAL_CREATORS);
             compatibility.checkParameter(ServerFeature.ADDITIONAL_CREATORS, "additional_creators");
         }
         UpgradeRoomRequest request = new UpgradeRoomRequest(additionalCreators, newVersion);
@@ -269,8 +281,9 @@ public class RoomManagementImpl implements RoomManagement {
         Response response = transport.post(upgradeUri, authHeaders, body);
         if (response.isSuccess()) {
             UpgradeRoomResponse output = codec.deserialize(response.body(), UpgradeRoomResponse.class);
+            roomVersions.remember(output.replacementRoom(), newVersion);
             return new RoomManagementImpl(baseUri, output.replacementRoom(), transport, codec, authentication,
-                    eventMapper, compatibility);
+                    eventMapper, compatibility, roomVersions);
         }
         throw handler.handleException(response);
     }
@@ -430,9 +443,13 @@ public class RoomManagementImpl implements RoomManagement {
     @Override
     public EventId sendState(String stateKey, StateEventContent content) {
         Objects.requireNonNull(content);
+        Objects.requireNonNull(stateKey);
+        if (content instanceof JoinRules joinRules) {
+            checkJoinRule(joinRules.joinRule());
+        }
         URI stateUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/rooms/{roomId}/state/{eventType}/{stateKey}", roomId, content.eventType(),
-                        Objects.requireNonNull(stateKey))
+                        stateKey)
                 .build();
         String body = serializeEventContent(content);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
@@ -441,6 +458,18 @@ public class RoomManagementImpl implements RoomManagement {
             return codec.deserialize(response.body(), EventIdBody.class).eventId();
         }
         throw handler.handleException(response);
+    }
+
+    private void checkJoinRule(JoinRules.JoinRule joinRule) {
+        Feature feature = switch (joinRule) {
+        case KNOCK -> Feature.KNOCKING;
+        case RESTRICTED -> Feature.RESTRICTED_JOIN_RULE;
+        case KNOCK_RESTRICTED -> Feature.KNOCK_RESTRICTED_JOIN_RULE;
+        case PUBLIC, INVITE, PRIVATE -> null;
+        };
+        if (feature != null) {
+            roomVersions.require(roomId, feature);
+        }
     }
 
     @Override

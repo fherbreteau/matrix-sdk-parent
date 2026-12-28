@@ -32,8 +32,12 @@ import io.github.fherbreteau.matrix_client.model.discovery.VersionsResponse;
 abstract class VersionCompatibilityScenarios {
 
     static MatrixClient client(MatrixServer server) {
+        return client(server, server.username(), server.password());
+    }
+
+    static MatrixClient client(MatrixServer server, String username, String password) {
         return MatrixClientFactory.factory(server.baseUri()).jsonCodec(new Jackson2JsonCodec())
-                .transport(new JdkHttpTransport()).withUsernamePassword(server.username(), server.password()).build();
+                .transport(new JdkHttpTransport()).withUsernamePassword(username, password).build();
     }
 
     @Test

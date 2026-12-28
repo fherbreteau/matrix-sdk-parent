@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.RoomUpgradeRequiredMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.RateLimitMatrixException;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.Membership;
@@ -290,7 +291,10 @@ public interface RoomManagement {
      *                               Matrix v1.16.
      * @param newVersion         room version to use for the replacement room
      * @return a management handle for the replacement room
-     * @throws MatrixException if the homeserver rejects the request or the response cannot be decoded
+     * @throws RoomUpgradeRequiredMatrixException if additional creators are requested and {@code newVersion} is known
+     *                                                not to support them
+     * @throws MatrixException                    if the homeserver rejects the request or the response cannot be
+     *                                                decoded
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3roomsroomidupgrade POST
      *       /_matrix/client/v3/rooms/{roomId}/upgrade
      * @matrix.added v1.16
@@ -410,13 +414,22 @@ public interface RoomManagement {
 
     /**
      * Sends a state event to this room.
+     * <p>
+     * A {@code JoinRules} content with the {@code knock}, {@code restricted} or {@code knock_restricted} rule is first
+     * checked against the room version, read from {@code m.room.create} (GET
+     * {@code /rooms/{roomId}/state/m.room.create}) and cached. An unknown or unreadable version does not prevent
+     * sending. Contents of other classes are not checked.
      *
      * @param stateKey state key for the event; the empty string denotes the room's default state event
      * @param content  state-event content to send
      * @return the event identifier assigned by the homeserver
-     * @throws MatrixException      if the homeserver rejects the request or the response cannot be decoded
-     * @throws NullPointerException if {@code stateKey} or {@code content} is {@code null}
+     * @throws RoomUpgradeRequiredMatrixException if the room version is known not to support the join rule
+     * @throws MatrixException                    if the homeserver rejects the request or the response cannot be
+     *                                                decoded
+     * @throws NullPointerException               if {@code stateKey} or {@code content} is {@code null}
      * @spec https://spec.matrix.org/v1.19/client-server-api/#put_matrixclientv3roomsroomidstateeventtypestatekey PUT
+     *       /_matrix/client/v3/rooms/{roomId}/state/{eventType}/{stateKey}
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3roomsroomidstateeventtypestatekey GET
      *       /_matrix/client/v3/rooms/{roomId}/state/{eventType}/{stateKey}
      */
     EventId sendState(String stateKey, StateEventContent content);

@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.core;
 import java.util.List;
 
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.RoomUpgradeRequiredMatrixException;
 import io.github.fherbreteau.matrix_client.model.events.EventMapper;
 import io.github.fherbreteau.matrix_client.model.discovery.VersionsResponse;
 import io.github.fherbreteau.matrix_client.model.capabilities.CapabilitiesResponse;
@@ -235,8 +236,11 @@ public interface MatrixClient extends AutoCloseable {
      * @param request room creation parameters, including {@code additional_creators} when supported by the target room
      *                    version; that field was added in Matrix v1.16
      * @return a management handle for the created room
-     * @throws MatrixException      if the homeserver rejects the request or the response cannot be decoded
-     * @throws NullPointerException if {@code request} is {@code null}
+     * @throws RoomUpgradeRequiredMatrixException if {@code additional_creators} is requested for a room version known
+     *                                                not to support it
+     * @throws MatrixException                    if the homeserver rejects the request or the response cannot be
+     *                                                decoded
+     * @throws NullPointerException               if {@code request} is {@code null}
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3createroom POST
      *       /_matrix/client/v3/createRoom
      */
@@ -389,14 +393,22 @@ public interface MatrixClient extends AutoCloseable {
 
     /**
      * Knocks on a room by its identifier or alias, optionally providing a reason.
+     * <p>
+     * For a room ID, the room version is read from {@code m.room.create} (GET
+     * {@code /rooms/{roomId}/state/m.room.create}) and cached. It is usually not readable before joining; the knock is
+     * then sent. An alias is not checked.
      *
      * @param roomIdOrAlias room identifier or alias to knock on
      * @param reason        optional reason for knocking
      * @param via           candidate servers to try when knocking, or {@code null} when none are supplied
      * @return a management handle for the room
-     * @throws MatrixException if the homeserver rejects the request or the response cannot be decoded
+     * @throws RoomUpgradeRequiredMatrixException if the room version is known not to support knocking
+     * @throws MatrixException                    if the homeserver rejects the request or the response cannot be
+     *                                                decoded
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3knockroomidoralias POST
      *       /_matrix/client/v3/knock/{roomIdOrAlias}
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3roomsroomidstateeventtypestatekey GET
+     *       /_matrix/client/v3/rooms/{roomId}/state/{eventType}/{stateKey}
      */
     RoomManagement knockRoom(RoomIdOrAlias roomIdOrAlias, String reason, List<String> via);
 
