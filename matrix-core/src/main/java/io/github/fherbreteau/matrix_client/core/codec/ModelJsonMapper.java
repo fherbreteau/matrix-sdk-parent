@@ -191,20 +191,8 @@ public final class ModelJsonMapper {
         if (value instanceof Enum<?>) {
             throw new IllegalArgumentException("Enum declares no wire value: " + value.getClass().getName());
         }
-        if (value instanceof PushValue.NullValue || value instanceof IdentityServer.BaseUrl.NoIdentityServer) {
-            return null;
-        }
-        if (value instanceof PushValue pushValue) {
-            return toJsonScalar(pushValue);
-        }
-        if (value instanceof CallVersion version) {
-            return toJsonScalar(version);
-        }
-        if (value instanceof IdentityServer.BaseUrl.Url url) {
-            return url.value().toString();
-        }
-        if (value instanceof PushAction action) {
-            return toJsonPushAction(action);
+        if (isUnion(value)) {
+            return toJsonUnion(value);
         }
         if (value instanceof Key key) {
             return toJsonOneTimeKey(key);
@@ -227,34 +215,41 @@ public final class ModelJsonMapper {
         throw new IllegalArgumentException("Unsupported JSON value type: " + value.getClass().getName());
     }
 
+    private static boolean isUnion(Object value) {
+        return value instanceof PushValue || value instanceof CallVersion || value instanceof PushAction
+                || value instanceof IdentityServer.BaseUrl;
+    }
+
+    // Sealed types of the model whose wire form is not an object holding their components
+    private static Object toJsonUnion(Object value) {
+        return switch (value) {
+        case PushValue pushValue -> toJsonScalar(pushValue);
+        case CallVersion.StringVersion(var version) -> version;
+        case CallVersion.IntegerVersion(var version) -> version;
+        case IdentityServer.BaseUrl.Url(var uri) -> uri.toString();
+        case IdentityServer.BaseUrl.NoIdentityServer() -> null;
+        case PushAction.Notify() -> NOTIFY;
+        case PushAction.SetTweak(var tweak, var tweakValue) -> toJsonSetTweak(tweak, tweakValue);
+        default -> throw new IllegalArgumentException("Unsupported union type: " + value.getClass().getName());
+        };
+    }
+
     private static Object toJsonScalar(PushValue value) {
         return switch (value) {
-        case PushValue.StringValue text -> text.value();
-        case PushValue.IntegerValue number -> number.value();
-        case PushValue.BooleanValue bool -> bool.value();
-        case PushValue.NullValue ignored -> null;
+        case PushValue.StringValue(var text) -> text;
+        case PushValue.IntegerValue(var number) -> number;
+        case PushValue.BooleanValue(var bool) -> bool;
+        case PushValue.NullValue() -> null;
         };
     }
 
-    private static Object toJsonScalar(CallVersion version) {
-        return switch (version) {
-        case CallVersion.StringVersion text -> text.value();
-        case CallVersion.IntegerVersion number -> number.value();
-        };
-    }
-
-    private static Object toJsonPushAction(PushAction action) {
-        return switch (action) {
-        case PushAction.Notify ignored -> NOTIFY;
-        case PushAction.SetTweak tweak -> {
-            Map<String, Object> result = new LinkedHashMap<>();
-            result.put(SET_TWEAK, tweak.setTweak());
-            if (tweak.value() != null) {
-                result.put(TWEAK_VALUE, toJsonScalar(tweak.value()));
-            }
-            yield result;
+    private static Map<String, Object> toJsonSetTweak(String tweak, PushValue value) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put(SET_TWEAK, tweak);
+        if (value != null) {
+            result.put(TWEAK_VALUE, toJsonScalar(value));
         }
-        };
+        return result;
     }
 
     /**

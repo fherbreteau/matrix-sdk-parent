@@ -22,6 +22,7 @@ import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.events.call.CallVersion;
 import io.github.fherbreteau.matrix_client.model.Membership;
+import io.github.fherbreteau.matrix_client.model.push.PushAction;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -65,6 +66,7 @@ class AbstractNeutralJsonCodecTest {
         assertThat(convert(true, PushValue.class)).isEqualTo(new PushValue.BooleanValue(true));
         assertThat(convert(BigInteger.ONE, PushValue.class)).isEqualTo(new PushValue.IntegerValue(1));
         assertThat(convert(null, PushValue.class)).isEqualTo(new PushValue.NullValue());
+        assertThat(convert("notify", PushAction.class)).isEqualTo(new PushAction.Notify());
         assertThat(convert(null, IdentityServer.BaseUrl.class))
                 .isInstanceOf(IdentityServer.BaseUrl.NoIdentityServer.class);
         assertThat(convert("https://example.org", IdentityServer.BaseUrl.class))
