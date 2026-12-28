@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import io.github.fherbreteau.matrix_client.core.MatrixClient;
 import io.github.fherbreteau.matrix_client.core.MatrixClientFactory;
 import io.github.fherbreteau.matrix_client.core.RoomManagement;
+import io.github.fherbreteau.matrix_client.core.UserDataManagement;
 import io.github.fherbreteau.matrix_client.core.appservice.ApplicationService;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.http.jdk.JdkHttpTransport;
@@ -41,7 +42,7 @@ class ApplicationServiceSynapseIntegrationTest {
     private static final String AS_TOKEN = "as-token";
 
     @Test
-    void actsAsItselfAndAsAVirtualUser(MatrixServer server) throws Exception {
+    void actsAsItselfAndAsAVirtualUser(MatrixServer server) {
         try (ApplicationService appService = applicationService(server)) {
             UserId user = appService.registerUser(localpart());
             MatrixClient client = appService.client(user);
@@ -77,8 +78,9 @@ class ApplicationServiceSynapseIntegrationTest {
         try (ApplicationService appService = applicationService(server)) {
             UserId user = appService.registerUser(localpart());
             MatrixClient device = appService.client(user, DeviceId.of("DEV1"));
+            UserDataManagement deviceData = device.userDataManagement();
 
-            assertThatExceptionOfType(MatrixException.class).isThrownBy(() -> device.userDataManagement().whoAmI())
+            assertThatExceptionOfType(MatrixException.class).isThrownBy(() -> deviceData.whoAmI())
                     .returns("M_UNKNOWN_DEVICE", MatrixException::getCode);
             assertThat(
                     send(server, "PUT", "/_matrix/client/v3/devices/DEV1" + asUser(user), AS_TOKEN, "{}").statusCode())

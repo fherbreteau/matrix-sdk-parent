@@ -95,7 +95,7 @@ class ApplicationServiceImplTest {
         appService.client(ALICE, DeviceId.of("A&B")).getRoomById(ROOM).leave("bye");
 
         Request request = transport.requests.getFirst();
-        assertThat(request.url().toString()).isEqualTo("https://hs.example.org/_matrix/client/v3/rooms/"
+        assertThat(request.url()).hasToString("https://hs.example.org/_matrix/client/v3/rooms/"
                 + "%21room%3Aexample.org/leave?" + ALICE_QUERY + "&device_id=A%26B");
         assertThat(request.headers()).containsEntry("Authorization", "Bearer secret");
     }
