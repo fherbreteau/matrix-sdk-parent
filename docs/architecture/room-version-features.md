@@ -2,7 +2,7 @@
 
 How the SDK handles operations that only work in some [room versions](https://spec.matrix.org/v1.19/rooms/), such as knocking or restricted join rules.
 
-Status: **accepted**, implemented (the application service mode sharing of the cache waits for that mode).
+Status: **accepted**, implemented.
 
 ## Problem
 
@@ -42,7 +42,7 @@ This is different from the [server version](server-version-compatibility.md): a 
 
 - **Checked operations.** `knockRoom` with a room ID, `sendState` with a `JoinRules` content, `createRoom` with a non-empty `additional_creators`, and `upgrade` with a non-empty list of additional creators.
 - **Not checked.** A knock by alias (finding its version would need to resolve it first), and `initial_state` of `createRoom`, whose contents are raw maps (decision 8).
-- **The cache.** 10 000 rooms per client, least recently used first out, shared by all the room handles of a client. An evicted version is read again. Concurrent first lookups of a room may each read it. Only versions actually read, or given to `createRoom` and `upgrade` in a successful request, are kept. In [application service mode](application-service-mode.md), not implemented yet, the cache is to belong to the shared context, since the room version does not depend on the user; a version read by one virtual user is then visible to the others, which only reveals the version of a room whose ID they already know.
+- **The cache.** 10 000 rooms per client, least recently used first out, shared by all the room handles of a client. An evicted version is read again. Concurrent first lookups of a room may each read it. Only versions actually read, or given to `createRoom` and `upgrade` in a successful request, are kept. In [application service mode](application-service-mode.md), the cache belongs to the shared context, since the room version does not depend on the user; a version read by one virtual user is then visible to the others, which only reveals the version of a room whose ID they already know.
 - **`m.room.create` without `room_version`** is version 1, except when its content holds nothing but `creator`: up to room version 10 a redacted event looks like that, so the version is then unknown.
 - **The feature table** (the [feature matrix](https://spec.matrix.org/v1.19/rooms/#feature-matrix)) is part of the SDK (`RoomUpgradeRequiredMatrixException.Feature`): a new room version needs an SDK update before its features are allowed; until then it is an unknown version (decision 6), so the request is sent.
 - **Knocking** usually happens before joining, when `m.room.create` is not readable: the check is then skipped (decision 6). The room summary (`GET /room_summary/{roomIdOrAlias}`, Matrix v1.15) could give the version before joining; not retained for now.

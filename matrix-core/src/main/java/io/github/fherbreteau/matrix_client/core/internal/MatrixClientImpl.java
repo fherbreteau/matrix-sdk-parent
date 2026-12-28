@@ -51,6 +51,7 @@ import io.github.fherbreteau.matrix_client.model.room.directory.PublicRoomsRespo
 import io.github.fherbreteau.matrix_client.model.RoomAlias;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.RoomIdOrAlias;
+import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.room.membership.JoinRoomRequest;
 import io.github.fherbreteau.matrix_client.model.room.membership.ThirdPartySigned;
 import io.github.fherbreteau.matrix_client.model.auth.AuthMetadataResponse;
@@ -73,6 +74,7 @@ public class MatrixClientImpl implements MatrixClient {
     private final boolean ownsTransport;
     private final ServerCompatibility compatibility;
     private final RoomVersions roomVersions;
+    private final RequestIdentity identity;
 
     public MatrixClientImpl(URI baseUri, boolean discover, JsonCodec codec, Transport transport,
             MatrixAuthenticationProvider authenticator) {
@@ -81,41 +83,53 @@ public class MatrixClientImpl implements MatrixClient {
 
     public MatrixClientImpl(URI baseUri, boolean discover, JsonCodec codec, Transport transport,
             MatrixAuthenticationProvider authenticator, boolean ownsTransport) {
-        this.codec = requireNonNull(codec, "Json codec is required");
-        requireNonNull(transport, "Http transport is required");
-        this.ownsTransport = ownsTransport;
-        requireNonNull(authenticator, "Authenticator is required");
-        errorHandler = new ErrorHandler(codec);
-        this.wellknownUri = baseUri;
-        this.baseUri = resolveBaseUri(discover, baseUri, codec, transport);
-        compatibility = new ServerCompatibility(this.baseUri, codec, transport);
-        compatibility.discover();
-        authentication = authenticator.create(this.baseUri, codec,
-                new LoginAwareTransport(transport, codec, compatibility));
-        this.transport = RefreshOnUnauthorizedTransport.wrap(transport, authentication, codec);
-        eventMapper = new EventMapperImpl();
-        roomVersions = new RoomVersions(this.baseUri, this.transport, codec, authentication);
+        this(MatrixContext.create(baseUri, discover, codec, transport),
+                requireNonNull(authenticator, "Authenticator is required"), ownsTransport);
     }
 
-    private static URI resolveBaseUri(boolean discover, URI baseUri, JsonCodec codec, Transport transport) {
-        if (!discover) {
-            return baseUri;
-        }
-        URI discoveryUri = UriBuilder.fromBase(baseUri).path("/.well-known/matrix/client").build();
-        Response response = transport.get(discoveryUri, null);
-        if (response.isSuccess()) {
-            ServerDiscoveryInformation wellknown = codec.deserialize(response.body(), ServerDiscoveryInformation.class);
-            ServerDiscoveryInformation.HomeServerInfo server = wellknown.homeServer();
-            if (server == null) {
-                return baseUri;
-            }
-            URI homeServer = server.baseUrl();
-            if (homeServer == null) {
-                return baseUri;
-            }
-            return homeServer;
-        }
-        return baseUri;
+    private MatrixClientImpl(MatrixContext context, MatrixAuthenticationProvider authenticator, boolean ownsTransport) {
+        this(context, RequestIdentity.REGULAR,
+                authenticator.create(context.baseUri(), context.codec(),
+                        new LoginAwareTransport(context.transport(), context.codec(), context.compatibility())),
+                ownsTransport);
+    }
+
+    private MatrixClientImpl(MatrixContext context, RequestIdentity identity, MatrixAuthentication authentication,
+            boolean ownsTransport) {
+        this(context, identity, authentication, RefreshOnUnauthorizedTransport.wrap(
+                IdentityTransport.wrap(context.transport(), identity), authentication, context.codec()), ownsTransport);
+    }
+
+    private MatrixClientImpl(MatrixContext context, RequestIdentity identity, MatrixAuthentication authentication,
+            Transport transport, boolean ownsTransport) {
+        this.identity = identity;
+        this.authentication = authentication;
+        this.transport = transport;
+        this.ownsTransport = ownsTransport;
+        this.baseUri = context.baseUri();
+        this.wellknownUri = context.wellknownUri();
+        this.codec = context.codec();
+        this.eventMapper = context.eventMapper();
+        this.compatibility = context.compatibility();
+        this.errorHandler = new ErrorHandler(codec);
+        this.roomVersions = new RoomVersions(baseUri, transport, codec, authentication, context.roomVersionCache());
+    }
+
+    /**
+     * Creates the client of an application service for one identity, without any request. The transport stays owned by
+     * the application service.
+     */
+    static MatrixClientImpl applicationServiceClient(MatrixContext context, String asToken, RequestIdentity identity) {
+        Transport transport = IdentityTransport.wrap(context.transport(), identity);
+        ApplicationServiceAuthentication authentication = new ApplicationServiceAuthentication(asToken,
+                identity.isSender() ? () -> whoAmI(context, transport, asToken) : identity::userId);
+        return new MatrixClientImpl(context, identity, authentication, transport, false);
+    }
+
+    private static UserId whoAmI(MatrixContext context, Transport transport, String asToken) {
+        ApplicationServiceAuthentication authentication = new ApplicationServiceAuthentication(asToken, () -> null);
+        return new UserDataManagementImpl(context.baseUri(), transport, context.codec(), authentication).whoAmI()
+                .userId();
     }
 
     public URI baseUri() {
@@ -224,17 +238,18 @@ public class MatrixClientImpl implements MatrixClient {
 
     @Override
     public UserManagement userManagement() {
-        return new UserManagementImpl(baseUri, transport, codec, authentication);
+        return new UserManagementImpl(baseUri, transport, codec, authentication, identity.applicationService());
     }
 
     @Override
     public UserDirectoryManagement userDirectoryManagement() {
-        return new UserDirectoryManagementImpl(baseUri, transport, codec, authentication, compatibility);
+        return new UserDirectoryManagementImpl(baseUri, transport, codec, authentication, compatibility,
+                identity.applicationService());
     }
 
     @Override
     public AccountManagement accountManagement() {
-        return new AccountManagementImpl(baseUri, transport, codec, authentication);
+        return new AccountManagementImpl(baseUri, transport, codec, authentication, identity.applicationService());
     }
 
     @Override
@@ -294,6 +309,9 @@ public class MatrixClientImpl implements MatrixClient {
 
     @Override
     public Synchronizer syncClient() {
+        if (identity.isSender()) {
+            throw new IllegalStateException("An application service can only sync as a virtual user");
+        }
         return new SynchronizerImpl(baseUri, transport, codec, authentication);
     }
 
@@ -507,7 +525,7 @@ public class MatrixClientImpl implements MatrixClient {
     }
 
     private RoomManagement createRoomManagement(RoomId roomId) {
-        return new RoomManagementImpl(roomId,
-                new RoomContext(baseUri, transport, codec, authentication, eventMapper, compatibility, roomVersions));
+        return new RoomManagementImpl(roomId, new RoomContext(baseUri, transport, codec, authentication, eventMapper,
+                compatibility, roomVersions, identity.applicationService()));
     }
 }

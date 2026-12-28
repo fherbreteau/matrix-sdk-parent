@@ -119,8 +119,10 @@ public interface UserManagement {
      * @param auth          user-interactive authentication data, or {@code null} when not supplied
      * @param logoutDevices whether to log out other devices, or {@code null} to use the server default
      * @param newPassword   new account password
-     * @throws MatrixException      if the change fails or additional user-interactive authentication is required
-     * @throws NullPointerException if {@code newPassword} is {@code null}
+     * @throws MatrixException               if the change fails or additional user-interactive authentication is
+     *                                           required
+     * @throws NullPointerException          if {@code newPassword} is {@code null}
+     * @throws UnsupportedOperationException if the client belongs to an application service; no request is sent
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3accountpassword POST
      *       /_matrix/client/v3/account/password
      */
@@ -161,8 +163,9 @@ public interface UserManagement {
      * @param nextLink      URI to visit after validation, or {@code null} when omitted
      * @param sendAttempt   number of the send attempt
      * @return validation session details
-     * @throws MatrixException      if the request fails or its response cannot be decoded
-     * @throws NullPointerException if {@code clientSecret} or {@code email} is {@code null}
+     * @throws MatrixException               if the request fails or its response cannot be decoded
+     * @throws NullPointerException          if {@code clientSecret} or {@code email} is {@code null}
+     * @throws UnsupportedOperationException if the client belongs to an application service; no request is sent
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3accountpasswordemailrequesttoken POST
      *       /_matrix/client/v3/account/password/email/requestToken
      */
@@ -180,8 +183,10 @@ public interface UserManagement {
      * @param nextLink      URI to visit after validation, or {@code null} when omitted
      * @param sendAttempt   number of the send attempt
      * @return validation session details
-     * @throws MatrixException      if the request fails or its response cannot be decoded
-     * @throws NullPointerException if {@code clientSecret}, {@code country} or {@code phoneNumber} is {@code null}
+     * @throws MatrixException               if the request fails or its response cannot be decoded
+     * @throws NullPointerException          if {@code clientSecret}, {@code country} or {@code phoneNumber} is
+     *                                           {@code null}
+     * @throws UnsupportedOperationException if the client belongs to an application service; no request is sent
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3accountpasswordmsisdnrequesttoken POST
      *       /_matrix/client/v3/account/password/msisdn/requestToken
      */
@@ -209,7 +214,9 @@ public interface UserManagement {
      * @param erase    whether the homeserver should erase account data, or {@code null} to use the server default
      * @param idServer identity server to notify, or {@code null} if not supplied
      * @return identity-server unbind result, or {@code null} when no identity-server unbind result is returned
-     * @throws MatrixException if deactivation fails or additional user-interactive authentication is required
+     * @throws MatrixException               if deactivation fails or additional user-interactive authentication is
+     *                                           required
+     * @throws UnsupportedOperationException if the client belongs to an application service; no request is sent
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3accountdeactivate POST
      *       /_matrix/client/v3/account/deactivate
      */

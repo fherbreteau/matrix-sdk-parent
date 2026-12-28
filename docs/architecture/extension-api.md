@@ -55,7 +55,7 @@ A generic public extension package exposing request construction, error mapping,
 
 ## Related documents
 
-- [application-service-mode.md](application-service-mode.md): introduces `internal.MatrixContext` and `internal.RequestFactory`.
+- [application-service-mode.md](application-service-mode.md): introduces `internal.MatrixContext` and `internal.IdentityTransport`.
 - [sync-async-endpoints.md](sync-async-endpoints.md): transport timeout, streaming-body, and asynchronous API decisions.
 - [server-version-compatibility.md](server-version-compatibility.md): forward compatibility of the model (open enumerations, unknown fields), which also constrains the JSON codecs.
 - [event-content-typing.md](event-content-typing.md): type registry for event contents, which add-on modules would extend with their own event types.

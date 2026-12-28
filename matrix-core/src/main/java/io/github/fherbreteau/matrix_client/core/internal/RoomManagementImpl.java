@@ -77,7 +77,7 @@ public class RoomManagementImpl implements RoomManagement {
     RoomManagementImpl(URI baseUri, RoomId roomId, Transport transport, JsonCodec codec,
             MatrixAuthentication authentication, EventMapperImpl eventMapper) {
         this(roomId, new RoomContext(baseUri, transport, codec, authentication, eventMapper,
-                ServerCompatibility.unknown(), new RoomVersions(baseUri, transport, codec, authentication)));
+                ServerCompatibility.unknown(), new RoomVersions(baseUri, transport, codec, authentication), false));
     }
 
     RoomManagementImpl(RoomId roomId, RoomContext context) {
@@ -436,6 +436,12 @@ public class RoomManagementImpl implements RoomManagement {
 
     @Override
     public EventId sendState(String stateKey, StateEventContent content) {
+        return sendState(stateKey, content, null);
+    }
+
+    @Override
+    public EventId sendState(String stateKey, StateEventContent content, Instant timestamp) {
+        checkTimestamp(timestamp);
         Objects.requireNonNull(content);
         Objects.requireNonNull(stateKey);
         if (content instanceof JoinRules joinRules) {
@@ -444,7 +450,7 @@ public class RoomManagementImpl implements RoomManagement {
         URI stateUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/rooms/{roomId}/state/{eventType}/{stateKey}", roomId, content.eventType(),
                         stateKey)
-                .build();
+                .queryParam("ts", millis(timestamp)).build();
         String body = serializeEventContent(content);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         Response response = transport.put(stateUri, authHeaders, body);
@@ -468,26 +474,48 @@ public class RoomManagementImpl implements RoomManagement {
 
     @Override
     public EventId sendMessage(String transactionId, RoomMessage content) {
+        return sendMessage(transactionId, content, null);
+    }
+
+    @Override
+    public EventId sendMessage(String transactionId, RoomMessage content, Instant timestamp) {
+        checkTimestamp(timestamp);
         Objects.requireNonNull(content);
-        URI sendUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/send/{eventType}/{txnId}",
-                roomId, content.eventType(), Objects.requireNonNull(transactionId)).build();
-        String body = serializeEventContent(content);
-        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.put(sendUri, authHeaders, body);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), EventIdBody.class).eventId();
-        }
-        throw handler.handleException(response);
+        return send(transactionId, content, timestamp);
     }
 
     @Override
     public EventId sendEvent(String transactionId, EventContent content) {
+        return sendEvent(transactionId, content, null);
+    }
+
+    @Override
+    public EventId sendEvent(String transactionId, EventContent content, Instant timestamp) {
+        checkTimestamp(timestamp);
         Objects.requireNonNull(content);
         if (content instanceof StateEventContent) {
             throw new IllegalArgumentException("State event contents must be sent with sendState");
         }
-        URI sendUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/send/{eventType}/{txnId}",
-                roomId, content.eventType(), Objects.requireNonNull(transactionId)).build();
+        return send(transactionId, content, timestamp);
+    }
+
+    @Override
+    public EventId sendRedaction(String transactionId, Redaction content) {
+        return sendRedaction(transactionId, content, null);
+    }
+
+    @Override
+    public EventId sendRedaction(String transactionId, Redaction content, Instant timestamp) {
+        checkTimestamp(timestamp);
+        Objects.requireNonNull(content);
+        return send(transactionId, content, timestamp);
+    }
+
+    private EventId send(String transactionId, EventContent content, Instant timestamp) {
+        URI sendUri = UriBuilder
+                .fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/send/{eventType}/{txnId}", roomId,
+                        content.eventType(), Objects.requireNonNull(transactionId))
+                .queryParam("ts", millis(timestamp)).build();
         String body = serializeEventContent(content);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         Response response = transport.put(sendUri, authHeaders, body);
@@ -497,18 +525,15 @@ public class RoomManagementImpl implements RoomManagement {
         throw handler.handleException(response);
     }
 
-    @Override
-    public EventId sendRedaction(String transactionId, Redaction content) {
-        Objects.requireNonNull(content);
-        URI sendUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/send/{eventType}/{txnId}",
-                roomId, content.eventType(), Objects.requireNonNull(transactionId)).build();
-        String body = serializeEventContent(content);
-        Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.put(sendUri, authHeaders, body);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), EventIdBody.class).eventId();
+    /** Only an application service may set the time of an event, checked before any request. */
+    private void checkTimestamp(Instant timestamp) {
+        if (timestamp != null && !context.applicationService()) {
+            throw new IllegalStateException("Only an application service can set the timestamp of an event");
         }
-        throw handler.handleException(response);
+    }
+
+    private static Long millis(Instant timestamp) {
+        return timestamp == null ? null : timestamp.toEpochMilli();
     }
 
     @Override

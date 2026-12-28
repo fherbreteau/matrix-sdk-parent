@@ -435,6 +435,24 @@ public interface RoomManagement {
     EventId sendState(String stateKey, StateEventContent content);
 
     /**
+     * Same as {@link #sendState(String, StateEventContent)}, with the time of the event set by an application service
+     * (timestamp massaging).
+     *
+     * @param stateKey  state key for the event
+     * @param content   state-event content to send
+     * @param timestamp time to give to the event, sent with a millisecond precision, or {@code null} to let the
+     *                      homeserver set it
+     * @return the event identifier assigned by the homeserver
+     * @throws IllegalStateException if {@code timestamp} is not {@code null} and the client does not belong to an
+     *                                   application service; no request is sent
+     * @throws MatrixException       if the homeserver rejects the request or the response cannot be decoded
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#put_matrixclientv3roomsroomidstateeventtypestatekey PUT
+     *       /_matrix/client/v3/rooms/{roomId}/state/{eventType}/{stateKey}
+     * @spec https://spec.matrix.org/v1.19/application-service-api/#timestamp-massaging Timestamp massaging
+     */
+    EventId sendState(String stateKey, StateEventContent content, Instant timestamp);
+
+    /**
      * Sends a room message event.
      *
      * @param transactionId transaction identifier used to make retries idempotent
@@ -446,6 +464,24 @@ public interface RoomManagement {
      *       /_matrix/client/v3/rooms/{roomId}/send/{eventType}/{txnId}
      */
     EventId sendMessage(String transactionId, RoomMessage content);
+
+    /**
+     * Same as {@link #sendMessage(String, RoomMessage)}, with the time of the event set by an application service
+     * (timestamp massaging).
+     *
+     * @param transactionId transaction identifier used to make retries idempotent
+     * @param content       event content to send
+     * @param timestamp     time to give to the event, sent with a millisecond precision, or {@code null} to let the
+     *                          homeserver set it
+     * @return the event identifier assigned by the homeserver
+     * @throws IllegalStateException if {@code timestamp} is not {@code null} and the client does not belong to an
+     *                                   application service; no request is sent
+     * @throws MatrixException       if the homeserver rejects the request or the response cannot be decoded
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#put_matrixclientv3roomsroomidsendeventtypetxnid PUT
+     *       /_matrix/client/v3/rooms/{roomId}/send/{eventType}/{txnId}
+     * @spec https://spec.matrix.org/v1.19/application-service-api/#timestamp-massaging Timestamp massaging
+     */
+    EventId sendMessage(String transactionId, RoomMessage content, Instant timestamp);
 
     /**
      * Sends a timeline event of any type to this room, using the type returned by {@link EventContent#eventType()}. The
@@ -469,6 +505,24 @@ public interface RoomManagement {
     EventId sendEvent(String transactionId, EventContent content);
 
     /**
+     * Same as {@link #sendEvent(String, EventContent)}, with the time of the event set by an application service
+     * (timestamp massaging).
+     *
+     * @param transactionId transaction identifier used to make retries idempotent
+     * @param content       event content to send
+     * @param timestamp     time to give to the event, sent with a millisecond precision, or {@code null} to let the
+     *                          homeserver set it
+     * @return the event identifier assigned by the homeserver
+     * @throws IllegalStateException if {@code timestamp} is not {@code null} and the client does not belong to an
+     *                                   application service; no request is sent
+     * @throws MatrixException       if the homeserver rejects the request or the response cannot be decoded
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#put_matrixclientv3roomsroomidsendeventtypetxnid PUT
+     *       /_matrix/client/v3/rooms/{roomId}/send/{eventType}/{txnId}
+     * @spec https://spec.matrix.org/v1.19/application-service-api/#timestamp-massaging Timestamp massaging
+     */
+    EventId sendEvent(String transactionId, EventContent content, Instant timestamp);
+
+    /**
      * Sends a redaction event as a room event.
      *
      * @param transactionId transaction identifier used to make retries idempotent
@@ -480,6 +534,24 @@ public interface RoomManagement {
      *       /_matrix/client/v3/rooms/{roomId}/send/{eventType}/{txnId}
      */
     EventId sendRedaction(String transactionId, Redaction content);
+
+    /**
+     * Same as {@link #sendRedaction(String, Redaction)}, with the time of the event set by an application service
+     * (timestamp massaging).
+     *
+     * @param transactionId transaction identifier used to make retries idempotent
+     * @param content       event content to send
+     * @param timestamp     time to give to the event, sent with a millisecond precision, or {@code null} to let the
+     *                          homeserver set it
+     * @return the event identifier assigned by the homeserver
+     * @throws IllegalStateException if {@code timestamp} is not {@code null} and the client does not belong to an
+     *                                   application service; no request is sent
+     * @throws MatrixException       if the homeserver rejects the request or the response cannot be decoded
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#put_matrixclientv3roomsroomidsendeventtypetxnid PUT
+     *       /_matrix/client/v3/rooms/{roomId}/send/{eventType}/{txnId}
+     * @spec https://spec.matrix.org/v1.19/application-service-api/#timestamp-massaging Timestamp massaging
+     */
+    EventId sendRedaction(String transactionId, Redaction content, Instant timestamp);
 
     /**
      * Redacts an existing event in this room.

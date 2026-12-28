@@ -10,6 +10,10 @@ import io.github.fherbreteau.matrix_client.core.exception.CodecMatrixException;
  * <p>
  * This SPI has no direct Matrix specification counterpart; the JSON format of individual payloads is defined by their
  * respective Matrix endpoints and data models.
+ *
+ * <p>
+ * Implementations must be thread-safe: one instance is used concurrently by all the requests of a client, and by all
+ * the clients of an application service.
  */
 public interface JsonCodec {
 

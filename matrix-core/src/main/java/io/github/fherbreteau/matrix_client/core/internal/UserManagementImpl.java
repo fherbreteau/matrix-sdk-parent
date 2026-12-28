@@ -34,13 +34,20 @@ public class UserManagementImpl implements UserManagement {
     private final JsonCodec codec;
     private final MatrixAuthentication authentication;
     private final ErrorHandler handler;
+    private final boolean applicationService;
 
     public UserManagementImpl(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication) {
+        this(baseUri, transport, codec, authentication, false);
+    }
+
+    UserManagementImpl(URI baseUri, Transport transport, JsonCodec codec, MatrixAuthentication authentication,
+            boolean applicationService) {
         this.baseUri = baseUri;
         this.transport = transport;
         this.codec = codec;
         this.authentication = authentication;
         handler = new ErrorHandler(codec);
+        this.applicationService = applicationService;
     }
 
     @Override
@@ -102,6 +109,7 @@ public class UserManagementImpl implements UserManagement {
 
     @Override
     public void changePassword(AuthenticationData auth, Boolean logoutDevices, String newPassword) {
+        requireAccountManagement();
         URI changeUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/password").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
         ChangePasswordRequest input = new ChangePasswordRequest(auth, logoutDevices, newPassword);
@@ -140,6 +148,7 @@ public class UserManagementImpl implements UserManagement {
     @Override
     public RequestTokenResponse resetPasswordForEmail(String clientSecret, EmailAddress email, String idAccessToken,
             String idServer, URI nextLink, int sendAttempt) {
+        requireAccountManagement();
         URI requestTokenUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/account/password/email/requestToken").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
@@ -156,6 +165,7 @@ public class UserManagementImpl implements UserManagement {
     @Override
     public RequestTokenResponse resetPasswordForMsisdn(String clientSecret, String country, String phoneNumber,
             String idAccessToken, String idServer, URI nextLink, int sendAttempt) {
+        requireAccountManagement();
         URI requestTokenUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/account/password/msisdn/requestToken").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
@@ -171,6 +181,7 @@ public class UserManagementImpl implements UserManagement {
 
     @Override
     public String deactivateAccount(AuthenticationData auth, Boolean erase, String idServer) {
+        requireAccountManagement();
         URI deactivateUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/account/deactivate").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
         DeactivateAccountRequest input = new DeactivateAccountRequest(auth, erase, idServer);
@@ -182,4 +193,10 @@ public class UserManagementImpl implements UserManagement {
         throw handler.handleUIAException(response);
     }
 
+    private void requireAccountManagement() {
+        if (applicationService) {
+            throw new UnsupportedOperationException(
+                    "Account management is not available to application service clients");
+        }
+    }
 }

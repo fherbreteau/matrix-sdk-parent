@@ -117,7 +117,7 @@ final class UriBuilder {
         return URLEncoder.encode(segment, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
-    private static String encodeQueryParamPart(String part) {
+    static String encodeQueryParamPart(String part) {
         return URLEncoder.encode(part, StandardCharsets.UTF_8).replace("+", "%20");
     }
 }

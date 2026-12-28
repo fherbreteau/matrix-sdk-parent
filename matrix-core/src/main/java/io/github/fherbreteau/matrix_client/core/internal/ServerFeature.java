@@ -11,6 +11,7 @@ import io.github.fherbreteau.matrix_client.model.discovery.MatrixVersion;
 enum ServerFeature {
     AUTHENTICATED_MEDIA(MatrixVersion.of(1, 11), Set.of("org.matrix.msc3916.stable")),
     ANIMATED_THUMBNAILS(MatrixVersion.of(1, 11), Set.of()), ADDITIONAL_CREATORS(MatrixVersion.of(1, 16), Set.of()),
+    DEVICE_MASQUERADING(MatrixVersion.of(1, 17), Set.of()),
     CUSTOM_PROFILE_FIELDS(MatrixVersion.of(1, 16), Set.of("uk.tcpip.msc4133.stable")),
     MUTUAL_ROOMS(MatrixVersion.of(1, 19), Set.of("uk.half-shot.msc2666.query_mutual_rooms.stable"));
 

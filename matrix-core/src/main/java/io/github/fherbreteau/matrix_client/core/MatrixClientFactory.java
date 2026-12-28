@@ -6,10 +6,12 @@ import java.util.Objects;
 import java.util.ServiceLoader;
 import java.util.ServiceConfigurationError;
 
+import io.github.fherbreteau.matrix_client.core.appservice.ApplicationService;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthenticationProvider;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.UnsupportedServerMatrixException;
+import io.github.fherbreteau.matrix_client.core.internal.ApplicationServiceImpl;
 import io.github.fherbreteau.matrix_client.core.internal.MatrixClientImpl;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 
@@ -136,13 +138,7 @@ public class MatrixClientFactory {
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientversions GET /_matrix/client/versions
      */
     public MatrixClient build() {
-        if (jsonCodec == null) {
-            jsonCodec = loadCodecFromServices();
-        }
-        if (transport == null) {
-            transport = loadTransportFromServices();
-            ownsTransport = true;
-        }
+        loadImplementations();
         if (authenticator == null) {
             IllegalStateException failure = new IllegalStateException("MatrixAuthenticatorProvider is required");
             closeOwnedTransportOnFailure(failure);
@@ -153,6 +149,49 @@ public class MatrixClientFactory {
         } catch (Exception failure) {
             closeOwnedTransportOnFailure(failure);
             throw failure;
+        }
+    }
+
+    /**
+     * Builds an application service authenticated with its {@code as_token}, loading a JSON codec and HTTP transport as
+     * {@link #build()} does. Discovery, when enabled, runs once for all the clients of the application service.
+     * {@code GET /_matrix/client/versions} is sent without authentication and then with the token. A failure of the
+     * second request is only logged and the first answer is kept, so an invalid token is not detected here.
+     *
+     * @param asToken the {@code as_token} of the registration
+     * @return the application service
+     * @throws IllegalArgumentException         if {@code asToken} is {@code null} or blank
+     * @throws UnsupportedServerMatrixException if the homeserver advertises no specification version v1.10 or later
+     * @throws MatrixException                  if the server versions cannot be read
+     * @throws IllegalStateException            if an authenticator is configured, or if automatic discovery finds zero
+     *                                              or multiple implementations of an SPI
+     * @throws ServiceConfigurationError        if an SPI provider cannot be loaded
+     * @spec https://spec.matrix.org/v1.19/application-service-api/#identity-assertion Identity assertion
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientversions GET /_matrix/client/versions
+     */
+    public ApplicationService applicationService(String asToken) {
+        if (asToken == null || asToken.isBlank()) {
+            throw new IllegalArgumentException("asToken is required");
+        }
+        if (authenticator != null) {
+            throw new IllegalStateException("An application service authenticates with its as_token only");
+        }
+        loadImplementations();
+        try {
+            return new ApplicationServiceImpl(baseUrl, discover, jsonCodec, transport, asToken, ownsTransport);
+        } catch (Exception failure) {
+            closeOwnedTransportOnFailure(failure);
+            throw failure;
+        }
+    }
+
+    private void loadImplementations() {
+        if (jsonCodec == null) {
+            jsonCodec = loadCodecFromServices();
+        }
+        if (transport == null) {
+            transport = loadTransportFromServices();
+            ownsTransport = true;
         }
     }
 

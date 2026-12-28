@@ -18,6 +18,8 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🚀 Features
 
+- **Application service mode**: `MatrixClientFactory#applicationService` acts for several virtual users over one connection, with user registration, ping, room directory publication and event timestamps; `RoomManagement` gains timestamped send methods, and `JsonCodec` and `Transport` implementations must be thread-safe
+
 - **Compatibility**: Older servers are supported with the `/_matrix/media/v3` fallback and `server_name` on join and knock, and newer or unknown elements are logged
 - **Rooms**: Operations that the version of a room does not support (knocking, join rules, additional creators) are refused with `RoomUpgradeRequiredMatrixException`, which gives the room, version and feature
 - **Rooms**: `RoomManagement.sendEvent` sends a timeline event of any type, including custom and unregistered ones

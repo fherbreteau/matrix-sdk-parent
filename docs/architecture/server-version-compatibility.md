@@ -2,7 +2,7 @@
 
 How the SDK behaves when the homeserver implements an older version of the Matrix specification than the one the SDK is written against (v1.19).
 
-Status: **accepted**, implemented, except for the application service clients ([decision 2](#2-version-detection-after-discovery-and-after-each-login)). See [Decisions](#decisions). A few details remain open (see [Remaining open points](#remaining-open-points)) and must be settled before the public API is frozen (see [Why before the API freeze](#why-before-the-api-freeze)).
+Status: **accepted**, implemented, except for the versions of an application service virtual user ([decision 2](#2-version-detection-after-discovery-and-after-each-login)). See [Decisions](#decisions). A few details remain open (see [Remaining open points](#remaining-open-points)) and must be settled before the public API is frozen (see [Why before the API freeze](#why-before-the-api-freeze)).
 
 Sources: [Specification Versions](https://spec.matrix.org/v1.19/#specification-versions), [Deprecation policy](https://spec.matrix.org/v1.19/#deprecation-policy), [`GET /_matrix/client/versions`](https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientversions), [Common error codes](https://spec.matrix.org/v1.19/client-server-api/#common-error-codes), changelogs v1.1 to v1.19.
 

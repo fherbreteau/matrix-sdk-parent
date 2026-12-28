@@ -7,7 +7,7 @@ The SDK MUST allow an application-service owner to create clients for the sender
 
 #### Scenario: Application creates clients for concurrent virtual users
 - **WHEN** an application service creates clients for multiple users and uses them concurrently
-- **THEN** each request carries only its client's identity while sharing the configured transport, codec, discovery, and retry infrastructure
+- **THEN** each request carries only its client's identity while sharing the configured transport, codec, and discovery infrastructure
 
 #### Scenario: Application creates a virtual-user client
 - **WHEN** the application requests a client for a user and optional device
@@ -27,3 +27,7 @@ The SDK MUST apply application-service identity, registration, ping, directory, 
 #### Scenario: Application service publishes its room directory
 - **WHEN** the application service publishes a room with a visibility
 - **THEN** the SDK sends the application-service directory endpoint using the configured application-service token
+
+#### Scenario: Application-service client asks for mutual rooms
+- **WHEN** an application-service client, sender or virtual user, asks for the rooms shared with another user
+- **THEN** the SDK rejects the call locally before sending a request, because the endpoint uses the `user_id` query parameter of identity assertion for the other user

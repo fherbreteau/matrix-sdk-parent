@@ -17,6 +17,11 @@ import io.github.fherbreteau.matrix_client.core.exception.TransportMatrixExcepti
  * Body contract: {@link Response#binaryBody()} is {@code null} only when the status forbids a body, and empty for a
  * zero-length body; {@link Response#body()} follows {@link ResponseBodies#text(String, byte[])}. Buffered methods hold
  * the whole body in memory: use the streaming methods, when supported, for large bodies.
+ *
+ * <p>
+ * Implementations must be thread-safe: one instance receives concurrent requests from a client, and from all the
+ * clients of an application service, and each response must answer its own request. Implementations must not carry
+ * state, such as credentials, from one request to another.
  */
 public interface Transport extends AutoCloseable {
 
