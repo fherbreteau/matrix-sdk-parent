@@ -43,6 +43,7 @@ import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.model.account.RegisterRequest;
 import io.github.fherbreteau.matrix_client.model.account.RegisterResponse;
 import io.github.fherbreteau.matrix_client.model.account.WhoAmIResponse;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
@@ -222,7 +223,7 @@ class ApplicationServiceImplTest {
 
         assertRequest("POST https://hs.example.org/_matrix/client/v3/register");
         assertThat(codec.serialized).containsExactly(
-                Map.of("type", "m.login.application_service", "username", "_irc_alice", "inhibit_login", true));
+                new RegisterRequest(null, null, true, null, null, null, "m.login.application_service", "_irc_alice"));
     }
 
     @Test

@@ -42,6 +42,7 @@ import io.github.fherbreteau.matrix_client.model.e2ee.SignedKey;
 import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
 import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
 import io.github.fherbreteau.matrix_client.model.push.PushValue;
+import io.github.fherbreteau.matrix_client.model.push.SetPusherRequest;
 import io.github.fherbreteau.matrix_client.model.sync.SyncResponse;
 
 /** Shared, dependency-free conversion between Matrix model values and neutral JSON-compatible Java values. */
@@ -49,6 +50,11 @@ public final class ModelJsonMapper {
     private static final String BASE_URL = "baseUrl";
     private static final String NAMESPACE = "m.";
     private static final String MODEL_PACKAGE = "io.github.fherbreteau.matrix_client.model";
+    // Request and response bodies too small to be part of the model
+    private static final String CORE_MODEL_PACKAGE = "io.github.fherbreteau.matrix_client.core.internal.model";
+    // Components that the specification requires even when null: a null kind deletes the pusher
+    private static final Map<Class<?>, Set<String>> REQUIRED_NULLABLE_COMPONENTS = Map.of(SetPusherRequest.class,
+            Set.of("kind"));
     // Components of the model that stand for an "m." key without starting with "m"
     private static final Map<Class<?>, Set<String>> UNPREFIXED_NAMESPACED_COMPONENTS = Map.of(
             CapabilitiesResponse.Capabilities.class,
@@ -141,11 +147,14 @@ public final class ModelJsonMapper {
 
     /**
      * Converts a supported model value to null, a JSON scalar, an insertion-ordered map, or a list. Record component
-     * names are mapped to Matrix wire names and {@code otherProperties}/{@code other} are flattened. An {@link Instant}
-     * inside a record is written as milliseconds since the Unix epoch, the unit of Matrix timestamps; outside a record
-     * it has no declared unit and is written as an ISO-8601 string. Map keys may be strings, identifiers,
-     * {@link KeyId}s or enums with a wire value. An unsigned {@link Key} is written as a string and a {@link SignedKey}
-     * as an object, and an {@link UnknownEventContent} is written as its raw content.
+     * names are mapped to Matrix wire names and {@code otherProperties}/{@code other} are flattened. An unset component
+     * of an SDK record is left out, unless the specification requires it; records defined by applications, maps and
+     * lists keep their {@code null} values. {@link PushValue.NullValue} and
+     * {@link IdentityServer.BaseUrl.NoIdentityServer} are written as {@code null}. An {@link Instant} inside a record
+     * is written as milliseconds since the Unix epoch, the unit of Matrix timestamps; outside a record it has no
+     * declared unit and is written as an ISO-8601 string. Map keys may be strings, identifiers, {@link KeyId}s or enums
+     * with a wire value. An unsigned {@link Key} is written as a string and a {@link SignedKey} as an object, and an
+     * {@link UnknownEventContent} is written as its raw content.
      *
      * @param value value to convert
      * @return a neutral JSON-compatible value
@@ -173,6 +182,9 @@ public final class ModelJsonMapper {
         }
         if (value instanceof Enum<?>) {
             throw new IllegalArgumentException("Enum declares no wire value: " + value.getClass().getName());
+        }
+        if (value instanceof PushValue.NullValue || value instanceof IdentityServer.BaseUrl.NoIdentityServer) {
+            return null;
         }
         if (value instanceof Key key) {
             return toJsonOneTimeKey(key);
@@ -305,7 +317,7 @@ public final class ModelJsonMapper {
                     }
                 } else {
                     String wireName = wireName(value.getClass(), component.getName());
-                    if (!isAbsentNamespacedValue(value.getClass(), wireName, componentValue)) {
+                    if (!isOmitted(value.getClass(), component.getName(), wireName, componentValue)) {
                         properties.put(wireName, toJsonValue(componentValue, true));
                     }
                 }
@@ -905,10 +917,18 @@ public final class ModelJsonMapper {
         return isModelRecord(recordType) && wireName.startsWith(NAMESPACE);
     }
 
-    // The message records turn an absent m.new_content into an empty map
-    private static boolean isAbsentNamespacedValue(Class<?> recordType, String wireName, Object value) {
-        return isNamespaced(recordType, wireName) && (value == null
-                || wireName.equals("m.new_content") && value instanceof Map<?, ?> map && map.isEmpty());
+    private static boolean isOmitted(Class<?> recordType, String name, String wireName, Object value) {
+        if (value == null) {
+            return isSdkRecord(recordType)
+                    && !REQUIRED_NULLABLE_COMPONENTS.getOrDefault(recordType, Set.of()).contains(name);
+        }
+        // The message records turn an absent m.new_content into an empty map
+        return isNamespaced(recordType, wireName) && wireName.equals("m.new_content") && value instanceof Map<?, ?> map
+                && map.isEmpty();
+    }
+
+    private static boolean isSdkRecord(Class<?> recordType) {
+        return isModelRecord(recordType) || recordType.getPackageName().equals(CORE_MODEL_PACKAGE);
     }
 
     /**

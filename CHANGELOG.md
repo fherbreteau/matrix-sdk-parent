@@ -36,6 +36,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🐛 Bug Fixes
 
+- **JSON codecs**: Unset fields of requests and event contents are now omitted instead of written as `null`, which homeservers rejected on room creation and registration, and explicit `null` values are no longer written as `{}`
 - **JSON codecs**: Components standing for `m.` keys (mentions, relations, new content, topic, time zone, capabilities, room summary…) are now read and written under their specified names, and omitted when absent
 - **JSON codecs**: Identifier, key identifier and algorithm map keys, unsigned and signed one-time keys and unknown event contents are now written and read in their Matrix form, which makes key upload, query and claim, signature upload and to-device sending usable, and typed event contents keyed by key identifiers (such as `m.key.verification.mac`) are no longer returned as unknown
 - **Test utilities**: The `synapse-integration` Maven profile runs the Synapse integration tests again instead of silently skipping them
