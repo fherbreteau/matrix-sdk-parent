@@ -24,6 +24,8 @@ import io.github.fherbreteau.matrix_client.core.appservice.ApplicationService;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.http.jdk.JdkHttpTransport;
 import io.github.fherbreteau.matrix_client.jackson2.Jackson2JsonCodec;
+import io.github.fherbreteau.matrix_client.model.account.RegisterRequest;
+import io.github.fherbreteau.matrix_client.model.account.RegisterResponse;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.RoomId;
@@ -51,6 +53,19 @@ class ApplicationServiceSynapseIntegrationTest {
                     .isEqualTo("@_irc_bot:localhost");
             assertThat(client.userDataManagement().whoAmI().userId()).isEqualTo(user);
             assertThat(client.syncClient().syncImmediate(null, null, null, null, null).nextBatch()).isNotBlank();
+        }
+    }
+
+    @Test
+    void registersAUserThroughTheClientApi(MatrixServer server) {
+        try (ApplicationService appService = applicationService(server)) {
+            String localpart = localpart();
+            RegisterRequest request = new RegisterRequest(null, null, true, null, null, null,
+                    "m.login.application_service", localpart);
+
+            RegisterResponse response = appService.senderClient().userManagement().registerUser(request);
+
+            assertThat(response.userId().value()).isEqualTo("@" + localpart + ":localhost");
         }
     }
 

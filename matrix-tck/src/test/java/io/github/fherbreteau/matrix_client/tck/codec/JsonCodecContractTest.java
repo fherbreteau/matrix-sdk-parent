@@ -5,6 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.util.Set;
+import java.util.Arrays;
+import io.github.fherbreteau.matrix_client.core.internal.model.AuthBody;
+import io.github.fherbreteau.matrix_client.model.account.RegisterRequest;
+import io.github.fherbreteau.matrix_client.model.events.account.IdentityServer;
+import io.github.fherbreteau.matrix_client.model.push.SetPusherRequest;
+import io.github.fherbreteau.matrix_client.model.room.CreateRoomRequest;
 import java.util.HashMap;
 import java.time.Instant;
 import java.math.BigDecimal;
@@ -243,8 +249,56 @@ public abstract class JsonCodecContractTest {
         RequestTokenResponse response = new RequestTokenResponse("session", null);
         String json = codec().serialize(response);
 
-        assertThat(json).isEqualTo("{\"sid\":\"session\",\"submit_url\":null}");
+        assertThat(json).isEqualTo("{\"sid\":\"session\"}");
         assertThat(codec().deserialize(json, RequestTokenResponse.class)).isEqualTo(response);
+    }
+
+    @Test
+    void omitsUnsetComponentsOfRequestBodies() {
+        RegisterRequest register = new RegisterRequest(null, null, true, null, null, null,
+                "m.login.application_service", "alice");
+        CreateRoomRequest createRoom = new CreateRoomRequest(null, null, null, null, null, "room", null, null, null,
+                null, null, null);
+
+        assertThat(codec().serialize(register))
+                .isEqualTo("{\"inhibit_login\":true,\"type\":\"m.login.application_service\",\"username\":\"alice\"}");
+        assertThat(codec().serialize(createRoom, JsonSerializationMode.CANONICAL_JSON))
+                .isEqualTo("{\"name\":\"room\"}");
+        assertThat(codec().serialize(new AuthBody(new AuthenticationData("m.login.dummy", null, null))))
+                .isEqualTo("{\"auth\":{\"type\":\"m.login.dummy\"}}");
+    }
+
+    @Test
+    void writesTheNullKindThatDeletesAPusher() {
+        SetPusherRequest request = new SetPusherRequest("key", null, "app", null, null, null, null, null, null);
+
+        assertThat(codec().serialize(request)).isEqualTo("{\"app_id\":\"app\",\"kind\":null,\"pushkey\":\"key\"}");
+    }
+
+    @Test
+    void writesExplicitNullValuesAsNull() {
+        IdentityServer none = new IdentityServer(new IdentityServer.BaseUrl.NoIdentityServer(), null);
+        PushCondition condition = new PushCondition("event_property_is", "content.key", null, null,
+                new PushValue.NullValue());
+
+        assertThat(codec().serialize(none)).isEqualTo("{\"base_url\":null}");
+        assertThat(codec().serialize(new IdentityServer(null, null))).isEqualTo("{}");
+        assertThat(codec().serialize(condition))
+                .isEqualTo("{\"key\":\"content.key\",\"kind\":\"event_property_is\",\"value\":null}");
+    }
+
+    @Test
+    void keepsNullMapEntriesListElementsAndApplicationComponents() {
+        Map<String, Object> content = new LinkedHashMap<>();
+        content.put("entry", null);
+        content.put("list", Arrays.asList(1, null));
+
+        assertThat(codec().serialize(new AuthenticationData(null, null, content)))
+                .isEqualTo("{\"entry\":null,\"list\":[1,null]}");
+        assertThat(codec().serialize(new ApplicationRecord(null))).isEqualTo("{\"some_value\":null}");
+    }
+
+    private record ApplicationRecord(String someValue) {
     }
 
     @Test

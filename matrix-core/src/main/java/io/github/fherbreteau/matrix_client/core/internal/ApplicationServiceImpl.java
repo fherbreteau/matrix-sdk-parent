@@ -17,6 +17,7 @@ import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.UserId;
+import io.github.fherbreteau.matrix_client.model.account.RegisterRequest;
 import io.github.fherbreteau.matrix_client.model.account.RegisterResponse;
 import io.github.fherbreteau.matrix_client.model.room.Visibility;
 
@@ -70,8 +71,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     public UserId registerUser(String localpart) {
         requireNonNull(localpart);
         URI uri = UriBuilder.fromBase(context.baseUri()).path("/_matrix/client/v3/register").build();
-        // Not a RegisterRequest: the codecs write its unset fields as null, which homeservers reject.
-        String body = codec.serialize(Map.of("type", LOGIN_TYPE, "username", localpart, "inhibit_login", Boolean.TRUE));
+        String body = codec.serialize(new RegisterRequest(null, null, true, null, null, null, LOGIN_TYPE, localpart));
         Response response = transport.post(uri, headers, body);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), RegisterResponse.class).userId();

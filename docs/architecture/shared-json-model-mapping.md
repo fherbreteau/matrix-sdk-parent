@@ -110,9 +110,23 @@ The implementation is complete for all four providers when these checks pass and
 - a component named `m` followed by an upper case letter stands for an `m.` key (`mRelatesTo` is `m.relates_to`);
 - the components of the server capabilities and of the room summary, which lack the prefix, are listed per record type;
 - an `m.` key has no other spelling on reading;
-- an absent `m.` component, and an empty `m.new_content`, are omitted when writing.
+- an empty `m.new_content` is omitted when writing.
 
-Records defined by applications keep the plain camel case to snake case conversion and write `null` components.
+Records defined by applications keep the plain camel case to snake case conversion.
+
+## Unset components
+
+Homeservers reject some fields sent as `null`, so an unset component is not written:
+
+| Value | Written |
+|---|---|
+| `null` component of an SDK record (`matrix-model`, `core.internal.model`), at any depth | omitted |
+| `SetPusherRequest.kind` (a `null` kind deletes the pusher) | `null` |
+| `IdentityServer.BaseUrl.NoIdentityServer`, `PushValue.NullValue` | `null` |
+| map entry (raw event content, `otherProperties`) or list element | `null` |
+| `null` component of a record defined by an application | `null` |
+
+A component that the specification requires even when `null` must be added to `REQUIRED_NULLABLE_COMPONENTS` in `ModelJsonMapper`.
 
 ## Decision: no direct typed decoding
 
