@@ -18,6 +18,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🚀 Features
 
+- **Snapshots**: Each successful build of `main` publishes its snapshot, with source and Javadoc jars, to the GitHub Packages Maven registry
 - **Application service mode**: `MatrixClientFactory#applicationService` acts for several virtual users over one connection, with user registration, ping, room directory publication and event timestamps; `RoomManagement` gains timestamped send methods, and `JsonCodec` and `Transport` implementations must be thread-safe
 
 - **Compatibility**: Older servers are supported with the `/_matrix/media/v3` fallback and `server_name` on join and knock, and newer or unknown elements are logged

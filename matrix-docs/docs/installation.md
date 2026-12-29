@@ -1,8 +1,9 @@
 # Installation
 
 !!! warning "Pre-release"
-    The SDK is not currently published to Maven Central. Its Maven coordinates below are available only after building
-    the source repository and installing the artifacts into your local Maven repository.
+    The SDK is not currently published to Maven Central. Its Maven coordinates below are available from the
+    [snapshot repository on GitHub Packages](#use-the-published-snapshots), or after building the source repository and
+    installing the artifacts into your local Maven repository.
 
 ## Requirements
 
@@ -18,11 +19,46 @@ Clone the repository, then run this command from its root:
 ./mvnw -B -ntp install
 ```
 
-This builds and installs the reactor modules (including `matrix-docs`) into the local Maven repository. The project version is currently `1.0.0-SNAPSHOT`; that snapshot is not available from Maven Central or another configured remote by default.
+This builds and installs the reactor modules (including `matrix-docs`) into the local Maven repository. The project version is currently `1.0.0-SNAPSHOT`. Maven does not find that snapshot on Maven Central: build it as above, or [use the published snapshots](#use-the-published-snapshots).
+
+## Use the published snapshots
+
+Each successful build of `main` publishes its snapshot, with the source and Javadoc jars, to the GitHub Packages Maven registry of the project. GitHub Packages requires authentication even for a public repository: create a [personal access token (classic)](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-apache-maven-registry) with the `read:packages` scope, and declare it in `~/.m2/settings.xml`:
+
+```xml
+<settings>
+  <servers>
+    <server>
+      <id>github</id>
+      <username>YOUR_GITHUB_LOGIN</username>
+      <password>YOUR_TOKEN</password>
+    </server>
+  </servers>
+</settings>
+```
+
+Then add the repository, with the same `id`, to the `pom.xml` of your application:
+
+```xml
+<repositories>
+  <repository>
+    <id>github</id>
+    <url>https://maven.pkg.github.com/fherbreteau/matrix-sdk-parent</url>
+    <releases>
+      <enabled>false</enabled>
+    </releases>
+    <snapshots>
+      <enabled>true</enabled>
+    </snapshots>
+  </repository>
+</repositories>
+```
+
+A snapshot changes with each build and gives no stability guarantee.
 
 ## Add the runtime modules
 
-For an application in the same local Maven environment, add `matrix-core` and one implemented provider of each SPI. The currently implemented pair is the JDK HTTP transport and Jackson 2 JSON codec:
+Add `matrix-core` and one implemented provider of each SPI. The currently implemented pair is the JDK HTTP transport and Jackson 2 JSON codec:
 
 ```xml
 <dependency>
