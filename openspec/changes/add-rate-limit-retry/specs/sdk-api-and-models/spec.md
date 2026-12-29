@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Applications can opt into retrying rate-limited requests
-The SDK SHALL retry a request answered with HTTP 429 when the application configured a retry policy, after the delay given by the server, and SHALL NOT retry when no policy is configured.
+For a call the application makes directly, the SDK SHALL retry a request answered with HTTP 429 when the application configured a retry policy, after the delay given by the server, and SHALL NOT retry when no policy is configured. Components that resend on their own, such as a sync loop or a send queue, follow their own rules and MUST NOT be retried by the policy as well.
 
 #### Scenario: Policy is configured
 - **WHEN** the server answers 429 with a delay and then succeeds

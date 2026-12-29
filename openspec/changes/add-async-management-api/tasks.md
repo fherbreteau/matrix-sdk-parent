@@ -10,7 +10,7 @@
 - [ ] 2.1 Add the variants for user, user data, account, device and profile operations; verify per-operation tests.
 - [ ] 2.2 Add the variants for room, space, search, directory and push operations, including room-version checks without blocking; verify per-operation tests.
 - [ ] 2.3 Add the variants for encryption, media, presence, third party, admin, VoIP, client and application service operations; verify per-operation tests.
-- [ ] 2.4 Add a test that fails when a blocking operation has no asynchronous variant; verify it passes.
+- [ ] 2.4 Add a test that fails when a blocking operation with one result has no asynchronous variant, including operations added by other changes; verify it passes.
 
 ## 3. Documentation
 

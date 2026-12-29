@@ -9,6 +9,10 @@ The SDK SHALL offer a queue that sends the events of a room in submission order,
 - **WHEN** a send fails to reach the server or is rate limited
 - **THEN** it is sent again with the same transaction identifier before any later event of the room
 
+#### Scenario: A retry policy is also configured
+- **WHEN** a queued event is rate limited on a client with a retry policy
+- **THEN** only the queue sends it again
+
 #### Scenario: Permanent failure
 - **WHEN** the server refuses an event
 - **THEN** its future fails and the next event is sent

@@ -22,4 +22,5 @@ None.
 ## Impact
 
 - `matrix-tck`; transport fixes if a new test fails.
-- Integration coverage against a homeserver is left to the change `client-server-integration-tests` (pull request 89).
+- Implement after `fix-apache5-async-cancellation`: without it, the new cancellation case can fail intermittently on Apache.
+- Integration coverage against a homeserver is left to the change `client-server-integration-tests`.

@@ -24,6 +24,10 @@ The loop MUST retry communication failures, server errors and rate limiting with
 - **WHEN** a sync request fails to reach the server
 - **THEN** the loop waits and retries with the same `since`
 
+#### Scenario: A retry policy is also configured
+- **WHEN** a sync request of the loop is rate limited on a client with a retry policy
+- **THEN** only the loop sends it again
+
 #### Scenario: Token is rejected
 - **WHEN** the server answers 401 and no refresh is possible
 - **THEN** the loop stops and reports the error

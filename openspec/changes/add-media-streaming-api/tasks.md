@@ -10,6 +10,7 @@
 - [ ] 2.1 Add the streaming download and thumbnail methods with `timeout_ms` and the deprecated-endpoint fallback; verify redirect, error-body and fallback tests.
 - [ ] 2.2 Add the streaming upload for both the direct and the two-step form; verify the stream is read once and not closed.
 - [ ] 2.3 Add a Synapse round-trip test with a large file; verify it passes with the `synapse-integration` profile.
+- [ ] 2.4 If `add-async-management-api` is already implemented, add the asynchronous variants of the new operations; verify its completeness test passes.
 
 ## 3. Documentation
 

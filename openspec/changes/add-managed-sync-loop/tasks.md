@@ -10,6 +10,7 @@
 - [ ] 2.2 Implement backoff with jitter, rate-limit delays and terminal errors; verify each with a controllable delay source, without real sleeps.
 - [ ] 2.3 Implement shutdown from the handle and from `MatrixClient.close()`; verify the in-flight request is cancelled and no listener call follows.
 - [ ] 2.4 Make each transport time out later than the requested long poll; verify with a long-poll contract test for every transport.
+- [ ] 2.5 Keep the requests of the loop out of the client retry policy; verify that a 429 with a policy configured leads to one resend.
 
 ## 3. Integration
 

@@ -8,5 +8,6 @@
 ## 2. Verification
 
 - [ ] 2.1 Cover device deletion, password change, account deactivation, registration, third-party addition and cross-signing upload; verify one test each.
-- [ ] 2.2 Add a Synapse test deleting a device with a password stage; verify it passes with the `synapse-integration` profile.
+- [ ] 2.2 Cover device deletion with a password stage against Synapse through the flow, reusing the device test of `client-server-integration-tests` (its task 4.3) if it exists; verify it passes with the `synapse-integration` profile.
 - [ ] 2.3 Update `matrix-docs/docs/guide/authentication.md`, `sync-async-endpoints.md` and CHANGELOG; verify `./mvnw clean verify` passes.
+- [ ] 2.4 Once the endpoint inventory of `client-server-integration-tests` exists, record the fallback endpoint in it, as tested or with a reason; verify the default build passes.

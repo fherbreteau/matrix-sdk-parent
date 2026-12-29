@@ -6,7 +6,7 @@ The project constraints ask for a synchronous and an asynchronous mode. Only `/s
 
 ## What Changes
 
-- Add an asynchronous view of the client, mirroring the management operations with `CompletableFuture` results.
+- Add an asynchronous view of the client, mirroring the management operations that complete with one result, as `CompletableFuture`.
 - Build it on `Transport.executeAsync`, so that cancellation reaches the request.
 - Keep the blocking API as the default, unchanged.
 

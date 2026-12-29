@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: The SDK targets homeservers implementing Matrix Client-Server API v1.10 or later
-The SDK MUST target homeservers implementing v1.10 or later, with v1.19 as the current reference, and MUST refuse to build a client or an application service for a homeserver that advertises no such version. A virtual user client MUST use the versions read with that user's identity on first need; other application service clients use those read at creation.
+The SDK MUST target homeservers implementing v1.10 or later, with v1.19 as the current reference, and MUST refuse to build a client or an application service for a homeserver that advertises no such version. A virtual user client MUST use the versions read with that user's identity on first need; the sender client uses those read at creation.
 
 #### Scenario: Application connects to a supported homeserver
 - **WHEN** the homeserver advertises Matrix Client-Server API v1.10 or later

@@ -30,6 +30,10 @@ It covers every endpoint without touching the management implementations. Altern
 
 A rate-limited request was not processed, so sending it again is safe for every method.
 
+### Direct calls only
+
+The sync loop and the send queue always resend after 429, with or without a policy. Their requests bypass the retry decorator, so that two layers never retry the same request. They reuse the delay computation.
+
 ### Compatibility
 
 - Breaks existing code: No: only new types and methods.

@@ -14,7 +14,7 @@ Management implementations build a request, call `Transport.execute` and map the
 **Non-Goals:**
 
 - Reactive types.
-- Flows covered by other changes: sync loop, send queue, interactive authentication.
+- Page streams, authentication flows, the send queue and the sync loop, covered by other changes.
 
 ## Decisions
 

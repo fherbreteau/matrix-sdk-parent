@@ -6,3 +6,4 @@
 - [ ] 1.2 Build the returned client on the shared context with refresh support and versions reread after login; verify tests.
 - [ ] 1.3 Add a Synapse application service test; verify it passes with the `synapse-integration` profile.
 - [ ] 1.4 Update `application-service-mode.md`, the guide, AGENTS.md known gaps and CHANGELOG; verify `./mvnw clean verify` passes.
+- [ ] 1.5 If `add-async-management-api` is already implemented, add the asynchronous variants of the new operations; verify its completeness test passes.
