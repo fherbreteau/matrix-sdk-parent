@@ -8,5 +8,5 @@
 
 ## 2. Traceability
 
-- [ ] 2.1 Add the requirement-to-test table for `http-transports` and `json-codecs` to the TCK documentation and fill any gap found; verify every requirement has a row.
+- [ ] 2.1 Add the requirement-to-test table for `http-transports` and `json-codecs` to the TCK documentation and fill any gap found, recording the Apache scenario for cancellation during connection as covered by the provider-specific `Apache5CancellationTest`; verify every requirement has a row.
 - [ ] 2.2 Add a CHANGELOG line; verify `./mvnw clean verify` passes.
