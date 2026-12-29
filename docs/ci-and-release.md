@@ -8,6 +8,7 @@ How the GitHub Actions workflows build, check, document and release the project,
 |---|---|---|---|
 | Build | [`build.yml`](../.github/workflows/build.yml) | push and pull request on `main`; called by *Release* | `./mvnw verify` on JDK 21 and 25 (formatting check, compilation, tests, JaCoCo coverage); Javadoc check on JDK 21; SonarCloud analysis (job `quality`) |
 | Security Scanning | [`security.yml`](../.github/workflows/security.yml) | push and pull request on `main`; every Monday | CodeQL analysis of the Java code; Trivy scan of the dependencies (`CRITICAL` and `HIGH`). Results in the **Security** tab (public repository only, see [below](#while-the-repository-is-private)); they do not fail the build |
+| Publish Snapshot | [`snapshot.yml`](../.github/workflows/snapshot.yml) | after a successful *Build* of a push to `main` | Deploys the snapshot of the built commit, with source and Javadoc jars (`-Psnapshot`), to [GitHub Packages](#snapshots) |
 | GitHub Pages | [`pages.yml`](../.github/workflows/pages.yml) | push on `main` touching the site; after a successful *Release*; manual | Builds the MkDocs site of [`matrix-docs`](../matrix-docs/README.md) (`mkdocs build --strict`), adds the Javadoc of the latest release of `matrix-core` and `matrix-model` under `/apidocs/latest/`, deploys to <https://fherbreteau.github.io/matrix-sdk-parent/> |
 | Prepare Release | [`prepare-release.yml`](../.github/workflows/prepare-release.yml) | manual, with the version | Updates `CHANGELOG.md`, the Maven snippet of the site and the project version, commits on `main`, pushes the `vX.Y.Z` tag, then moves `main` to the next development version |
 | Release | [`release.yml`](../.github/workflows/release.yml) | push of a `v*.*.*` tag; manual, with the tag | Runs *Build* on the tag, publishes to Maven Central (`-Prelease`), creates the GitHub release with the jars and generated notes |
@@ -48,6 +49,12 @@ For code or behavior changes, create and validate a complete OpenSpec plan befor
 4. **GitHub Pages** redeploys the site with the Javadoc of the new release.
 
 Published artifacts: `matrix-sdk-parent` (POM), `matrix-model`, `matrix-core`, the HTTP transports (`matrix-http-*`) and the JSON codecs (`matrix-json-*`). The internal test modules `matrix-test` and `matrix-tck` are listed in `excludeArtifacts` of the `release` profile of the [parent POM](../pom.xml) and are not published. The GitHub release only attaches the jars of `matrix-model` and `matrix-core`.
+
+## Snapshots
+
+*Publish Snapshot* deploys to the GitHub Packages Maven registry of the repository (`https://maven.pkg.github.com/fherbreteau/matrix-sdk-parent`), with the workflow `GITHUB_TOKEN`: no secret or setup is needed. It publishes the same modules as a release, and nothing when the version of the built commit is not a `-SNAPSHOT` (the release commit of *Prepare Release*). The repository is given on the command line, so it has no effect on the publication to Maven Central.
+
+Re-running an old *Build* of `main` publishes its commit again, which stays the latest snapshot until the next push. See [Use the published snapshots](../matrix-docs/docs/installation.md#use-the-published-snapshots) to consume them.
 
 ## One-time setup
 

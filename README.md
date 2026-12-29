@@ -89,6 +89,8 @@ Pick one JSON codec **and** one HTTP transport:
 </dependency>
 ```
 
+Snapshots of `main` are published to GitHub Packages, which requires a token even to download: see [Use the published snapshots](matrix-docs/docs/installation.md#use-the-published-snapshots).
+
 ### Usage
 
 ```java

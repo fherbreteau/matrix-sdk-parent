@@ -1,0 +1,70 @@
+name: Publish Snapshot
+
+# Separate from build.yml: publishing needs packages: write, which every caller of
+# that reusable workflow (release.yml) would have to grant.
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-snapshot
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to GitHub Packages
+    # Only a successful build of a push to main of this repository: the branches
+    # filter alone also matches a pull request from a fork branch named main.
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout the built commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+          server-id: github
+          server-username-env-var: GITHUB_ACTOR
+          server-password-env-var: GITHUB_TOKEN
+
+      - name: Read the project version
+        id: version
+        # The Prepare Release workflow briefly puts a release version on main,
+        # which must only be published by the Release workflow.
+        run: |
+          VERSION=$(./mvnw -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          if [[ "$VERSION" == *-SNAPSHOT ]]; then
+            echo "snapshot=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$VERSION is not a snapshot version, nothing to publish"
+          fi
+
+      - name: Publish the snapshot
+        if: steps.version.outputs.snapshot == 'true'
+        # The tests ran in the Build workflow, on the same commit.
+        run: >-
+          ./mvnw -B -ntp deploy -Psnapshot -DskipTests
+          -pl '!matrix-test,!matrix-tck'
+          -DaltDeploymentRepository="github::https://maven.pkg.github.com/$GITHUB_REPOSITORY"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
