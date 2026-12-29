@@ -1,18 +1,18 @@
 # JDK HTTP transport implementation plan
 
 Status: implemented in `matrix-http-jdk`
-Scope: JDK `HttpClient` implementation of `HttpTransport`
+Scope: JDK `HttpClient` implementation of `Transport`
 
 ## Goal
 
-Implement the JDK-backed `HttpTransport` SPI in the existing `matrix-http-jdk` Maven module.
+Implement the JDK-backed `Transport` SPI in the existing `matrix-http-jdk` Maven module.
 
 The implementation must:
 
 - use only `java.net.http.HttpClient` and Java 21 APIs;
 - depend on `matrix-core` and `matrix-model` only as public project dependencies;
 - allow an externally configured and instrumented `HttpClient` to be supplied without declaring Micrometer, OpenTelemetry, or any other optional library as a dependency;
-- register itself through `META-INF/services/io.github.fherbreteau.matrix_client.core.transport.HttpTransport`;
+- register itself through `META-INF/services/io.github.fherbreteau.matrix_client.core.transport.Transport`;
 - support both the synchronous and asynchronous SPI operations;
 - preserve the transport contract that error responses are returned to `matrix-core`;
 - keep communication failures as `TransportMatrixException`;
@@ -26,7 +26,7 @@ The implementation should add no public API to `matrix-core` or `matrix-model`. 
 
 Compatibility answers:
 
-1. **Existing code:** no break. Applications continue to use `HttpTransport` and select this implementation explicitly or through `ServiceLoader`.
+1. **Existing code:** no break. Applications continue to use `Transport` and select this implementation explicitly or through `ServiceLoader`.
 2. **Serialization:** no change. Request and response bodies are already represented by `HttpRequest` and `HttpResponse`.
 3. **Binary compatibility:** no core SPI change is required for the first implementation.
 4. **Extension:** no core extension is required; the JDK implementation is the transport SPI implementation itself.
@@ -35,7 +35,7 @@ Compatibility answers:
 
 The implementation will consume the existing contracts in:
 
-- `matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/transport/HttpTransport.java`
+- `matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/transport/Transport.java`
 - `matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/transport/HttpRequest.java`
 - `matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/transport/HttpResponse.java`
 - `matrix-core/src/main/java/io/github/fherbreteau/matrix_client/core/transport/HttpMethod.java`
@@ -60,9 +60,9 @@ Relevant protocol references:
 Create:
 
 - `matrix-http-jdk/src/main/java/io/github/fherbreteau/matrix_client/http/jdk/JdkHttpTransport.java`
-- `matrix-http-jdk/src/main/resources/META-INF/services/io.github.fherbreteau/matrix_client/core/transport/HttpTransport`
+- `matrix-http-jdk/src/main/resources/META-INF/services/io.github.fherbreteau/matrix_client/core/transport/Transport`
 
-The provider class will implement `HttpTransport`.
+The provider class will implement `Transport`.
 
 Use a private `HttpClient` field and expose constructor options that do not weaken encapsulation:
 
@@ -176,7 +176,7 @@ The JDK implementation owns native `CompletableFuture` behavior. `MatrixClient` 
 
 Add the service file named exactly:
 
-`io.github.fherbreteau.matrix_client.core.transport.HttpTransport`
+`io.github.fherbreteau.matrix_client.core.transport.Transport`
 
 Its one provider line will be:
 
@@ -239,7 +239,7 @@ Minimum instrumentation integration coverage:
 - injected executors and timeouts are not replaced by the transport;
 - no Micrometer or OpenTelemetry dependency or package is required to compile or package the module.
 
-Where JDK behavior differs from another transport, test only the shared `HttpTransport` contract rather than library-specific details.
+Where JDK behavior differs from another transport, test only the shared `Transport` contract rather than library-specific details.
 
 ## Validation
 

@@ -58,7 +58,14 @@ A snapshot changes with each build and gives no stability guarantee.
 
 ## Add the runtime modules
 
-Add `matrix-core` and one implemented provider of each SPI. The currently implemented pair is the JDK HTTP transport and Jackson 2 JSON codec:
+Add `matrix-core` and one provider of each SPI:
+
+| SPI | Available providers |
+|---|---|
+| HTTP transport | `matrix-http-jdk`, `matrix-http-okhttp`, `matrix-http-apache5` |
+| JSON codec | `matrix-json-jackson2`, `matrix-json-jackson3`, `matrix-json-gson`, `matrix-json-jsonb` |
+
+This example uses the JDK HTTP transport and the Jackson 2 codec:
 
 ```xml
 <dependency>
@@ -78,6 +85,6 @@ Add `matrix-core` and one implemented provider of each SPI. The currently implem
 </dependency>
 ```
 
-The provider artifacts depend on `matrix-core` and transitively bring in `matrix-model`; use the same SDK version for all dependencies. `matrix-http-jdk` uses the JDK HTTP client. `matrix-json-jackson2` brings in Jackson 2. Other provider modules are not currently implemented as usable providers.
+The provider artifacts depend on `matrix-core` and transitively bring in `matrix-model`; use the same SDK version for all dependencies. Each provider brings in its own library; `matrix-http-jdk` uses the JDK HTTP client and needs none.
 
 After a release is published, use its released version instead of `1.0.0-SNAPSHOT` and resolve it from Maven Central. The `matrix-docs` module is documentation only and is excluded from Maven Central publication.

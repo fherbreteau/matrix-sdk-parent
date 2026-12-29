@@ -23,4 +23,4 @@ Applications can register additional event content types through the `EventTypeP
 
 ## Limitations
 
-Custom mappings are loaded from the runtime classpath when the mapper is constructed; registration is not per-client or dynamic. Keep and process raw event content when no built-in type is suitable. Serialization providers also differ in their support for strict Canonical JSON mode; the Jackson 2 provider implements it, while providers that do not support it fail strict serialization explicitly.
+Custom mappings are loaded from the runtime classpath when the mapper is constructed; registration is not per-client or dynamic. Keep and process raw event content when no built-in type is suitable. The four JSON codecs of the SDK support strict Canonical JSON mode; a third-party codec that does not support it fails strict serialization explicitly.

@@ -14,7 +14,7 @@ The Client-Server endpoints that only *mention* an identity server stay in `matr
 
 ## Decision so far
 
-Do not introduce a generic public extension package for arbitrary add-ons. The application-service API belongs to `matrix-core` as a feature-specific API. A future room-state module remains optional and separate; its integration with core should be limited to the event/sync abstractions it needs, rather than direct access to `HttpTransport`, `JsonCodec`, retries, or `MatrixContext`. It must also be possible to feed it events from an external source, including application-service transactions delivered to the bot project.
+Do not introduce a generic public extension package for arbitrary add-ons. The application-service API belongs to `matrix-core` as a feature-specific API. A future room-state module remains optional and separate; its integration with core should be limited to the event/sync abstractions it needs, rather than direct access to `Transport`, `JsonCodec`, retries, or `MatrixContext`. It must also be possible to feed it events from an external source, including application-service transactions delivered to the bot project.
 
 Configure application-service support through the existing public factory options, then share transport, codec, discovery, retry policy, and other infrastructure internally. The add-on must not configure a duplicate infrastructure stack or access the shared context directly.
 
@@ -28,7 +28,7 @@ Feature-specific APIs in `matrix-core` may need shared implementation building b
 
 | Building block | Where it is today | Direction |
 |---|---|---|
-| HTTP transport | Public SPI `transport.HttpTransport` | Owned and configured by `matrix-core`; not exposed as a room-state dependency. |
+| HTTP transport | Public SPI `transport.Transport` | Owned and configured by `matrix-core`; not exposed as a room-state dependency. |
 | JSON codec | Public SPI `codec.JsonCodec` | Owned and configured by `matrix-core`; codecs should support add-on JDK record models generically where possible. |
 | Request construction (path, query parameters, headers) | Inline in `internal.MatrixClientImpl` | Internal to `matrix-core`; feature-specific APIs construct requests. |
 | Mapping of error responses (`errcode`, HTTP status) | Core response handling | Internal to `matrix-core`; add-ons do not receive the shared context or error-mapping machinery directly. |
@@ -45,7 +45,7 @@ The Identity Service API also has its own needs, which the core does not have:
 
 ## Remaining questions
 
-1. **Room-state event/sync API**: determine the narrow public abstractions the optional module needs without exposing `HttpTransport`, `JsonCodec`, retries, or the shared context. The module must also accept externally supplied events, including application-service transactions.
+1. **Room-state event/sync API**: determine the narrow public abstractions the optional module needs without exposing `Transport`, `JsonCodec`, retries, or the shared context. The module must also accept externally supplied events, including application-service transactions.
 2. **Add-on record coverage**: verify that every codec can decode ordinary JDK record models without codec-specific adapters. Introduce an adapter extension only if a concrete add-on model cannot be supported generically.
 3. **Identity Service modules**: defer module names, layout, and codec integration until Identity Service support becomes a concrete requirement. Any future modules must follow the project dependency rules: model without dependencies, core depending on model only, and provider implementations depending on core plus one third-party library.
 

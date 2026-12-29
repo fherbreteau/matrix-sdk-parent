@@ -7,15 +7,15 @@ How the GitHub Actions workflows build, check, document and release the project,
 | Workflow | File | Triggers | What it does |
 |---|---|---|---|
 | Build | [`build.yml`](../.github/workflows/build.yml) | push and pull request on `main`; called by *Release* | `./mvnw verify` on JDK 21 and 25 (formatting check, compilation, tests, JaCoCo coverage); Javadoc check on JDK 21; SonarCloud analysis (job `quality`) |
-| Security Scanning | [`security.yml`](../.github/workflows/security.yml) | push and pull request on `main`; every Monday | CodeQL analysis of the Java code; Trivy scan of the dependencies (`CRITICAL` and `HIGH`). Results in the **Security** tab (public repository only, see [below](#while-the-repository-is-private)); they do not fail the build |
+| Security Scanning | [`security.yml`](../.github/workflows/security.yml) | push and pull request on `main`; every Monday | CodeQL analysis of the Java code; Trivy scan of the dependencies (`CRITICAL` and `HIGH`). Results in the **Security** tab (public repository only, see [below](#repository-visibility)); they do not fail the build |
 | Publish Snapshot | [`snapshot.yml`](../.github/workflows/snapshot.yml) | after a successful *Build* of a push to `main` | Deploys the snapshot of the built commit, with source and Javadoc jars (`-Psnapshot`), to [GitHub Packages](#snapshots) |
 | GitHub Pages | [`pages.yml`](../.github/workflows/pages.yml) | push on `main` touching the site; after a successful *Release*; manual | Builds the MkDocs site of [`matrix-docs`](../matrix-docs/README.md) (`mkdocs build --strict`), adds the Javadoc of the latest release of `matrix-core` and `matrix-model` under `/apidocs/latest/`, deploys to <https://fherbreteau.github.io/matrix-sdk-parent/> |
 | Prepare Release | [`prepare-release.yml`](../.github/workflows/prepare-release.yml) | manual, with the version | Updates `CHANGELOG.md`, the Maven snippet of the site and the project version, commits on `main`, pushes the `vX.Y.Z` tag, then moves `main` to the next development version |
 | Release | [`release.yml`](../.github/workflows/release.yml) | push of a `v*.*.*` tag; manual, with the tag | Runs *Build* on the tag, publishes to Maven Central (`-Prelease`), creates the GitHub release with the jars and generated notes |
 
-### While the repository is private
+### Repository visibility
 
-The repository stays private until at least one JSON codec and one HTTP transport are implemented. Until then, the features that need a public repository (or a paid plan) are disabled automatically, and come back as soon as the repository is made public:
+The repository is public. The features that need a public repository (or a paid plan) are disabled automatically in a private one, such as a private fork:
 
 | Workflow | Private repository | Public repository |
 |---|---|---|
@@ -37,7 +37,7 @@ For code or behavior changes, create and validate a complete OpenSpec plan befor
 
 - **Formatting**: `spotless:check` runs during `validate`, see [README](../README.md#code-style).
 - **Javadoc**: `matrix-model` fails on any Javadoc warning (`failOnWarnings` in its POM). The other modules only fail on Javadoc errors, because the Javadoc of `matrix-core` is not complete yet.
-- **SonarCloud**: the `quality` job only runs when the repository is **public** and the `SONAR_TOKEN` secret is defined. SonarCloud cannot analyze this repository while it is private, so the analysis stays disabled until the repository is made public (planned once at least one JSON codec and one HTTP transport are implemented) and the token is added. The job is also skipped in forks, and its analysis for pull requests opened from a fork, which receive no secret.
+- **SonarCloud**: the `quality` job only runs when the repository is **public** and the `SONAR_TOKEN` secret is defined. The job is also skipped in forks, and its analysis for pull requests opened from a fork, which receive no secret.
 
 ## Release procedure
 
@@ -48,7 +48,7 @@ For code or behavior changes, create and validate a complete OpenSpec plan befor
 3. The tag push starts **Release**, which builds the tag, publishes it to Maven Central and creates the GitHub release (marked as pre-release for a release candidate).
 4. **GitHub Pages** redeploys the site with the Javadoc of the new release.
 
-Published artifacts: `matrix-sdk-parent` (POM), `matrix-model`, `matrix-core`, the HTTP transports (`matrix-http-*`) and the JSON codecs (`matrix-json-*`). The internal test modules `matrix-test` and `matrix-tck` are listed in `excludeArtifacts` of the `release` profile of the [parent POM](../pom.xml) and are not published. The GitHub release only attaches the jars of `matrix-model` and `matrix-core`.
+Published artifacts: `matrix-sdk-parent` (POM), `matrix-model`, `matrix-core`, the HTTP transports (`matrix-http-*`) and the JSON codecs (`matrix-json-*`). The internal test modules `matrix-test` and `matrix-tck` are listed in `excludeArtifacts` of the `release` profile of the [parent POM](../pom.xml) and are not published. The GitHub release attaches the jars (main, sources and Javadoc) of `matrix-model`, `matrix-core`, the HTTP transports and the JSON codecs.
 
 ## Snapshots
 
@@ -83,12 +83,12 @@ Repository settings › Secrets and variables › Actions:
 
 ### SonarCloud
 
-To do once the repository is public: until then, the analysis is disabled (see [Checks on each pull request](#checks-on-each-pull-request)).
+SonarCloud only analyzes a public repository, see [Checks on each pull request](#checks-on-each-pull-request).
 
 
 - Import the GitHub repository in the `fherbreteau` organization: project key `fherbreteau_matrix-sdk-parent` (set in the parent POM).
 - **Disable Automatic Analysis** (Administration › Analysis Method): the analysis runs from the CI, and SonarCloud refuses a CI analysis while automatic analysis is enabled.
-- Quality gate: the default *Sonar way* gate requires 80 % coverage on new code. Only `matrix-core` has tests for now, so new code in `matrix-model` will fail the gate until tests are written or the gate is adjusted.
+- Quality gate: the default *Sonar way* gate requires 80 % coverage on new code.
 
 ### Maven Central
 

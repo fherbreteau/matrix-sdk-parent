@@ -7,15 +7,15 @@ Defines the project's shared validation approach for SDK behavior and interchang
 ## Requirements
 
 ### Requirement: Provider implementations are validated against shared contracts
-Partially implemented: `matrix-tck` MUST provide shared provider contract validation. It contains reusable JSON codec contract tests and a model JSON corpus test, with concrete test classes for Gson, Jackson 2, Jackson 3, and JSON-B. It does not currently provide shared HTTP transport contracts, and its existence does not establish that every provider or contract is covered.
+Partially implemented: `matrix-tck` MUST provide shared provider contract validation. It contains JSON codec contract tests and a model JSON corpus test, with concrete test classes for Gson, Jackson 2, Jackson 3, and JSON-B, and HTTP transport contract tests (buffered, streaming, and redirect behavior) with concrete test classes for the JDK, OkHttp, and Apache HttpClient 5 transports. The existence of these contracts does not establish that every behavior is covered.
 
 #### Scenario: A JSON codec is exercised by a TCK contract
 - **WHEN** one of the concrete codec contract tests is run
 - **THEN** the applicable shared JSON behavior is checked for that codec
 
 #### Scenario: An HTTP transport provider is selected
-- **WHEN** a provider is expected to have shared TCK validation
-- **THEN** no common HTTP transport contract is currently available in `matrix-tck`
+- **WHEN** one of the concrete transport contract tests is run
+- **THEN** the applicable shared HTTP behavior is checked for that transport
 
 ### Requirement: The project validates changes at multiple levels
 Implemented with bounded coverage: The project MUST validate changes at unit and integration levels. Module unit tests and a Testcontainers-backed Synapse extension support selected endpoint integration tests; the Synapse compatibility matrix records coverage limits. These do not establish exhaustive protocol conformance or full coverage of every supported homeserver version. The current matrix notes that v1.18 and v1.19 are not yet testable with Synapse because no release advertises them.
@@ -163,3 +163,11 @@ Each successful build of a push to `main` with a snapshot project version SHALL 
 #### Scenario: Main carries a release version
 - **WHEN** the build of the release preparation commit succeeds
 - **THEN** nothing is deployed to GitHub Packages
+
+### Requirement: GitHub releases attach the jars of the published modules
+The release workflow SHALL attach the main, source and Javadoc jars of `matrix-model`, `matrix-core`, the HTTP transports and the JSON codecs to the GitHub release, and no jar of `matrix-test` or `matrix-tck`.
+
+#### Scenario: A release tag is published
+- **WHEN** the release workflow creates the GitHub release
+- **THEN** its assets hold the three jars of each published jar module
+- **AND** none of `matrix-test` or `matrix-tck`
