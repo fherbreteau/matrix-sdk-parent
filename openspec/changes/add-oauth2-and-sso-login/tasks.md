@@ -1,0 +1,17 @@
+# Tasks
+
+## 1. Single sign-on
+
+- [ ] 1.1 Add the redirect address and token completion; verify address encoding and a login test.
+
+## 2. OAuth 2.0
+
+- [ ] 2.1 Add the metadata, registration and token records with `@spec` references; verify codec corpus tests for all four codecs.
+- [ ] 2.2 Implement registration and the authorization code grant; verify PKCE and `state` tests.
+- [ ] 2.3 Implement the device grant; verify interval, `slow_down`, denial, expiry and cancellation with a controllable clock.
+- [ ] 2.4 Implement refresh and revocation in a new authentication provider; verify a concurrency test makes one refresh.
+
+## 3. Documentation
+
+- [ ] 3.1 Guide page, AGENTS.md and CHANGELOG; verify `./mvnw clean verify` passes.
+- [ ] 3.2 Verify both grants by hand against a homeserver with an authorization server and record what was tested in the PR.
