@@ -150,4 +150,4 @@ Resulting SPI contract changes, to be decided **before** the public API is froze
 
 1. `HttpRequest`: per-request timeout.
 2. `HttpRequest` / `HttpResponse`: binary or streamed body, in addition to the text body.
-3. `HttpTransport`: an `executeAsync` method with a default implementation, which each transport can override with its library's native asynchronous support.
+3. `Transport`: an `executeAsync` method with a default implementation, which each transport can override with its library's native asynchronous support.

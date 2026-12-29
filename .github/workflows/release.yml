@@ -115,6 +115,8 @@ jobs:
           files: |
             matrix-model/target/matrix-model-*.jar
             matrix-core/target/matrix-core-*.jar
+            matrix-http-*/target/matrix-http-*.jar
+            matrix-json-*/target/matrix-json-*.jar
           body_path: release-notes.md
           draft: true
           prerelease: ${{ !(startsWith(inputs.tag || github.ref_name, 'v') && !contains(inputs.tag || github.ref_name, '-')) }}

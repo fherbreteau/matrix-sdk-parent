@@ -7,7 +7,7 @@ Status: **accepted**, implemented.
 ## Decisions
 
 1. **Who throws what.**
-   - The `HttpTransport` returns every HTTP response, whatever its status. It only throws when it cannot communicate with the server (connection, timeout, I/O).
+   - The `Transport` returns every HTTP response, whatever its status. It only throws when it cannot communicate with the server (connection, timeout, I/O).
    - `matrix-core` handles the error responses: it decodes the body of a response with a status >= 400 through the `JsonCodec` and throws the matching exception. The error body (`errcode`, `error`, `retry_after_ms`, `soft_logout`, other fields) is an `internal` type of `matrix-core`, not public model ([extension-api.md](extension-api.md#problem)).
    - The `JsonCodec` throws when serialization or parsing cannot go on (blocking cases only).
 2. **`MatrixException` is the common base, with an `errcode` and an `error`, without HTTP status.** Every exception of the SDK extends it, so an application can catch everything with one type and always read a code and a message.
@@ -24,7 +24,7 @@ Existing classes are in `io.github.fherbreteau.matrix_client.core.exception`.
 | Exception | Parent | Thrown by | `errcode` |
 |---|---|---|---|
 | `MatrixException` | `RuntimeException` | — (base) | — |
-| `TransportMatrixException` | `MatrixException` | `HttpTransport`: connection, timeout, I/O failure | `SDK_TRANSPORT` |
+| `TransportMatrixException` | `MatrixException` | `Transport`: connection, timeout, I/O failure | `SDK_TRANSPORT` |
 | `CodecMatrixException` | `MatrixException` | `JsonCodec`: blocking serialization failure (value Canonical JSON cannot represent) or parsing failure (malformed JSON, missing required field, value outside a closed set) | `M_BAD_JSON` for serialization, `SDK_BAD_RESPONSE` for parsing |
 | `RoomUpgradeRequiredMatrixException` | `MatrixException` | `matrix-core`, before sending: operation that the version of the room does not support ([room-version-features.md](room-version-features.md)) | `SDK_ROOM_UPGRADE_REQUIRED` |
 | `UnsupportedServerMatrixException` | `MatrixException` | `matrix-core`, when the client is built: server below v1.10 | `SDK_UNSUPPORTED_SERVER` |

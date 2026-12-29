@@ -17,11 +17,11 @@ User documentation: <https://fherbreteau.github.io/matrix-sdk-parent/> (sources 
 - **Java 21+** — records, sealed interfaces, pattern matching, virtual threads.
 - **Minimal dependencies** — the core relies only on `java.base` and `java.net.http`.
 - **No coupling** with Spring, Reactor, RxJava or Netty.
-- **Synchronous and asynchronous** — blocking API by default (a natural fit for virtual threads), a `CompletableFuture` variant, and background `/sync` processing.
+- **Synchronous and asynchronous** — blocking API by default (a natural fit for virtual threads), and `CompletableFuture` variants for `/sync` and the HTTP transport. A background `/sync` loop is planned, not implemented.
 - **Pluggable JSON** — Jackson 2, Jackson 3, Gson and JSON-B providers are implemented.
 - **Pluggable HTTP** — JDK `HttpClient`, Apache HttpClient 5 and OkHttp transports are implemented.
 - **Extensible through SPI** — implementations are discovered automatically with `ServiceLoader`, like JDBC drivers or SLF4J providers.
-- **Stable public API** and strict compliance with the Matrix specification.
+- **Matrix specification compliance**, with public API stability as a priority (the API is not frozen before the first release).
 
 ## Architecture
 
@@ -32,7 +32,7 @@ matrix-sdk-parent
 ├── matrix-http-jdk      JDK HttpClient transport (implemented)
 ├── matrix-http-okhttp   OkHttp transport (implemented)
 ├── matrix-http-apache5  Apache HttpClient 5 transport (implemented)
-├── matrix-json-jackson2 Jackson 2 JSON codec (implemented; strict serialization context pending)
+├── matrix-json-jackson2 Jackson 2 JSON codec
 ├── matrix-json-jackson3 Jackson 3 JSON codec
 ├── matrix-json-gson     Gson JSON codec
 ├── matrix-json-jsonb    JSON-B JSON codec
@@ -41,14 +41,14 @@ matrix-sdk-parent
 └── matrix-docs          User documentation (project site on GitHub Pages)
 ```
 
-**Current codec work:** Jackson 2 and Jackson 3 now use the shared, dependency-free model mapper in `matrix-core`; the Jackson 2 provider note describes its contract and the duplication-reduction follow-up for PR #29 is tracked in [shared JSON model mapping](docs/architecture/shared-json-model-mapping.md). Gson and JSON-B can consider adopting the helper in separate follow-up changes. The remaining event-specific strict Canonical JSON context is tracked in [the core JSON canonicalization plan](docs/architecture/core-json-canonicalization.md).
+The four JSON codecs share the dependency-free [model mapper](docs/architecture/shared-json-model-mapping.md) and [Canonical JSON writer](docs/architecture/core-json-canonicalization.md) of `matrix-core`.
 
 Dependency graph:
 
 ```text
             matrix-model
                  ▲
-            matrix-core  ◄── SPI: JsonCodec, HttpTransport
+            matrix-core  ◄── SPI: JsonCodec, Transport
           ▲      ▲      ▲
    matrix-http-*   matrix-json-jackson2/3, matrix-json-gson, matrix-json-jsonb
 ```
@@ -60,10 +60,10 @@ Dependency graph:
 | Contract | Package | Purpose |
 |---|---|---|
 | `JsonCodec` | `io.github.fherbreteau.matrix_client.core.codec` | JSON serialization / deserialization |
-| `HttpTransport` | `io.github.fherbreteau.matrix_client.core.transport` | HTTP request execution |
+| `Transport` | `io.github.fherbreteau.matrix_client.core.transport` | HTTP request execution |
 | `MatrixAuthenticationProvider` | `io.github.fherbreteau.matrix_client.core.auth` | Authentication strategy (fixed token, username/password…) |
 
-When a single `JsonCodec` / `HttpTransport` implementation is on the classpath, it is selected automatically. When several are present, the one to use must be set explicitly on the `MatrixClientFactory`.
+When a single `JsonCodec` / `Transport` implementation is on the classpath, it is selected automatically. When several are present, the one to use must be set explicitly on the `MatrixClientFactory`.
 
 ## Quick start
 
@@ -96,7 +96,7 @@ Snapshots of `main` are published to GitHub Packages, which requires a token eve
 ```java
 MatrixClient client = MatrixClientFactory.factory("https://matrix.example.org")
         .discover(true)                          // resolve through /.well-known/matrix/client
-        .withUsernamePassword("alice", "secret") // or .withAccessToken("syt_...")
+        .withUsernamePassword("alice", "secret") // or .withAccessToken("@alice:example.org", "syt_...")
         .build();                                // codec and transport discovered by ServiceLoader
 
 VersionsResponse versions = client.getVersions();
@@ -113,7 +113,7 @@ Requirements: JDK 21+. The Maven wrapper is included.
 
 On Windows, use `mvnw.cmd`. On Windows too, enable long paths before cloning (`git config --global core.longpaths true`): the source tree is deeper than the default 260-character limit allows in long parent directories.
 
-Continuous integration runs on GitHub Actions: build and tests on JDK 21 and 25, Javadoc check, SonarCloud analysis (once the repository is public), CodeQL and Trivy security scanning. Releases to Maven Central are published by a two-step workflow. See [CI and release](docs/ci-and-release.md).
+Continuous integration runs on GitHub Actions: build and tests on JDK 21 and 25, Javadoc check, SonarCloud analysis, CodeQL and Trivy security scanning. Releases to Maven Central are published by a two-step workflow. See [CI and release](docs/ci-and-release.md).
 
 ## Testing strategy
 

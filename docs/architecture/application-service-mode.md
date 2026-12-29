@@ -47,7 +47,7 @@ The bot drives **several virtual users at the same time**: one transaction may c
 
 The design separates what is shared from what identifies the caller:
 
-- **Connection context** (shared, immutable): resolved base URI, `JsonCodec`, `HttpTransport`, authentication, server versions. Built once, with discovery done once.
+- **Connection context** (shared, immutable): resolved base URI, `JsonCodec`, `Transport`, authentication, server versions. Built once, with discovery done once.
 - **Identity** (per client, immutable): who the requests act as. For a regular client, it is implied by its access token. For an AS client, it is an optional `user_id` and an optional `device_id`.
 
 A `MatrixClient` is the pair *(context, identity)*. Its identity is given when it is created and never changes. The application service is **not** a `MatrixClient`: it is the object that owns the shared context and hands out clients.
@@ -120,12 +120,12 @@ MatrixClientFactory ──applicationService(asToken)──▶ ApplicationServic
                      internal.IdentityTransport (one per identity)
                        + user_id, device_id on authenticated requests
                                      ▼
-                          shared HttpTransport
+                          shared Transport
 ```
 
 - `internal.MatrixContext`: shared immutable state, built once, including discovery and the server versions. It also holds the `EventMapper` and the room version cache ([room version features](room-version-features.md)).
 - `internal.RequestIdentity`: who a client acts as: regular client, AS sender, or virtual user with an optional device.
-- `internal.IdentityTransport`: the only place which adds `user_id` and `device_id`. It wraps the shared transport inside the SDK and leaves requests without `Authorization` header, such as discovery, unchanged. Unlike the rejected [alternative D](#d-httptransport-decorator-added-by-the-bot), the identity is a field, and the endpoint rules are applied by the SDK above it.
+- `internal.IdentityTransport`: the only place which adds `user_id` and `device_id`. It wraps the shared transport inside the SDK and leaves requests without `Authorization` header, such as discovery, unchanged. Unlike the rejected [alternative D](#d-transport-decorator-added-by-the-bot), the identity is a field, and the endpoint rules are applied by the SDK above it.
 - `MatrixAuthentication` keeps its role: **authentication only**. AS clients use a fixed authentication with the `as_token`. Identity assertion is not authentication and does not go through this SPI, which does not change.
 - The user ID of the sender is not given to the SDK. The operations which need it (account data, filters, push rules of the sender) read it once with `GET /account/whoami`.
 
@@ -168,7 +168,7 @@ Not tested: cross-signing upload, a successful ping, `device_id` against a serve
 
 - `ApplicationService`, `MatrixContext`, `RequestIdentity` and AS clients are immutable, apart from the room version cache (synchronized) and the user ID of the sender, read on first use.
 - The `EventMapper` is shared by all virtual users; it is stateless (no cache), immutable and thread-safe.
-- `HttpTransport` and `JsonCodec` are shared by all virtual users. Their SPI Javadoc states that implementations **must be thread-safe**.
+- `Transport` and `JsonCodec` are shared by all virtual users. Their SPI Javadoc states that implementations **must be thread-safe**.
 - The fixed `as_token` needs no refresh, so the AS mode is not affected by the refresh race described in [sync-async-endpoints.md § 4](sync-async-endpoints.md).
 
 ### Asynchronous mode
@@ -204,7 +204,7 @@ ScopedValue.where(ACTING_AS, alice).run(() -> client.getRoomById(roomId).sendMes
 - `ThreadLocal`: lost on any executor hop, so incompatible with the `CompletableFuture` variant. Leaks with thread pools.
 - `ScopedValue`: preview feature in Java 21 (final only in JDK 25). The project targets Java 21 without preview features.
 
-### D. `HttpTransport` decorator added by the bot
+### D. `Transport` decorator added by the bot
 
 The bot wraps the transport and appends `user_id` to every URI. It needs no SDK change, but:
 
@@ -222,7 +222,7 @@ The project is at `1.0.0-SNAPSHOT` and has never been released.
 
 | Question | Answer |
 |---|---|
-| 1. Does it break existing code? | Only external implementations of `RoomManagement`, which must implement the four new timestamp methods. `MatrixClient`, `MatrixAuthentication` and `HttpTransport` signatures are unchanged; `JsonCodec` and `Transport` implementations must now be thread-safe. |
+| 1. Does it break existing code? | Only external implementations of `RoomManagement`, which must implement the four new timestamp methods. `MatrixClient`, `MatrixAuthentication` and `Transport` signatures are unchanged; `JsonCodec` and `Transport` implementations must now be thread-safe. |
 | 2. Does it break serialization? | No. Existing model records are unchanged. |
 | 3. Does it break binary compatibility? | No for callers: additions only on public types. An external `RoomManagement` compiled before has no timestamp methods. |
 | 4. Could it be done through an extension? | Partly, through a transport decorator (alternative D), but not correctly: the `ts` and `/sync` rules need to know the endpoint, and the identity would have to travel through a `ThreadLocal`. The design belongs in `matrix-core`. |

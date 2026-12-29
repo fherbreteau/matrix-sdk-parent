@@ -1,9 +1,9 @@
 # Core JSON canonicalization and serialization context
 
-Status: implemented in matrix-core and Jackson 2; other providers are not yet implemented or exercised by the TCK
+Status: implemented in `matrix-core` and the four codecs (Jackson 2/3, Gson, JSON-B), exercised by the shared codec TCK. The rest of this document is the plan as written before the implementation.
 Target module: `matrix-core`
 
-## Why this is next
+## Context at the time of the plan
 
 `matrix-http-jdk` and `matrix-json-jackson2` now contain first implementations, and `JsonCodec` has a generic `TypeRef<T>` deserialization overload. The accepted event-content architecture requires the JSON providers to produce Canonical JSON for request bodies, but the current `matrix-core` API only exposes `JsonCodec#serialize(T)`. It cannot tell a codec whether values are subject to strict Canonical JSON value restrictions.
 
