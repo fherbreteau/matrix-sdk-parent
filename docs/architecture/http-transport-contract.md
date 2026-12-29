@@ -68,4 +68,6 @@ Cancelling the future returned by `executeAsync` or `executeStreamingAsync` canc
 | no argument, or `(CloseableHttpClient, CloseableHttpAsyncClient)` | asynchronous client | classic client, on a virtual thread when asynchronous |
 | `(CloseableHttpClient)` | classic client on a virtual thread | classic client, on a virtual thread when asynchronous |
 
+The asynchronous client built by the transport closes the connection of a cancelled call itself. Known limitation: HttpClient 5.7 can lose a cancellation issued while the connection is being established (the cancel handle of the completed connect replaces the one of the exchange), so with an injected asynchronous client the request may keep running and its response keep accumulating in memory.
+
 When injecting both clients, configure them alike (proxy, TLS, interceptors, redirects). Streaming uses the classic client because the streams are blocking `InputStream`s.

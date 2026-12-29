@@ -107,6 +107,10 @@ Implemented: All supported transport providers MUST perform asynchronous request
 - **WHEN** a caller starts a buffered asynchronous request through an Apache transport holding an asynchronous client
 - **THEN** network I/O proceeds through that non-blocking client rather than `CompletableFuture` common-pool blocking work
 
+#### Scenario: Apache request is cancelled while its connection is being established
+- **WHEN** a caller cancels a buffered asynchronous request of an Apache transport built without injected clients, whatever the progress of the connection
+- **THEN** the transport closes the connection and does not send the request again
+
 #### Scenario: Apache transport holds only a classic client
 - **WHEN** a caller starts an asynchronous request through an Apache transport built from a `CloseableHttpClient` alone
 - **THEN** the request runs with that client on a transport-owned virtual thread and cancellation aborts it
