@@ -13,4 +13,4 @@
 ## 4. Verification
 
 - [x] 4.1 Run the build
-- [ ] 4.2 Repeat the cancellation scenarios in new JVMs on Linux
+- [x] 4.2 Repeat the cancellation scenarios in new JVMs on Linux
