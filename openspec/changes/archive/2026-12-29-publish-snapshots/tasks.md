@@ -13,4 +13,4 @@
 
 - [x] 3.1 Deploy to a local directory with the workflow's Maven arguments and check the published modules
 - [x] 3.2 Lint the workflow and build the documentation site
-- [ ] 3.3 After the merge, check that the first run publishes the snapshot
+- [x] 3.3 After the merge, check that the first run publishes the snapshot
