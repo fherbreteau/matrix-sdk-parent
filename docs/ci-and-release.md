@@ -47,7 +47,7 @@ For code or behavior changes, create and validate a complete OpenSpec plan befor
 3. The tag push starts **Release**, which builds the tag, publishes it to Maven Central and creates the GitHub release (marked as pre-release for a release candidate).
 4. **GitHub Pages** redeploys the site with the Javadoc of the new release.
 
-Published artifacts: `matrix-sdk-parent` (POM), `matrix-model` and `matrix-core`. The other modules are listed in `excludeArtifacts` of the `release` profile of the [parent POM](../pom.xml): remove a module from that list once it has code to release.
+Published artifacts: `matrix-sdk-parent` (POM), `matrix-model`, `matrix-core`, the HTTP transports (`matrix-http-*`) and the JSON codecs (`matrix-json-*`). The internal test modules `matrix-test` and `matrix-tck` are listed in `excludeArtifacts` of the `release` profile of the [parent POM](../pom.xml) and are not published. The GitHub release only attaches the jars of `matrix-model` and `matrix-core`.
 
 ## One-time setup
 

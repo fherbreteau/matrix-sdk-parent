@@ -76,8 +76,8 @@ jobs:
           fi
 
       - name: Publish to Maven Central
-        # Publishes matrix-sdk-parent, matrix-model and matrix-core; the other
-        # modules are listed in excludeArtifacts of the release profile.
+        # Publishes every module except matrix-test and matrix-tck, listed in
+        # excludeArtifacts of the release profile.
         run: ./mvnw -B -ntp deploy -Prelease -DskipTests
         env:
           MAVEN_USERNAME: ${{ secrets.OSSRH_USERNAME }}

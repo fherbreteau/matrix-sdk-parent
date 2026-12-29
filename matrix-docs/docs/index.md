@@ -21,8 +21,8 @@ A Java client library for the [Matrix Client-Server API](https://spec.matrix.org
 | `matrix-core` | `MatrixClient`, endpoint management interfaces, authentication, exceptions, and JSON/HTTP SPIs |
 | `matrix-http-jdk`, `matrix-http-okhttp`, `matrix-http-apache5` | HTTP transports based on the JDK HTTP client, OkHttp and Apache HttpClient 5 |
 | `matrix-json-jackson2`, `matrix-json-jackson3`, `matrix-json-gson`, `matrix-json-jsonb` | JSON codecs based on Jackson 2, Jackson 3, Gson and JSON-B |
-| `matrix-tck` | Contracts that every provider implementation must pass |
-| `matrix-test` | Shared test tooling |
+| `matrix-tck` | Contracts that the providers of this repository must pass (internal, not published) |
+| `matrix-test` | Shared test tooling (internal, not published) |
 | `matrix-docs` | User documentation |
 
 ## Where to go next

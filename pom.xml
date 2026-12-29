@@ -478,6 +478,11 @@
               <publishingServerId>ossrh</publishingServerId>
               <autoPublish>true</autoPublish>
               <waitUntil>published</waitUntil>
+              <!-- Internal test modules, not meant to be published (matched on the artifactId) -->
+              <excludeArtifacts>
+                <excludeArtifact>matrix-test</excludeArtifact>
+                <excludeArtifact>matrix-tck</excludeArtifact>
+              </excludeArtifacts>
             </configuration>
           </plugin>
         </plugins>
