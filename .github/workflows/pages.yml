@@ -57,7 +57,7 @@ jobs:
         # The site hosts the Javadoc of the latest Maven Central release under
         # /apidocs/latest/<module>/. Modules without a release are skipped.
         if: ${{ github.event_name != 'pull_request' }}
-        run: .github/scripts/fetch-latest-javadoc.sh bot-sdk-docs/site
+        run: .github/scripts/fetch-latest-javadoc.sh matrix-docs/site
 
       - name: Upload Pages artifact
         if: ${{ github.event_name != 'pull_request' }}
