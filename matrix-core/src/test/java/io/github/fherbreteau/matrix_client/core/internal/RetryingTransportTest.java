@@ -2,6 +2,7 @@ package io.github.fherbreteau.matrix_client.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.awaitility.Awaitility.await;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -173,15 +174,14 @@ class RetryingTransportTest {
     }
 
     @Test
-    void sendsNothingMoreWhenCancelledDuringTheDelay() throws InterruptedException {
+    void sendsNothingMoreWhenCancelledDuringTheDelay() {
         MatrixClient client = client(POLICY);
         transport.script(limited("limited"), ok("sync"));
 
         CompletableFuture<SyncResponse> result = client.syncClient().sync(null, null, null, null, 0, null);
         result.cancel(true);
-        Thread.sleep(100);
+        await().atMost(1, TimeUnit.SECONDS).until(result::isCancelled);
 
-        assertThat(result).isCancelled();
         assertThat(transport.requests).hasSize(1);
     }
 
@@ -236,14 +236,15 @@ class RetryingTransportTest {
 
     @Test
     void sendsAOneShotBodyOnce() {
-        Transport retrying = new RetryingTransport(transport, codec, POLICY);
-        StreamingRequest request = new StreamingRequest(Method.POST, URI.create("https://example.org/upload"), Map.of(),
-                new ByteArrayInputStream(new byte[] { 1 }), 1);
+        try (Transport retrying = new RetryingTransport(transport, codec, POLICY)) {
+            StreamingRequest request = new StreamingRequest(Method.POST, URI.create("https://example.org/upload"),
+                    Map.of(), new ByteArrayInputStream(new byte[] { 1 }), 1);
 
-        assertThat(retrying.executeStreaming(request).statusCode()).isEqualTo(429);
-        assertThat(retrying.executeStreamingAsync(request).join().statusCode()).isEqualTo(429);
-        assertThat(retrying.supportsStreaming()).isTrue();
-        assertThat(transport.streamed).hasSize(2);
+            assertThat(retrying.executeStreaming(request).statusCode()).isEqualTo(429);
+            assertThat(retrying.executeStreamingAsync(request).join().statusCode()).isEqualTo(429);
+            assertThat(retrying.supportsStreaming()).isTrue();
+            assertThat(transport.streamed).hasSize(2);
+        }
     }
 
     @Test
