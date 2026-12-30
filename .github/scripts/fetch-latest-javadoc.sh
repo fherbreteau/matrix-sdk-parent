@@ -49,8 +49,9 @@ download() {
 
 # Prints the text of the first element of an XML file matching the given path.
 xml_text() {
+  local file=$1 path=$2
   python3 -I -c 'import sys, xml.etree.ElementTree as tree
-print(tree.parse(sys.argv[1]).findtext(sys.argv[2], ""))' "$1" "$2"
+print(tree.parse(sys.argv[1]).findtext(sys.argv[2], ""))' "$file" "$path"
 }
 
 # download_release <module> <jar>: returns 1 when the module has no release.
