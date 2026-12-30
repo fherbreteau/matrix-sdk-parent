@@ -9,6 +9,13 @@ import org.junit.platform.launcher.TestPlan;
 /** Registers lifecycle callbacks that release shared Matrix test servers. */
 public final class MatrixServerRegistration implements LauncherSessionListener {
 
+    /**
+     * Default constructor for Javadocs
+     */
+    public MatrixServerRegistration() {
+        // Default constructor for javadoc
+    }
+
     @Override
     public void launcherSessionOpened(@NonNull LauncherSession session) {
         session.getLauncher().registerTestExecutionListeners(new MatrixTestExecutionListener());

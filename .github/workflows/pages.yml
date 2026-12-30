@@ -1,45 +1,39 @@
 name: GitHub Pages
 
 on:
+  pull_request:
+    # Pull requests only check that the site builds; nothing is deployed.
+    paths:
+      - 'matrix-docs/**'
+      - '.github/scripts/fetch-latest-javadoc.sh'
+      - '.github/workflows/pages.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'matrix-docs/**'
+      - '.github/scripts/fetch-latest-javadoc.sh'
+      - '.github/workflows/pages.yml'
   workflow_run:
     # Redeploy after every successful Release run so that /apidocs/latest/
     # serves the Javadoc of the new release.
     workflows: ["Release"]
     types: [completed]
-  push:
-    branches: [main]
-    paths:
-      - 'matrix-docs/mkdocs.yml'
-      - 'matrix-docs/requirements.txt'
-      - 'matrix-docs/docs/**'
-      - 'matrix-docs/src/main/java/**'
-      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  deploy:
-    # - GitHub Pages needs a paid plan for a private repository, and the site
-    #   would be public anyway: no deployment while the repository is private.
-    # - workflow_run fires on any conclusion: only redeploy after a successful
-    #   release (site pushes and manual dispatches are unconditional).
-    if: ${{ github.event.repository.private == false && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
+  build:
+    # workflow_run fires on any conclusion: only rebuild after a successful release.
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     name: Build and deploy the project site
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -61,29 +55,34 @@ jobs:
 
       - name: Fetch the Javadoc of the latest release
         # The site hosts the Javadoc of the latest Maven Central release under
-        # /apidocs/latest/<module>/. Skipped while nothing has been released.
-        run: |
-          BASE=https://repo1.maven.org/maven2/io/github/fherbreteau
-          for MODULE in matrix-core matrix-model; do
-            if ! METADATA=$(curl --proto "=https" -fsSL "$BASE/$MODULE/maven-metadata.xml"); then
-              echo "No release of $MODULE on Maven Central yet: Javadoc not deployed"
-              continue
-            fi
-            VERSION=$(echo "$METADATA" | grep -o '<release>[^<]*</release>' | sed 's/<[^>]*>//g')
-            echo "Latest release of $MODULE: $VERSION"
-            curl --proto "=https" -fsSL -o javadoc.jar "$BASE/$MODULE/$VERSION/$MODULE-$VERSION-javadoc.jar"
-            mkdir -p "matrix-docs/site/apidocs/latest/$MODULE"
-            unzip -q -o javadoc.jar -d "matrix-docs/site/apidocs/latest/$MODULE"
-            rm javadoc.jar
-          done
-
-      - name: Configure Pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        # /apidocs/latest/<module>/. Modules without a release are skipped.
+        if: ${{ github.event_name != 'pull_request' }}
+        run: .github/scripts/fetch-latest-javadoc.sh bot-sdk-docs/site
 
       - name: Upload Pages artifact
+        if: ${{ github.event_name != 'pull_request' }}
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: matrix-docs/site
+
+  deploy:
+    # - Never deploy from a pull request.
+    # - GitHub Pages needs a paid plan for a private repository, and the site
+    #   would be public anyway: no deployment while the repository is private.
+    if: ${{ github.event_name != 'pull_request' && github.event.repository.private == false }}
+    name: Deploy the project site
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - name: Deploy to GitHub Pages
         id: deployment
