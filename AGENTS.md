@@ -9,6 +9,7 @@ Read [`ai-review.md`](ai-review.md) first (context and constraints).
 - Before changing code or software behavior, create and review a complete OpenSpec change: proposal, delta specs, design when applicable, and implementation tasks. Validate it before implementation, then implement only the approved plan.
 - For urgent fixes, create a minimal valid OpenSpec plan before touching code; do not use post-hoc planning.
 - Purely editorial documentation changes may omit OpenSpec, but still require a dedicated branch and pull request.
+- Before archiving a change, verify its implementation against it (the `openspec-verify-change` workflow): every task done, every requirement and scenario of the delta specs implemented and tested, design followed. Do not archive while a gap remains: fix the code or update the plan, then verify again.
 - Link the plan from the pull request and keep branch/plan names aligned where practical.
 
 ## Expected role

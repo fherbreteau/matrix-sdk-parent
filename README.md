@@ -139,6 +139,8 @@ Optional wire fields do not make adding a record component automatically compati
 
 ## Contributing
 
+See [CONTRIBUTING.md](CONTRIBUTING.md), our [Code of Conduct](CODE_OF_CONDUCT.md) and, to report a vulnerability, the [security policy](SECURITY.md).
+
 All project content is written in **English only**: code, Javadoc, comments, Markdown files, commit messages and issues.
 
 ### Code style

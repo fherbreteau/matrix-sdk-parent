@@ -4,6 +4,11 @@ context: |
   Before changing code or software behavior, create and review a complete OpenSpec change (proposal, delta specs, design when applicable, and tasks), then implement only that plan. For urgent fixes, create a minimal but valid plan before changing code.
   Keep all work on a dedicated branch based on an up-to-date main branch; use feat/<change-name> or fix/<change-name>. Never push directly to main. Open a pull request linking the OpenSpec change. Pure editorial documentation changes may omit OpenSpec but still require a branch and pull request.
 
+operations:
+  archive:
+    guidance:
+      - Before archiving a change, verify its implementation with the openspec-verify-change workflow (every task done, every requirement and scenario of the delta specs implemented and tested, design followed). Do not archive while a gap remains; fix the code or update the plan first, then verify again.
+
 # Project context (optional)
 # Add only constraints that should guide OpenSpec artifacts and workflows.
 # Include constraints an agent cannot infer by reading the code.
