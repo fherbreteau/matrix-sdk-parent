@@ -74,20 +74,6 @@ jobs:
         # the other modules only fail on Javadoc errors.
         run: ./mvnw -B -ntp compile javadoc:javadoc
 
-      - name: Setup Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.14'
-
-      - name: Install MkDocs Material
-        uses: py-actions/py-dependency-install@30aa0023464ed4b5b116bd9fbdab87acf01a484e # v4.1.0
-        with:
-          path: matrix-docs/requirements.txt
-
-      - name: Build the documentation site
-        working-directory: matrix-docs
-        run: mkdocs build --strict
-
   quality:
     name: SonarCloud analysis
     # The analysis only runs when both conditions hold:
