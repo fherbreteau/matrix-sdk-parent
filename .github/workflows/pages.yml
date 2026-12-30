@@ -14,9 +14,9 @@ on:
       - '.github/scripts/fetch-latest-javadoc.sh'
       - '.github/workflows/pages.yml'
   workflow_run:
-    # Redeploy after every successful Release run so that /apidocs/latest/
-    # serves the Javadoc of the new release.
-    workflows: ["Release"]
+    # Redeploy after every successful Release or Publish Snapshot run so that
+    # /apidocs/latest/ serves the new Javadoc.
+    workflows: ["Release", "Publish Snapshot"]
     types: [completed]
   workflow_dispatch:
 
@@ -29,11 +29,15 @@ concurrency:
 
 jobs:
   build:
-    # workflow_run fires on any conclusion: only rebuild after a successful release.
+    # workflow_run fires on any conclusion: only rebuild after a successful publication.
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     name: Build and deploy the project site
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # Snapshot Javadoc of the modules without a release
+      packages: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -53,10 +57,13 @@ jobs:
         # --strict fails the build on broken internal links
         run: mkdocs build --strict
 
-      - name: Fetch the Javadoc of the latest release
-        # The site hosts the Javadoc of the latest Maven Central release under
-        # /apidocs/latest/<module>/. Modules without a release are skipped.
+      - name: Fetch the latest Javadoc
+        # The site hosts, under /apidocs/latest/<module>/, the Javadoc of the
+        # latest Maven Central release, or of the latest GitHub Packages
+        # snapshot for a module that has no release yet.
         if: ${{ github.event_name != 'pull_request' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: .github/scripts/fetch-latest-javadoc.sh matrix-docs/site
 
       - name: Upload Pages artifact
