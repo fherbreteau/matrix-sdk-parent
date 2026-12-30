@@ -32,7 +32,7 @@ Feature-specific APIs in `matrix-core` may need shared implementation building b
 | JSON codec | Public SPI `codec.JsonCodec` | Owned and configured by `matrix-core`; codecs should support add-on JDK record models generically where possible. |
 | Request construction (path, query parameters, headers) | Inline in `internal.MatrixClientImpl` | Internal to `matrix-core`; feature-specific APIs construct requests. |
 | Mapping of error responses (`errcode`, HTTP status) | Core response handling | Internal to `matrix-core`; add-ons do not receive the shared context or error-mapping machinery directly. |
-| 429 handling and retry policy | Not implemented | Owned by the shared core context when implemented; not a generic extension API. |
+| 429 handling and retry policy | `internal.RetryingTransport`, configured with `MatrixClientFactory#retryPolicy` | Internal to `matrix-core`; not a generic extension API. |
 | Canonical JSON writer | Public utility in `matrix-core` | Remains available to codec implementations; not a general add-on request-building API. |
 | Shared configuration (transport, codec, discovery) | Being separated into shared context | Configured through the public `MatrixClientFactory` options and shared internally; not exposed to add-on modules. |
 

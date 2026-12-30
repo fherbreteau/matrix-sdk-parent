@@ -1,5 +1,7 @@
 package io.github.fherbreteau.matrix_client.core.internal;
 
+import static java.lang.System.Logger.Level.DEBUG;
+
 import java.math.BigInteger;
 import java.time.Duration;
 import java.time.Instant;
@@ -28,6 +30,8 @@ public class ErrorHandler {
 
     private static final DateTimeFormatter HTTP_DATE_FORMATTER = DateTimeFormatter
             .ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'").withZone(ZoneOffset.UTC).withLocale(Locale.US);
+
+    private static final System.Logger LOGGER = System.getLogger(ErrorHandler.class.getName());
 
     private final JsonCodec codec;
 
@@ -97,13 +101,32 @@ public class ErrorHandler {
         return body != null ? body : new ErrorBody(null, null, null);
     }
 
-    private RateLimitMatrixException rateLimitException(String errcode, String error, Long retryAfterMs,
-            Response response) {
+    /**
+     * Returns the delay given by a rate-limited response, or zero when it gives none.
+     *
+     * @throws CodecMatrixException if {@code retry_after_ms} is negative
+     */
+    long retryDelay(Response response) {
+        Long retryAfterMs = null;
+        try {
+            retryAfterMs = decodeErrorBody(response).retry_after_ms();
+        } catch (RuntimeException e) {
+            // A proxy may answer without a Matrix error body: the header still applies.
+            LOGGER.log(DEBUG, "Could not decode the rate-limit response", e);
+        }
+        return retryDelay(retryAfterMs, response);
+    }
+
+    private long retryDelay(Long retryAfterMs, Response response) {
         if (retryAfterMs != null && retryAfterMs < 0) {
             throw CodecMatrixException.deserializationException("retry_after_ms must not be negative");
         }
-        long retryDelay = retryAfterMs != null ? retryAfterMs : parseRetryAfter(response.getHeader("Retry-After"));
-        return new RateLimitMatrixException(errcode, error, retryDelay);
+        return retryAfterMs != null ? retryAfterMs : parseRetryAfter(response.getHeader("Retry-After"));
+    }
+
+    private RateLimitMatrixException rateLimitException(String errcode, String error, Long retryAfterMs,
+            Response response) {
+        return new RateLimitMatrixException(errcode, error, retryDelay(retryAfterMs, response));
     }
 
     private long parseRetryAfter(String retryAfter) {

@@ -52,7 +52,7 @@ public class SynchronizerImpl implements Synchronizer {
         builder.queryParam("timeout", timeout);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         CompletableFuture<Response> response = transport.getAsync(builder.build(), authHeaders);
-        return response.thenApply(this::processResponse);
+        return Futures.apply(response, this::processResponse);
     }
 
     private SyncResponse processResponse(Response response) {

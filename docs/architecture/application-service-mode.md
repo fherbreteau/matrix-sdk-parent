@@ -177,7 +177,7 @@ The identity is a field of the client object, not a property of the current thre
 
 ### Rate limiting
 
-Application services are usually registered with `rate_limited: false`, but the SDK must not assume it. The SDK does not retry a rate limited request yet: a 429 is reported as `RateLimitMatrixException`, for every client.
+Application services are usually registered with `rate_limited: false`, but the SDK must not assume it. A 429 is reported as `RateLimitMatrixException` unless a retry policy is configured with `MatrixClientFactory#retryPolicy`, which then applies to every client of the application service.
 
 ## Rejected alternatives
 

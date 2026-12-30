@@ -9,6 +9,10 @@ For a call the application makes directly, the SDK SHALL retry a request answere
 - **WHEN** the server answers 429 with a delay and then succeeds
 - **THEN** the SDK waits at least that delay, sends the same request again and returns the success
 
+#### Scenario: Server gives no delay
+- **WHEN** the server answers 429 without a usable delay and a policy is configured
+- **THEN** the SDK waits an increasing delay, limited by the policy, before it sends the request again
+
 #### Scenario: No policy is configured
 - **WHEN** the server answers 429
 - **THEN** the SDK throws `RateLimitMatrixException` after one request

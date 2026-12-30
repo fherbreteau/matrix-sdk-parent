@@ -107,6 +107,9 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     public void close() {
+        if (transport instanceof RetryingTransport retrying) {
+            retrying.stop();
+        }
         if (ownsTransport) {
             transport.close();
         }

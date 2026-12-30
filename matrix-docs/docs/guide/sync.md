@@ -18,4 +18,4 @@ Register a filter with `registerFilter(Filter)` and pass the returned filter ID 
 
 ## Limitations and rate limiting
 
-There is no built-in background loop, automatic token persistence, reconnection policy, or rate-limit retry policy. The application is responsible for retaining the batch token, scheduling subsequent requests, handling `MatrixException`, and respecting server rate limits.
+There is no built-in background loop, automatic token persistence, or reconnection policy. The application is responsible for retaining the batch token, scheduling subsequent requests, and handling `MatrixException`. Rate-limited requests are only retried when a [retry policy](errors.md#rate-limiting) is configured.
