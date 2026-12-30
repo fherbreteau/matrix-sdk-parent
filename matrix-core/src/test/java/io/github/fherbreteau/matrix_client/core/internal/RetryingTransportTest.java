@@ -222,25 +222,25 @@ class RetryingTransportTest {
     }
 
     @Test
-    void sendsNothingMoreWhenALoginClientIsCancelledDuringTheDelay() throws InterruptedException {
+    void sendsNothingMoreWhenALoginClientIsCancelledDuringTheDelay() {
         MatrixClient client = loginClient();
         transport.script(limited("limited"), ok("sync"));
 
         CompletableFuture<SyncResponse> result = client.syncClient().sync(null, null, null, null, 0, null);
         result.cancel(true);
-        Thread.sleep(100);
+        await().atMost(1, TimeUnit.SECONDS).until(result::isCancelled);
 
         assertThat(transport.requests).hasSize(1);
     }
 
     @Test
-    void sendsNothingMoreWhenCancelledDuringADelayFollowingARefresh() throws InterruptedException {
+    void sendsNothingMoreWhenCancelledDuringADelayFollowingARefresh() {
         MatrixClient client = loginClient();
         transport.script(new Response(401, Map.of(), "unknown-token"), ok("refresh"), limited("limited"), ok("sync"));
 
         CompletableFuture<SyncResponse> result = client.syncClient().sync(null, null, null, null, 0, null);
         result.cancel(true);
-        Thread.sleep(100);
+        await().atMost(1, TimeUnit.SECONDS).until(result::isCancelled);
 
         assertThat(transport.requests).extracting(request -> request.url().getPath())
                 .containsExactly("/_matrix/client/v3/sync", "/_matrix/client/v3/refresh", "/_matrix/client/v3/sync");
