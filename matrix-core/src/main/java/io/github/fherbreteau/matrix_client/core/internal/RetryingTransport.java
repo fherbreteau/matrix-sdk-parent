@@ -116,13 +116,18 @@ public final class RetryingTransport implements Transport {
         }
         Duration maxDelay = policy.maxDelay();
         if (delay == 0) {
-            Duration backoff = Duration.ofMillis(DEFAULT_DELAY_MS << Math.min(attempt - 1, 30));
-            delay = backoff.compareTo(maxDelay) < 0 ? backoff.toMillis() : maxDelay.toMillis();
+            delay = backoff(attempt, maxDelay).toMillis();
         } else if (Duration.ofMillis(delay).compareTo(maxDelay) > 0) {
             return NO_RETRY;
         }
         LOGGER.log(DEBUG, "Rate limited, sending the request again in {0} ms", delay);
         return delay;
+    }
+
+    // The delay after the given attempt when the server asks for none.
+    static Duration backoff(int attempt, Duration maxDelay) {
+        Duration backoff = Duration.ofMillis(DEFAULT_DELAY_MS << Math.min(attempt - 1, 30));
+        return backoff.compareTo(maxDelay) < 0 ? backoff : maxDelay;
     }
 
     // Completed with true once the delay has elapsed, or with false when retries are stopped.

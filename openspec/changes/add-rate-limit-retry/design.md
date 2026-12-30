@@ -54,7 +54,7 @@ The sync loop and the send queue always resend after 429, with or without a poli
 
 - Breaks existing code: No: only new types and methods.
 - Breaks serialization: No.
-- Breaks binary compatibility: No: new default methods keep existing implementers linking.
+- Breaks binary compatibility: No: only a class and a factory method are added.
 - Could be an extension: No: retry must sit inside the client's transport chain. An application can wrap a `Transport`, but cannot retry one-shot bodies or see bounds shared with the SDK.
 
 ## Risks / Trade-offs

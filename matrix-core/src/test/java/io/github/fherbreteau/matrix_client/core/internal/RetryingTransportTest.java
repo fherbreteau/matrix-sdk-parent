@@ -16,6 +16,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -65,6 +66,19 @@ class RetryingTransportTest {
 
     private MatrixClient client(RetryPolicy policy) {
         MatrixClient client = factory().withAccessToken("@alice:example.org", "token").retryPolicy(policy).build();
+        transport.requests.clear();
+        return client;
+    }
+
+    // A client logged in with a password, so that its requests go through the token refresh.
+    private MatrixClient loginClient() {
+        codec.registerDeserialization("login", new LoginResponse("old-token", UserId.of("@alice:example.org"),
+                "refresh-token", null, DeviceId.of("DEVICE"), null, null));
+        codec.registerDeserialization("refresh", new RefreshResponse("new-token", null, "new-refresh-token"));
+        codec.registerSerialization(Object.class, "request");
+        MatrixClient client = factory().withUsernamePassword("alice", "password", true).retryPolicy(POLICY).build();
+        transport.script(ok("login"), ok(JsonCodecTester.SUPPORTED_VERSIONS), ok("sync"));
+        client.syncClient().syncImmediate(null, null, null, null, null);
         transport.requests.clear();
         return client;
     }
@@ -132,6 +146,28 @@ class RetryingTransportTest {
     }
 
     @Test
+    void doublesTheDelayUpToTheBoundWhenTheServerGivesNone() {
+        Duration bound = Duration.ofSeconds(5);
+
+        assertThat(IntStream.rangeClosed(1, 5).mapToObj(attempt -> RetryingTransport.backoff(attempt, bound)))
+                .containsExactly(Duration.ofSeconds(1), Duration.ofSeconds(2), Duration.ofSeconds(4), bound, bound);
+        assertThat(RetryingTransport.backoff(Integer.MAX_VALUE, bound)).isEqualTo(bound);
+    }
+
+    @Test
+    void waitsForTheDelayOfTheRetryAfterHeader() {
+        MatrixClient client = client(POLICY);
+        transport.script(new Response(429, Map.of("Retry-After", "1"), "limited-no-delay"),
+                ok(JsonCodecTester.SUPPORTED_VERSIONS));
+
+        long start = System.nanoTime();
+        client.getVersions();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThanOrEqualTo(Duration.ofSeconds(1));
+        assertThat(transport.requests).hasSize(2);
+    }
+
+    @Test
     void reportsAnInvalidDelayWithoutRetrying() {
         MatrixClient client = client(POLICY);
         transport.script(limited("limited-negative"));
@@ -183,6 +219,31 @@ class RetryingTransportTest {
         await().atMost(1, TimeUnit.SECONDS).until(result::isCancelled);
 
         assertThat(transport.requests).hasSize(1);
+    }
+
+    @Test
+    void sendsNothingMoreWhenALoginClientIsCancelledDuringTheDelay() throws InterruptedException {
+        MatrixClient client = loginClient();
+        transport.script(limited("limited"), ok("sync"));
+
+        CompletableFuture<SyncResponse> result = client.syncClient().sync(null, null, null, null, 0, null);
+        result.cancel(true);
+        Thread.sleep(100);
+
+        assertThat(transport.requests).hasSize(1);
+    }
+
+    @Test
+    void sendsNothingMoreWhenCancelledDuringADelayFollowingARefresh() throws InterruptedException {
+        MatrixClient client = loginClient();
+        transport.script(new Response(401, Map.of(), "unknown-token"), ok("refresh"), limited("limited"), ok("sync"));
+
+        CompletableFuture<SyncResponse> result = client.syncClient().sync(null, null, null, null, 0, null);
+        result.cancel(true);
+        Thread.sleep(100);
+
+        assertThat(transport.requests).extracting(request -> request.url().getPath())
+                .containsExactly("/_matrix/client/v3/sync", "/_matrix/client/v3/refresh", "/_matrix/client/v3/sync");
     }
 
     @Test
@@ -249,14 +310,8 @@ class RetryingTransportTest {
 
     @Test
     void sendsTheRefreshedTokenAfterARateLimit() {
-        codec.registerDeserialization("login", new LoginResponse("old-token", UserId.of("@alice:example.org"),
-                "refresh-token", null, DeviceId.of("DEVICE"), null, null));
-        codec.registerDeserialization("refresh", new RefreshResponse("new-token", null, "new-refresh-token"));
-        codec.registerSerialization(Object.class, "request");
-        MatrixClient client = factory().withUsernamePassword("alice", "password", true).retryPolicy(POLICY).build();
-        transport.script(ok("login"), ok(JsonCodecTester.SUPPORTED_VERSIONS),
-                new Response(401, Map.of(), "unknown-token"), ok("refresh"), limited("limited"), ok("sync"));
-        transport.requests.clear();
+        MatrixClient client = loginClient();
+        transport.script(new Response(401, Map.of(), "unknown-token"), ok("refresh"), limited("limited"), ok("sync"));
 
         client.syncClient().syncImmediate(null, null, null, null, null);
 
