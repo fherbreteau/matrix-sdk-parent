@@ -30,6 +30,22 @@ It covers every endpoint without touching the management implementations. Altern
 
 A rate-limited request was not processed, so sending it again is safe for every method.
 
+### Innermost decorator
+
+The retry decorator sits under the identity and token refresh decorators and under the login observer, so a request sent again keeps its `user_id` and its current token.
+
+### No delay given
+
+A 429 without a usable delay is retried after one second, doubled after each further attempt and limited to the longest delay of the policy. Alternatives: resend at once, rejected as a tight loop; do not retry, rejected because the application asked for retries.
+
+### Cancellation
+
+A dependent `CompletableFuture` does not cancel its source, so `Synchronizer#sync` and the token refresh decorator chain their futures so that cancellation reaches the request or the delay in progress. A token refresh shared between requests is not cancelled.
+
+### Streaming
+
+Streaming requests are never retried. No operation of the client sends one yet: `add-media-streaming-api` has to decide whether a request without body is retried.
+
 ### Direct calls only
 
 The sync loop and the send queue always resend after 429, with or without a policy. Their requests bypass the retry decorator, so that two layers never retry the same request. They reuse the delay computation.
@@ -38,7 +54,7 @@ The sync loop and the send queue always resend after 429, with or without a poli
 
 - Breaks existing code: No: only new types and methods.
 - Breaks serialization: No.
-- Breaks binary compatibility: No: new default methods keep existing implementers linking.
+- Breaks binary compatibility: No: only a class and a factory method are added.
 - Could be an extension: No: retry must sit inside the client's transport chain. An application can wrap a `Transport`, but cannot retry one-shot bodies or see bounds shared with the SDK.
 
 ## Risks / Trade-offs

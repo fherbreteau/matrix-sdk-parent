@@ -68,6 +68,7 @@ public class MatrixClientImpl implements MatrixClient {
     private final URI wellknownUri;
     private final JsonCodec codec;
     private final Transport transport;
+    private final Transport sharedTransport;
     private final MatrixAuthentication authentication;
     private final ErrorHandler errorHandler;
     private final EventMapperImpl eventMapper;
@@ -105,6 +106,7 @@ public class MatrixClientImpl implements MatrixClient {
         this.identity = identity;
         this.authentication = authentication;
         this.transport = transport;
+        this.sharedTransport = context.transport();
         this.ownsTransport = ownsTransport;
         this.baseUri = context.baseUri();
         this.wellknownUri = context.wellknownUri();
@@ -138,6 +140,10 @@ public class MatrixClientImpl implements MatrixClient {
 
     @Override
     public void close() {
+        // The clients of an application service share its retries: only closing the application service stops them.
+        if (!identity.applicationService() && sharedTransport instanceof RetryingTransport retrying) {
+            retrying.stop();
+        }
         if (ownsTransport) {
             transport.close();
         }

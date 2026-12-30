@@ -133,7 +133,7 @@ All other endpoints. They return an immediate response, with no server-side wait
 
 ## Cross-cutting concerns
 
-- **Rate limiting**: any endpoint may return 429 `M_LIMIT_EXCEEDED` with `retry_after_ms` and/or `Retry-After`. If retries are added, the shared retry policy and whether it blocks synchronous callers or schedules asynchronous work remain design decisions.
+- **Rate limiting**: any endpoint may return 429 `M_LIMIT_EXCEEDED` with `retry_after_ms` and/or `Retry-After`. The opt-in `RetryPolicy` (`MatrixClientFactory#retryPolicy`) retries 429 answers: synchronous callers wait on their thread, asynchronous calls schedule the next attempt, and cancellation reaches the delay. Without a policy, nothing is retried.
 - **Cancellation**: the managed `/sync` loop and long downloads need defined cancellation behavior. Propagating cancellation through `CompletableFuture` to the transport is a design requirement to resolve, not current behavior.
 
 ## Design summary

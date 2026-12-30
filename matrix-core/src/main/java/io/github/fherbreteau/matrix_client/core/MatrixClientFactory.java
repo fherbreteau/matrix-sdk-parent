@@ -13,6 +13,7 @@ import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.UnsupportedServerMatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.ApplicationServiceImpl;
 import io.github.fherbreteau.matrix_client.core.internal.MatrixClientImpl;
+import io.github.fherbreteau.matrix_client.core.internal.RetryingTransport;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 
 /**
@@ -29,6 +30,7 @@ public class MatrixClientFactory {
     private Transport transport;
     private boolean ownsTransport;
     private MatrixAuthenticationProvider authenticator;
+    private RetryPolicy retryPolicy;
 
     private MatrixClientFactory(URI baseUrl) {
         this.baseUrl = Objects.requireNonNull(baseUrl);
@@ -66,6 +68,21 @@ public class MatrixClientFactory {
     public MatrixClientFactory transport(Transport transport) {
         this.transport = transport;
         ownsTransport = false;
+        return this;
+    }
+
+    /**
+     * Makes the client, or the application service and all its clients, send a rate-limited request again as the policy
+     * allows. It applies to every request with a body that can be sent again, including those of authentication,
+     * discovery and {@code /sync}. Closing the client or the application service ends the pending delays. No request is
+     * retried by default.
+     *
+     * @param policy retry policy, or {@code null} to not retry
+     * @return this factory for method chaining
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#rate-limiting Rate limiting
+     */
+    public MatrixClientFactory retryPolicy(RetryPolicy policy) {
+        retryPolicy = policy;
         return this;
     }
 
@@ -145,7 +162,7 @@ public class MatrixClientFactory {
             throw failure;
         }
         try {
-            return new MatrixClientImpl(baseUrl, discover, jsonCodec, transport, authenticator, ownsTransport);
+            return new MatrixClientImpl(baseUrl, discover, jsonCodec, requestTransport(), authenticator, ownsTransport);
         } catch (Exception failure) {
             closeOwnedTransportOnFailure(failure);
             throw failure;
@@ -178,11 +195,15 @@ public class MatrixClientFactory {
         }
         loadImplementations();
         try {
-            return new ApplicationServiceImpl(baseUrl, discover, jsonCodec, transport, asToken, ownsTransport);
+            return new ApplicationServiceImpl(baseUrl, discover, jsonCodec, requestTransport(), asToken, ownsTransport);
         } catch (Exception failure) {
             closeOwnedTransportOnFailure(failure);
             throw failure;
         }
+    }
+
+    private Transport requestTransport() {
+        return retryPolicy == null ? transport : new RetryingTransport(transport, jsonCodec, retryPolicy);
     }
 
     private void loadImplementations() {

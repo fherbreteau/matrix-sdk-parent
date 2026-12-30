@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.internal.Futures;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
@@ -86,21 +87,23 @@ public final class RefreshOnUnauthorizedTransport implements Transport {
      */
     @Override
     public CompletableFuture<Response> executeAsync(Request request) {
-        return delegate.executeAsync(request).thenCompose(response -> {
+        return Futures.compose(delegate.executeAsync(request), response -> {
             if (!isUnknownToken(response)) {
                 return CompletableFuture.completedFuture(response);
             }
             LoginMatrixAuthentication loginAuthentication = (LoginMatrixAuthentication) authentication;
-            return loginAuthentication.refreshIfUnauthorizedAsync(request.headers()).thenCompose(refreshed -> {
-                if (refreshed == null) {
-                    return CompletableFuture.completedFuture(response);
-                }
-                Map<String, String> headers = new HashMap<>(request.headers());
-                headers.putAll(authentication.buildAuthenticationHeaders(false));
-                Request retry = new Request(request.method(), request.url(), headers, request.body(),
-                        request.binaryBody());
-                return delegate.executeAsync(retry);
-            });
+            // The refresh is shared between requests: cancelling this one must not cancel it.
+            return Futures.compose(loginAuthentication.refreshIfUnauthorizedAsync(request.headers()).copy(),
+                    refreshed -> {
+                        if (refreshed == null) {
+                            return CompletableFuture.completedFuture(response);
+                        }
+                        Map<String, String> headers = new HashMap<>(request.headers());
+                        headers.putAll(authentication.buildAuthenticationHeaders(false));
+                        Request retry = new Request(request.method(), request.url(), headers, request.body(),
+                                request.binaryBody());
+                        return delegate.executeAsync(retry);
+                    });
         });
     }
 
