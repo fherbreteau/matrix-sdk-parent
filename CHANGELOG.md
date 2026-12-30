@@ -50,6 +50,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 📚 Documentation
 
+- **Community**: Add contributing guidelines, a code of conduct and a security policy, and require the implementation of a change to be verified before it is archived
 - **Architecture decisions**: Event content typing, server and room version compatibility, exception hierarchy, application service mode, extension API and room state management, in `docs/architecture/`
 - **Project site**: Skeleton of the user documentation, published on GitHub Pages from `matrix-docs`
 - **User guides**: Custom event content guide rewritten by kind of type, and new guide on features not yet in the specification
