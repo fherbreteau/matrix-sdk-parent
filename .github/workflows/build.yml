@@ -52,7 +52,7 @@ jobs:
         run: ./mvnw -B -ntp verify
 
   docs:
-    name: Build documentation and check Javadoc
+    name: Check Javadoc
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -70,8 +70,7 @@ jobs:
           cache: 'maven'
 
       - name: Check the Javadoc
-        # matrix-model fails on any Javadoc warning (failOnWarnings in its POM);
-        # the other modules only fail on Javadoc errors.
+        # Every module fails on any Javadoc warning (failOnWarnings in the parent POM).
         run: ./mvnw -B -ntp compile javadoc:javadoc
 
   quality:
