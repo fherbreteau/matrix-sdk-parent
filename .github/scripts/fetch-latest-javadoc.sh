@@ -84,8 +84,12 @@ print(max(snapshots, key=lambda v: [int(n) for n in re.findall(r"\d+", v)], defa
   [[ -n "$version" ]] || return 1
   download "$PACKAGES/$module/$version/maven-metadata.xml" "$WORK_DIR/snapshot.xml" "${auth[@]}" || return 1
   # The files of a snapshot are named after its timestamp and build number
-  value=$(xml_text "$WORK_DIR/snapshot.xml" \
-    "versioning/snapshotVersions/snapshotVersion[classifier='javadoc'][extension='jar']/value")
+  # GitHub Packages also lists the files of earlier builds, oldest first
+  value=$(python3 -I -c 'import sys, xml.etree.ElementTree as tree
+jars = tree.parse(sys.argv[1]).iterfind(
+    "versioning/snapshotVersions/snapshotVersion[classifier=\"javadoc\"][extension=\"jar\"]")
+latest = max(jars, key=lambda jar: jar.findtext("updated", ""), default=None)
+print("" if latest is None else latest.findtext("value", ""))' "$WORK_DIR/snapshot.xml")
   [[ -n "$value" ]] || return 1
   echo "$module: latest snapshot $value"
   download "$PACKAGES/$module/$version/$module-$value-javadoc.jar" "$jar" "${auth[@]}"
