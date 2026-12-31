@@ -131,6 +131,9 @@ class Apache5HttpTransportTest {
             CloseableHttpAsyncClient asyncClient = HttpAsyncClients.createDefault();
             Apache5HttpTransport transport = new Apache5HttpTransport(client, asyncClient);
             Request request = new Request(Method.GET, server.url("/").uri(), Map.of(), null);
+            server.enqueue(new MockResponse().setBody("ok"));
+            // The reactor starts on another thread: only a response proves that it is running
+            assertThat(transport.executeAsync(request)).succeedsWithin(10, TimeUnit.SECONDS);
             assertThat(asyncClient.getStatus()).isEqualTo(IOReactorStatus.ACTIVE);
 
             transport.close();
