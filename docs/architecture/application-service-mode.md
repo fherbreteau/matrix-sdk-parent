@@ -2,7 +2,7 @@
 
 Design for using the SDK as the Client-Server client of an application service (AS).
 
-Status: **accepted**, implemented except for the [follow-up](#follow-up) items. See [Decisions](#decisions) and [Follow-up](#follow-up).
+Status: **accepted**, implemented except for the [follow-up](#follow-up) item. See [Decisions](#decisions) and [Follow-up](#follow-up).
 
 Sources: [Application Service API v1.19 — Client-Server API Extensions](https://spec.matrix.org/v1.19/application-service-api/#client-server-api-extensions), [Client-Server API v1.19](https://spec.matrix.org/v1.19/client-server-api/), OpenAPI definitions `data/api/client-server/appservice_*.yaml` of the `v1.19` tag of [`matrix-org/matrix-spec`](https://github.com/matrix-org/matrix-spec).
 
@@ -65,6 +65,9 @@ ApplicationService appService = MatrixClientFactory.factory("https://matrix.exam
 UserId alice = appService.registerUser("_irc_alice");   // POST /register, m.login.application_service, inhibit_login=true
 Duration ping = appService.ping("irc-bridge", null);    // POST /_matrix/client/v1/appservice/{appserviceId}/ping
 appService.publishRoom("irc", roomId, Visibility.PUBLIC); // PUT /directory/list/appservice/{networkId}/{roomId}
+
+// A session of its own for a user: POST /login, m.login.application_service
+MatrixClient aliceSession = appService.login(alice, DeviceId.of("BRIDGE"), "Bridge");
 
 // Clients, one per identity
 MatrixClient sender = appService.senderClient();                    // no user_id: acts as sender_localpart
@@ -142,7 +145,16 @@ MatrixClientFactory ──applicationService(asToken)──▶ ApplicationServic
 | Device deletion and cross-signing upload | AS clients send them without authentication data; the server must not ask for UIA. If it still answers 401 with flows, the SDK surfaces it as usual (`AdditionalAuthenticationRequiredMatrixException`). |
 | New error codes | `M_EXCLUSIVE`, `M_UNKNOWN_DEVICE`, `M_APPSERVICE_LOGIN_UNSUPPORTED` are carried by `MatrixException#getCode`. No new exception type. |
 | Server versions | Read once, authenticated with the `as_token`, when the `ApplicationService` is created. Virtual user clients share them ([follow-up](#follow-up)). `client(userId, deviceId)` logs a warning when the server does not advertise v1.17. |
-| `POST /login` with `m.login.application_service` | Deferred, **must be added later** (see [Follow-up](#follow-up)). |
+| `POST /login` with `m.login.application_service` | `login` returns a regular client (see [Logging a user in](#logging-a-user-in)). |
+
+### Logging a user in
+
+`ApplicationService#login(userId, deviceId, initialDeviceDisplayName)` sends `POST /login` with the `as_token` at once, and returns a client which behaves as after a password login: it uses the issued access token, sends no `user_id`, and has none of the restrictions of identity assertion. It cannot set event timestamps, which need the `as_token`.
+
+- The login asks for a refresh token.
+- The server versions are read again with the new token, for this client only. It shares the discovery, codec, transport and room version cache of the application service.
+- The application owns the session and can log it out. As with a password login, a request sent after a logout logs in again. The SDK does not cache the returned clients.
+- Closing the client closes nothing, and does not stop the retries of the application service.
 
 ### Observed behaviour of Synapse
 
@@ -159,6 +171,7 @@ Recorded with `matrixdotorg/synapse:v1.164.1` by `ApplicationServiceSynapseInteg
 | `GET /mutual_rooms` with the other user and an asserted `user_id` | 400 `M_INVALID_PARAM`, duplicate parameter |
 | `GET /mutual_rooms` of the sender, naming another user | The server acts as **that user** |
 | `ping` with a registration without `url` | `M_URL_NOT_SET` |
+| `login` of a virtual user with a device ID, then `/sync` and `logout` | The session has that device; the application service still acts as the user after the logout |
 
 Synapse does not refuse account management with identity assertion, so the SDK block is the only protection. It is kept: the specification excludes these endpoints from identity assertion.
 
@@ -222,7 +235,7 @@ The project is at `1.0.0-SNAPSHOT` and has never been released.
 
 | Question | Answer |
 |---|---|
-| 1. Does it break existing code? | Only external implementations of `RoomManagement`, which must implement the four new timestamp methods. `MatrixClient`, `MatrixAuthentication` and `Transport` signatures are unchanged; `JsonCodec` and `Transport` implementations must now be thread-safe. |
+| 1. Does it break existing code? | Only external implementations of `RoomManagement`, which must implement the four new timestamp methods, and of `ApplicationService`, which must implement `login`. `MatrixClient`, `MatrixAuthentication` and `Transport` signatures are unchanged; `JsonCodec` and `Transport` implementations must now be thread-safe. |
 | 2. Does it break serialization? | No. Existing model records are unchanged. |
 | 3. Does it break binary compatibility? | No for callers: additions only on public types. An external `RoomManagement` compiled before has no timestamp methods. |
 | 4. Could it be done through an extension? | Partly, through a transport decorator (alternative D), but not correctly: the `ts` and `/sync` rules need to know the endpoint, and the identity would have to travel through a `ThreadLocal`. The design belongs in `matrix-core`. |
@@ -232,14 +245,13 @@ The project is at `1.0.0-SNAPSHOT` and has never been released.
 1. **Names**: `ApplicationService`, `senderClient()`, `client(UserId)`, `client(UserId, DeviceId)`, `MatrixClientFactory#applicationService(String)`. `ping` returns the `Duration` of the response, its only field.
 2. **Account management**: blocked in the SDK on AS clients (`UnsupportedOperationException`). Kept after the tests against Synapse, which does not refuse it.
 3. **Namespace check**: no local check. The SDK relies on the server error (`M_EXCLUSIVE` / `M_FORBIDDEN`) and does not take the registration namespace patterns.
-4. **AS login** (`POST /login` with `m.login.application_service`): out of the first version, but required before the final version.
+4. **AS login** (`POST /login` with `m.login.application_service`): left out of the first version, required before the final version, and since implemented as `ApplicationService#login` (see [Logging a user in](#logging-a-user-in)).
 5. **Homeserver → AS side**: never handled by the SDK, in any module. The SDK is limited to client → homeserver communication, whether the client is an application service or a regular user. The Application Service API endpoints (transactions, user and room alias queries, ping, third-party lookups) are implemented by each application service project.
 
 ## Follow-up
 
-Work deferred by the decisions above. **Each item must be done before the final version.**
+Work deferred by the decisions above. **It must be done before the final version.**
 
 | Item | What to do |
 |---|---|
-| AS login | Add `POST /login` with `m.login.application_service` to `ApplicationService` ([spec](https://spec.matrix.org/v1.19/application-service-api/#server-admin-style-permissions)). It returns a regular `MatrixClient` with its own access token. On servers without the legacy authentication API, the server answers 400 `M_APPSERVICE_LOGIN_UNSUPPORTED`. |
 | Versions of a virtual user | Decide how `client(UserId)` reads the versions of its user: `/versions` with identity assertion, or a login first. Not tested yet ([server-version-compatibility.md](server-version-compatibility.md#2-version-detection-after-discovery-and-after-each-login), test 5). Until then virtual user clients use the versions read for the application service. |

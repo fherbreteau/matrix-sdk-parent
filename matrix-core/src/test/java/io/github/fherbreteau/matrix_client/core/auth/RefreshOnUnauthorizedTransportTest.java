@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.internal.LoginMatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
 import io.github.fherbreteau.matrix_client.core.transport.Method;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
@@ -50,7 +51,7 @@ class RefreshOnUnauthorizedTransportTest {
         };
         JsonCodec codec = codec();
         LoginMatrixAuthentication authentication = new LoginMatrixAuthentication(URI.create("https://matrix.example"),
-                codec, delegate, new LoginAuthenticationProvider("alice", "password", true));
+                codec, delegate, "alice", "password", true);
         Transport wrapper = RefreshOnUnauthorizedTransport.wrap(delegate, authentication, codec);
 
         wrapper.close();
@@ -65,7 +66,7 @@ class RefreshOnUnauthorizedTransportTest {
         JsonCodec codec = codec();
         RecordingTransport delegate = new RecordingTransport();
         LoginMatrixAuthentication authentication = new LoginMatrixAuthentication(URI.create("https://matrix.example"),
-                codec, delegate, new LoginAuthenticationProvider("alice", "password", true));
+                codec, delegate, "alice", "password", true);
         authentication.buildAuthenticationHeaders(true);
         Transport transport = RefreshOnUnauthorizedTransport.wrap(delegate, authentication, codec);
         URI uri = URI.create("https://matrix.example/_matrix/client/v3/account/whoami");
@@ -84,7 +85,7 @@ class RefreshOnUnauthorizedTransportTest {
         JsonCodec codec = codec();
         RecordingTransport delegate = new RecordingTransport();
         LoginMatrixAuthentication authentication = new LoginMatrixAuthentication(URI.create("https://matrix.example"),
-                codec, delegate, new LoginAuthenticationProvider("alice", "password", true));
+                codec, delegate, "alice", "password", true);
         authentication.buildAuthenticationHeaders(true);
         Transport transport = RefreshOnUnauthorizedTransport.wrap(delegate, authentication, codec);
         URI uri = URI.create("https://matrix.example/_matrix/client/v3/account/whoami");
@@ -108,8 +109,7 @@ class RefreshOnUnauthorizedTransportTest {
         assertThat(RefreshOnUnauthorizedTransport.wrap(delegate, fixedAuthentication, codec)).isSameAs(delegate);
 
         LoginMatrixAuthentication loginAuthentication = new LoginMatrixAuthentication(
-                URI.create("https://matrix.example"), codec, delegate,
-                new LoginAuthenticationProvider("alice", "password", true));
+                URI.create("https://matrix.example"), codec, delegate, "alice", "password", true);
         Transport wrapper = RefreshOnUnauthorizedTransport.wrap(delegate, loginAuthentication, codec);
         for (int i = 0; i < 4; i++) {
             assertThat(wrapper.get(URI_VALUE, Map.of())).isSameAs(delegate.responses.get(i));
@@ -122,7 +122,7 @@ class RefreshOnUnauthorizedTransportTest {
         JsonCodec codec = codec();
         ScriptedRecordingTransport delegate = new ScriptedRecordingTransport(new Response(401, Map.of(), "unknown"));
         LoginMatrixAuthentication refreshing = new LoginMatrixAuthentication(URI.create("https://matrix.example"),
-                codec, delegate, new LoginAuthenticationProvider("alice", "password", true));
+                codec, delegate, "alice", "password", true);
         Transport wrapper = RefreshOnUnauthorizedTransport.wrap(delegate, refreshing, codec);
 
         assertThat(wrapper.get(URI_VALUE, Map.of())).isSameAs(delegate.responses.getFirst());
@@ -131,7 +131,7 @@ class RefreshOnUnauthorizedTransportTest {
         ScriptedRecordingTransport noRefreshDelegate = new ScriptedRecordingTransport(
                 new Response(401, Map.of(), "unknown"));
         LoginMatrixAuthentication noRefresh = new LoginMatrixAuthentication(URI.create("https://matrix.example"), codec,
-                noRefreshDelegate, new LoginAuthenticationProvider("alice", "password", false));
+                noRefreshDelegate, "alice", "password", false);
         assertThat(RefreshOnUnauthorizedTransport.wrap(noRefreshDelegate, noRefresh, codec).get(URI_VALUE,
                 Map.of("Authorization", "Bearer token"))).isSameAs(noRefreshDelegate.responses.getFirst());
         assertThat(noRefreshDelegate.requests).hasSize(1);
@@ -144,7 +144,7 @@ class RefreshOnUnauthorizedTransportTest {
                 new Response(401, Map.of(), "unknown"), new Response(200, Map.of(), "refresh"),
                 new Response(200, Map.of(), "retried"));
         LoginMatrixAuthentication authentication = new LoginMatrixAuthentication(URI.create("https://matrix.example"),
-                codec, delegate, new LoginAuthenticationProvider("alice", "password", true));
+                codec, delegate, "alice", "password", true);
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
         Transport wrapper = RefreshOnUnauthorizedTransport.wrap(delegate, authentication, codec);
         Request request = new Request(Method.PUT, URI_VALUE,
@@ -168,7 +168,7 @@ class RefreshOnUnauthorizedTransportTest {
         ScriptedRecordingTransport noRefreshTransport = new ScriptedRecordingTransport(
                 new Response(401, Map.of(), "unknown"));
         LoginMatrixAuthentication noSession = new LoginMatrixAuthentication(URI.create("https://matrix.example"), codec,
-                noRefreshTransport, new LoginAuthenticationProvider("alice", "password", true));
+                noRefreshTransport, "alice", "password", true);
         Transport noSessionWrapper = RefreshOnUnauthorizedTransport.wrap(noRefreshTransport, noSession, codec);
         assertThat(noSessionWrapper.getAsync(URI_VALUE, Map.of()).join())
                 .isSameAs(noRefreshTransport.responses.getFirst());
@@ -178,7 +178,7 @@ class RefreshOnUnauthorizedTransportTest {
                 new Response(401, Map.of(), "unknown"), new Response(200, Map.of(), "refresh"),
                 new Response(200, Map.of(), "retried"));
         LoginMatrixAuthentication authentication = new LoginMatrixAuthentication(URI.create("https://matrix.example"),
-                codec, delegate, new LoginAuthenticationProvider("alice", "password", true));
+                codec, delegate, "alice", "password", true);
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
         Transport wrapper = RefreshOnUnauthorizedTransport.wrap(delegate, authentication, codec);
 
@@ -203,7 +203,7 @@ class RefreshOnUnauthorizedTransportTest {
         };
         JsonCodec codec = codec();
         LoginMatrixAuthentication authentication = new LoginMatrixAuthentication(URI.create("https://matrix.example"),
-                codec, broken, new LoginAuthenticationProvider("alice", "password", true));
+                codec, broken, "alice", "password", true);
         Transport wrapper = RefreshOnUnauthorizedTransport.wrap(broken, authentication, codec);
 
         assertThatExceptionOfType(IllegalStateException.class).isThrownBy(() -> wrapper.get(URI_VALUE, Map.of()))

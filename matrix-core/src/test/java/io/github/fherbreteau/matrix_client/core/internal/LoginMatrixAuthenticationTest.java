@@ -1,4 +1,4 @@
-package io.github.fherbreteau.matrix_client.core.auth;
+package io.github.fherbreteau.matrix_client.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -191,8 +191,7 @@ class LoginMatrixAuthenticationTest {
 
     private static LoginMatrixAuthentication authentication(RecordingTransport transport, boolean refresh,
             JsonCodec codec) {
-        return new LoginMatrixAuthentication(BASE_URI, codec, transport,
-                new LoginAuthenticationProvider("alice", "password", refresh));
+        return new LoginMatrixAuthentication(BASE_URI, codec, transport, "alice", "password", refresh);
     }
 
     private static JsonCodec codec() {

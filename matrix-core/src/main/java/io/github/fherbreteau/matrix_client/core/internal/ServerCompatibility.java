@@ -37,6 +37,18 @@ final class ServerCompatibility {
         this.transport = transport;
     }
 
+    /** Returns a separate view of the same server, starting from the versions known by this one. */
+    ServerCompatibility copy() {
+        return new ServerCompatibility(versionsUri, codec, transport, versions.get());
+    }
+
+    private ServerCompatibility(URI versionsUri, JsonCodec codec, Transport transport, VersionsResponse known) {
+        this.versionsUri = versionsUri;
+        this.codec = codec;
+        this.transport = transport;
+        versions.set(known);
+    }
+
     /**
      * Compatibility of a management object built without a client: the versions are unknown, so nothing is adapted.
      */

@@ -19,6 +19,8 @@ import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.account.RegisterRequest;
 import io.github.fherbreteau.matrix_client.model.account.RegisterResponse;
+import io.github.fherbreteau.matrix_client.model.auth.LoginRequest;
+import io.github.fherbreteau.matrix_client.model.auth.LoginRequest.UserIdentifier;
 import io.github.fherbreteau.matrix_client.model.room.Visibility;
 
 public class ApplicationServiceImpl implements ApplicationService {
@@ -65,6 +67,14 @@ public class ApplicationServiceImpl implements ApplicationService {
         context.compatibility().checkParameter(ServerFeature.DEVICE_MASQUERADING, "device_id");
         return MatrixClientImpl.applicationServiceClient(context, asToken,
                 RequestIdentity.virtualUser(userId, deviceId));
+    }
+
+    @Override
+    public MatrixClient login(UserId userId, DeviceId deviceId, String initialDeviceDisplayName) {
+        requireNonNull(userId);
+        LoginRequest request = new LoginRequest(LoginRequest.APPLICATION_SERVICE, new UserIdentifier(userId.value()),
+                null, null, true, deviceId, initialDeviceDisplayName);
+        return MatrixClientImpl.applicationServiceLogin(context, asToken, request);
     }
 
     @Override

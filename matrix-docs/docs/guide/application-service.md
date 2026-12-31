@@ -33,6 +33,20 @@ Obtaining a client sends no request. The identity of a client never changes, wha
 - `ping(appserviceId, transactionId)` asks the homeserver to ping the application service.
 - `publishRoom(networkId, roomId, visibility)` lists a room in the directory of a network.
 
+## Log a user in
+
+`login` opens a session for a user of the namespaces and returns a regular client with its own access token:
+
+```java
+MatrixClient alice = appService.login(userId, DeviceId.of("BRIDGE"), "Bridge");
+alice.syncClient();
+alice.logout();
+```
+
+The device ID and display name may be `null`. Each login without a device ID creates a new device, so give one to reuse it. The client behaves as after a password login: none of the differences below applies to it, and it cannot set the time of an event. The application owns the session; as with a password login, a request sent after `logout` logs in again.
+
+A homeserver without the legacy authentication API refuses the login with `M_APPSERVICE_LOGIN_UNSUPPORTED`.
+
 ## Differences from a regular client
 
 - `sendMessage`, `sendEvent`, `sendRedaction` and `sendState` accept an `Instant` to set the time of the event. A regular client given one throws `IllegalStateException`.
@@ -43,5 +57,4 @@ Obtaining a client sends no request. The identity of a client never changes, wha
 
 ## Limitations
 
-- Login with `m.login.application_service` is not implemented.
 - Virtual user clients use the server versions read for the application service, which may differ from those of the user.

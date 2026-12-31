@@ -29,6 +29,15 @@ record MatrixContext(URI wellknownUri, URI baseUri, JsonCodec codec, Transport t
                 RoomVersions.newCache());
     }
 
+    /**
+     * The same connection for a client with its own session: it starts from the known server versions, and reading them
+     * again after its login does not change those of the other clients.
+     */
+    MatrixContext forNewSession() {
+        return new MatrixContext(wellknownUri, baseUri, codec, transport, eventMapper, compatibility.copy(),
+                roomVersionCache);
+    }
+
     private static URI resolveBaseUri(boolean discover, URI baseUri, JsonCodec codec, Transport transport) {
         if (!discover) {
             return baseUri;

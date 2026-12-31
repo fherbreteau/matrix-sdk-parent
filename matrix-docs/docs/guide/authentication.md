@@ -22,4 +22,4 @@ Use `.withAccessToken(userId, accessToken)` when your application has already ob
 
 ## Limitations
 
-Interactive authentication flows are not exposed as a general-purpose SDK flow yet. Application-service login via `m.login.application_service` is also deferred; see [application services](application-service.md).
+Interactive authentication flows are not exposed as a general-purpose SDK flow yet. An application service logs a user of its namespaces in with `ApplicationService#login`; see [application services](application-service.md).
