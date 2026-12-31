@@ -1,9 +1,12 @@
 package io.github.fherbreteau.matrix_client.core;
 
+import java.io.InputStream;
 import java.net.URI;
+import java.time.Duration;
 
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.RateLimitMatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.UnsupportedStreamingMatrixException;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.model.media.CreateContentResponse;
 import io.github.fherbreteau.matrix_client.model.media.UrlPreviewResponse;
@@ -170,4 +173,138 @@ public interface MediaManagement {
      *       /_matrix/media/v3/upload/{serverName}/{mediaId}
      */
     void upload(String serverName, String mediaId, byte[] content, String contentType, String filename);
+
+    /**
+     * Downloads media without holding the content in memory. Rate-limited requests are not sent again, whatever the
+     * retry policy.
+     *
+     * @param serverName  media server name from the MXC URI
+     * @param mediaId     media identifier from the MXC URI
+     * @param allowRemote whether the homeserver may fetch media from a remote server, or {@code null} to omit the
+     *                        parameter
+     * @param timeout     how long the server may wait for media which is not uploaded yet, sent as {@code timeout_ms},
+     *                        or {@code null} to omit it. The timeouts of the transport still apply.
+     * @return the content, which the caller must close
+     * @throws NullPointerException                if {@code serverName} or {@code mediaId} is {@code null}
+     * @throws IllegalArgumentException            if {@code timeout} is negative
+     * @throws UnsupportedStreamingMatrixException if the transport does not support streaming
+     * @throws UnsupportedOperationException       if this implementation does not provide streaming
+     * @throws MatrixException                     if the homeserver rejects the request, including with
+     *                                                 {@code M_NOT_YET_UPLOADED} when the media is still not uploaded
+     * @matrix.added v1.11
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv1mediadownloadservernamemediaid GET
+     *       /_matrix/client/v1/media/download/{serverName}/{mediaId}
+     */
+    default MediaDownload downloadStream(String serverName, String mediaId, Boolean allowRemote, Duration timeout) {
+        throw new UnsupportedOperationException("Streaming media is not provided by this implementation");
+    }
+
+    /**
+     * Downloads media with a caller-supplied filename, without holding the content in memory. Rate-limited requests are
+     * not sent again, whatever the retry policy.
+     *
+     * @param serverName  media server name from the MXC URI
+     * @param mediaId     media identifier from the MXC URI
+     * @param fileName    suggested filename to use in the response disposition
+     * @param allowRemote whether the homeserver may fetch media from a remote server, or {@code null} to omit the
+     *                        parameter
+     * @param timeout     how long the server may wait for media which is not uploaded yet, sent as {@code timeout_ms},
+     *                        or {@code null} to omit it. The timeouts of the transport still apply.
+     * @return the content, which the caller must close
+     * @throws NullPointerException                if any path parameter is {@code null}
+     * @throws IllegalArgumentException            if {@code timeout} is negative
+     * @throws UnsupportedStreamingMatrixException if the transport does not support streaming
+     * @throws UnsupportedOperationException       if this implementation does not provide streaming
+     * @throws MatrixException                     if the homeserver rejects the request, including with
+     *                                                 {@code M_NOT_YET_UPLOADED} when the media is still not uploaded
+     * @matrix.added v1.11
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv1mediadownloadservernamemediaidfilename
+     *       GET /_matrix/client/v1/media/download/{serverName}/{mediaId}/{fileName}
+     */
+    default MediaDownload downloadStream(String serverName, String mediaId, String fileName, Boolean allowRemote,
+            Duration timeout) {
+        throw new UnsupportedOperationException("Streaming media is not provided by this implementation");
+    }
+
+    /**
+     * Gets a thumbnail without holding the content in memory. Rate-limited requests are not sent again, whatever the
+     * retry policy.
+     *
+     * @param serverName  media server name from the MXC URI
+     * @param mediaId     media identifier from the MXC URI
+     * @param width       requested thumbnail width in pixels; must be positive
+     * @param height      requested thumbnail height in pixels; must be positive
+     * @param method      thumbnail method, such as {@code crop} or {@code scale}
+     * @param allowRemote whether the homeserver may fetch media from a remote server, or {@code null} to omit the
+     *                        parameter
+     * @param animated    whether the homeserver may return an animated thumbnail, or {@code null} to omit the
+     *                        parameter. Added in Matrix v1.11.
+     * @param timeout     how long the server may wait for media which is not uploaded yet, sent as {@code timeout_ms},
+     *                        or {@code null} to omit it. The timeouts of the transport still apply.
+     * @return the content, which the caller must close
+     * @throws NullPointerException                if {@code serverName}, {@code mediaId}, or {@code method} is
+     *                                                 {@code null}
+     * @throws IllegalArgumentException            if {@code width} or {@code height} is not positive, or
+     *                                                 {@code timeout} is negative
+     * @throws UnsupportedStreamingMatrixException if the transport does not support streaming
+     * @throws UnsupportedOperationException       if this implementation does not provide streaming
+     * @throws MatrixException                     if the homeserver rejects the request, including with
+     *                                                 {@code M_NOT_YET_UPLOADED} when the media is still not uploaded
+     * @matrix.added v1.11
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv1mediathumbnailservernamemediaid GET
+     *       /_matrix/client/v1/media/thumbnail/{serverName}/{mediaId}
+     */
+    @SuppressWarnings("java:S107") // the parameters of thumbnail, plus the timeout
+    default MediaDownload thumbnailStream(String serverName, String mediaId, int width, int height, String method,
+            Boolean allowRemote, Boolean animated, Duration timeout) {
+        throw new UnsupportedOperationException("Streaming media is not provided by this implementation");
+    }
+
+    /**
+     * Uploads media read from a stream, without holding it in memory. The stream is read once and not closed. Such a
+     * request cannot be sent again: it is not retried after rate limiting, nor after an expired access token, which is
+     * refreshed for the next request.
+     *
+     * @param content       bytes sent unchanged as the request body; the caller closes it
+     * @param contentLength number of bytes of the content, or {@code -1} when unknown; some servers, such as Synapse,
+     *                          refuse an upload without its length
+     * @param contentType   media type of the content, or {@code null} to use {@code application/octet-stream}
+     * @param filename      optional filename to associate with the upload, or {@code null} to omit it
+     * @return MXC URI of the uploaded content
+     * @throws NullPointerException                if {@code content} is {@code null}
+     * @throws IllegalArgumentException            if {@code contentLength} is less than {@code -1}
+     * @throws UnsupportedStreamingMatrixException if the transport does not support streaming
+     * @throws UnsupportedOperationException       if this implementation does not provide streaming
+     * @throws MatrixException                     if the homeserver rejects the authenticated request
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixmediav3upload POST /_matrix/media/v3/upload
+     */
+    default URI upload(InputStream content, long contentLength, String contentType, String filename) {
+        throw new UnsupportedOperationException("Streaming media is not provided by this implementation");
+    }
+
+    /**
+     * Uploads media read from a stream to a previously reserved MXC URI, without holding it in memory. The stream is
+     * read once and not closed. Such a request cannot be sent again: it is not retried after rate limiting, nor after
+     * an expired access token, which is refreshed for the next request.
+     *
+     * @param serverName    media server name from the reserved MXC URI
+     * @param mediaId       media identifier from the reserved MXC URI
+     * @param content       bytes sent unchanged as the request body; the caller closes it
+     * @param contentLength number of bytes of the content, or {@code -1} when unknown; some servers, such as Synapse,
+     *                          refuse an upload without its length
+     * @param contentType   media type of the content, or {@code null} to use {@code application/octet-stream}
+     * @param filename      optional filename to associate with the upload, or {@code null} to omit it
+     * @throws NullPointerException                if {@code serverName}, {@code mediaId}, or {@code content} is
+     *                                                 {@code null}
+     * @throws IllegalArgumentException            if {@code contentLength} is less than {@code -1}
+     * @throws UnsupportedStreamingMatrixException if the transport does not support streaming
+     * @throws UnsupportedOperationException       if this implementation does not provide streaming
+     * @throws MatrixException                     if the homeserver rejects the authenticated request
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#put_matrixmediav3uploadservernamemediaid PUT
+     *       /_matrix/media/v3/upload/{serverName}/{mediaId}
+     */
+    default void upload(String serverName, String mediaId, InputStream content, long contentLength, String contentType,
+            String filename) {
+        throw new UnsupportedOperationException("Streaming media is not provided by this implementation");
+    }
 }

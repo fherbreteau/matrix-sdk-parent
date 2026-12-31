@@ -2,12 +2,15 @@ package io.github.fherbreteau.matrix_client.core.internal;
 
 import static java.lang.System.Logger.Level.WARNING;
 
+import java.net.URI;
 import java.util.concurrent.CompletableFuture;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.transport.Method;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.StreamingRequest;
+import io.github.fherbreteau.matrix_client.core.transport.StreamingResponse;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.auth.LoginResponse;
 
@@ -45,13 +48,43 @@ final class LoginAwareTransport implements Transport {
     }
 
     @Override
+    public boolean supportsStreaming() {
+        return delegate.supportsStreaming();
+    }
+
+    @Override
+    public StreamingResponse executeStreaming(StreamingRequest request) {
+        StreamingResponse response = delegate.executeStreaming(request);
+        return isLogin(request.method(), request.url()) ? afterLogin(request, response) : response;
+    }
+
+    @Override
+    public CompletableFuture<StreamingResponse> executeStreamingAsync(StreamingRequest request) {
+        CompletableFuture<StreamingResponse> future = delegate.executeStreamingAsync(request);
+        if (!isLogin(request.method(), request.url())) {
+            return future;
+        }
+        return Futures.compose(future, response -> StreamedBodies.readAsync(() -> afterLogin(request, response)));
+    }
+
+    @Override
     public void close() {
         delegate.close();
     }
 
+    // A login answer is small: it is read here, then given back to the caller.
+    private StreamingResponse afterLogin(StreamingRequest request, StreamingResponse response) {
+        Response buffered = StreamedBodies.buffer(response);
+        afterResponse(new Request(request.method(), request.url(), request.headers(), null), buffered);
+        return StreamedBodies.replay(buffered);
+    }
+
+    private static boolean isLogin(Method method, URI url) {
+        return method == Method.POST && url.getPath().endsWith("/_matrix/client/v3/login");
+    }
+
     private void afterResponse(Request request, Response response) {
-        if (request.method() != Method.POST || !request.url().getPath().endsWith("/_matrix/client/v3/login")
-                || !response.isSuccess()) {
+        if (!isLogin(request.method(), request.url()) || !response.isSuccess()) {
             return;
         }
         LoginResponse session;

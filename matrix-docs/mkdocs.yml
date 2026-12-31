@@ -42,6 +42,7 @@ nav:
       - Getting started: guide/getting-started.md
       - Authentication: guide/authentication.md
       - Rooms: guide/rooms.md
+      - Media: guide/media.md
       - Synchronization: guide/sync.md
       - Events: guide/events.md
       - Custom event content: guide/custom-events.md

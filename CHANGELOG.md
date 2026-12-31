@@ -18,6 +18,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🚀 Features
 
+- **Media streaming**: `MediaManagement` uploads from an `InputStream` and returns downloads and thumbnails as a closeable `MediaDownload`, with the `timeout_ms` parameter
 - **Rate limiting**: `MatrixClientFactory#retryPolicy` opts into sending requests answered with HTTP 429 again, within a bounded number of attempts and delay
 - **Release**: GitHub releases also attach the jars of the HTTP transports and JSON codecs
 - **Snapshots**: Each successful build of `main` publishes its snapshot, with source and Javadoc jars, to the GitHub Packages Maven registry

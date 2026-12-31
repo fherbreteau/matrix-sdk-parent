@@ -3,19 +3,28 @@ package io.github.fherbreteau.matrix_client.core.internal;
 import static java.lang.System.Logger.Level.INFO;
 import static java.lang.System.Logger.Level.WARNING;
 
+import java.io.InputStream;
 import java.net.URI;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
+import io.github.fherbreteau.matrix_client.core.MediaDownload;
 import io.github.fherbreteau.matrix_client.core.MediaManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.UnsupportedStreamingMatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.model.ContentUriResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.MediaConfigResponse;
+import io.github.fherbreteau.matrix_client.core.transport.Method;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.StreamingRequest;
+import io.github.fherbreteau.matrix_client.core.transport.StreamingResponse;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.media.CreateContentResponse;
 import io.github.fherbreteau.matrix_client.model.media.UrlPreviewResponse;
@@ -23,6 +32,9 @@ import io.github.fherbreteau.matrix_client.model.media.UrlPreviewResponse;
 public class MediaManagementImpl implements MediaManagement {
 
     private static final System.Logger LOGGER = System.getLogger(MediaManagementImpl.class.getName());
+
+    private static final String UPLOAD_ENDPOINT = "/_matrix/media/v3/upload";
+    private static final String RESERVED_UPLOAD_ENDPOINT = UPLOAD_ENDPOINT + "/{serverName}/{mediaId}";
 
     private final URI baseUri;
     private final Transport transport;
@@ -73,22 +85,46 @@ public class MediaManagementImpl implements MediaManagement {
     @Override
     public Response thumbnail(String serverName, String mediaId, int width, int height, String method,
             Boolean allowRemote, Boolean animated) {
-        if (width <= 0 || height <= 0) {
-            throw new IllegalArgumentException("Thumbnail dimensions must be positive");
-        }
-        Objects.requireNonNull(method);
-        if (animated != null) {
-            compatibility.checkParameter(ServerFeature.ANIMATED_THUMBNAILS, "animated");
-        }
-        return getMedia("thumbnail/{serverName}/{mediaId}", builder -> {
-            builder.queryParam("width", width).queryParam("height", height).queryParam("method", method);
-            if (allowRemote != null) {
-                builder.queryParam("allow_remote", allowRemote);
-            }
-            if (animated != null) {
-                builder.queryParam("animated", animated);
-            }
-        }, true, Objects.requireNonNull(serverName), Objects.requireNonNull(mediaId));
+        return getMedia("thumbnail/{serverName}/{mediaId}",
+                thumbnailQuery(width, height, method, allowRemote, animated), true, Objects.requireNonNull(serverName),
+                Objects.requireNonNull(mediaId));
+    }
+
+    @Override
+    public MediaDownload downloadStream(String serverName, String mediaId, Boolean allowRemote, Duration timeout) {
+        return streamMedia("download/{serverName}/{mediaId}", downloadQuery(allowRemote, timeout),
+                Objects.requireNonNull(serverName), Objects.requireNonNull(mediaId));
+    }
+
+    @Override
+    public MediaDownload downloadStream(String serverName, String mediaId, String fileName, Boolean allowRemote,
+            Duration timeout) {
+        return streamMedia("download/{serverName}/{mediaId}/{fileName}", downloadQuery(allowRemote, timeout),
+                Objects.requireNonNull(serverName), Objects.requireNonNull(mediaId), Objects.requireNonNull(fileName));
+    }
+
+    @Override
+    public MediaDownload thumbnailStream(String serverName, String mediaId, int width, int height, String method,
+            Boolean allowRemote, Boolean animated, Duration timeout) {
+        Consumer<UriBuilder> query = thumbnailQuery(width, height, method, allowRemote, animated)
+                .andThen(timeoutQuery(timeout));
+        return streamMedia("thumbnail/{serverName}/{mediaId}", query, Objects.requireNonNull(serverName),
+                Objects.requireNonNull(mediaId));
+    }
+
+    @Override
+    public URI upload(InputStream content, long contentLength, String contentType, String filename) {
+        Response response = sendStream(Method.POST, uploadUri(UPLOAD_ENDPOINT, filename), content, contentLength,
+                contentType);
+        return codec.deserialize(response.body(), ContentUriResponse.class).contentUri();
+    }
+
+    @Override
+    public void upload(String serverName, String mediaId, InputStream content, long contentLength, String contentType,
+            String filename) {
+        URI uri = uploadUri(RESERVED_UPLOAD_ENDPOINT, filename, Objects.requireNonNull(serverName),
+                Objects.requireNonNull(mediaId));
+        sendStream(Method.PUT, uri, content, contentLength, contentType);
     }
 
     @Override
@@ -115,7 +151,7 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public URI upload(String content, String contentType, String filename) {
-        URI uri = uploadUri("/_matrix/media/v3/upload", filename);
+        URI uri = uploadUri(UPLOAD_ENDPOINT, filename);
         Response response = transport.post(uri, uploadHeaders(contentType), Objects.requireNonNull(content));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), ContentUriResponse.class).contentUri();
@@ -125,8 +161,8 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public void upload(String serverName, String mediaId, String content, String contentType, String filename) {
-        URI uri = uploadUri("/_matrix/media/v3/upload/{serverName}/{mediaId}", filename,
-                Objects.requireNonNull(serverName), Objects.requireNonNull(mediaId));
+        URI uri = uploadUri(RESERVED_UPLOAD_ENDPOINT, filename, Objects.requireNonNull(serverName),
+                Objects.requireNonNull(mediaId));
         Response response = transport.put(uri, uploadHeaders(contentType), Objects.requireNonNull(content));
         if (!response.isSuccess()) {
             throw handler.handleException(response);
@@ -135,7 +171,7 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public URI upload(byte[] content, String contentType, String filename) {
-        URI uri = uploadUri("/_matrix/media/v3/upload", filename);
+        URI uri = uploadUri(UPLOAD_ENDPOINT, filename);
         Response response = transport.postBinary(uri, uploadHeaders(contentType), Objects.requireNonNull(content));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), ContentUriResponse.class).contentUri();
@@ -145,24 +181,90 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public void upload(String serverName, String mediaId, byte[] content, String contentType, String filename) {
-        URI uri = uploadUri("/_matrix/media/v3/upload/{serverName}/{mediaId}", filename,
-                Objects.requireNonNull(serverName), Objects.requireNonNull(mediaId));
+        URI uri = uploadUri(RESERVED_UPLOAD_ENDPOINT, filename, Objects.requireNonNull(serverName),
+                Objects.requireNonNull(mediaId));
         Response response = transport.putBinary(uri, uploadHeaders(contentType), Objects.requireNonNull(content));
         if (!response.isSuccess()) {
             throw handler.handleException(response);
         }
     }
 
+    private Consumer<UriBuilder> thumbnailQuery(int width, int height, String method, Boolean allowRemote,
+            Boolean animated) {
+        if (width <= 0 || height <= 0) {
+            throw new IllegalArgumentException("Thumbnail dimensions must be positive");
+        }
+        Objects.requireNonNull(method);
+        if (animated != null) {
+            compatibility.checkParameter(ServerFeature.ANIMATED_THUMBNAILS, "animated");
+        }
+        return builder -> {
+            builder.queryParam("width", width).queryParam("height", height).queryParam("method", method);
+            if (allowRemote != null) {
+                builder.queryParam("allow_remote", allowRemote);
+            }
+            if (animated != null) {
+                builder.queryParam("animated", animated);
+            }
+        };
+    }
+
+    private static Consumer<UriBuilder> downloadQuery(Boolean allowRemote, Duration timeout) {
+        Consumer<UriBuilder> query = builder -> {
+            if (allowRemote != null) {
+                builder.queryParam("allow_remote", allowRemote);
+            }
+        };
+        return query.andThen(timeoutQuery(timeout));
+    }
+
+    private static Consumer<UriBuilder> timeoutQuery(Duration timeout) {
+        if (timeout != null && timeout.isNegative()) {
+            throw new IllegalArgumentException("Timeout must not be negative");
+        }
+        return builder -> {
+            if (timeout != null) {
+                builder.queryParam("timeout_ms", timeout.toMillis());
+            }
+        };
+    }
+
+    private Response getMedia(String path, Consumer<UriBuilder> query, boolean required, Object... pathValues) {
+        Map<String, String> headers = authentication.buildAuthenticationHeaders(required);
+        return withFallback(path, prefix -> transport.get(mediaUri(prefix + path, query, pathValues), headers));
+    }
+
+    private MediaDownload streamMedia(String path, Consumer<UriBuilder> query, Object... pathValues) {
+        requireStreaming();
+        Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
+        AtomicReference<StreamingResponse> success = new AtomicReference<>();
+        withFallback(path, prefix -> {
+            StreamingResponse response = transport.executeStreaming(
+                    new StreamingRequest(Method.GET, mediaUri(prefix + path, query, pathValues), headers, null, -1));
+            if (!isSuccess(response.statusCode())) {
+                return StreamedBodies.buffer(response);
+            }
+            success.set(response);
+            return new Response(response.statusCode(), response.headers(), null);
+        });
+        return new MediaDownload(success.get().headers(), success.get().body());
+    }
+
+    private void requireStreaming() {
+        if (!transport.supportsStreaming()) {
+            throw new UnsupportedStreamingMatrixException();
+        }
+    }
+
     /**
      * Calls an authenticated media endpoint, or its deprecated {@code /_matrix/media/v3} form on a server which does
      * not support it. Both are {@code GET} requests, and the second one is only sent after {@code M_UNRECOGNIZED},
-     * which proves that the first one was not processed.
+     * which proves that the first one was not processed. Returns the successful response, or throws.
      */
-    private Response getMedia(String path, Consumer<UriBuilder> query, boolean required, Object... pathValues) {
-        Map<String, String> headers = authentication.buildAuthenticationHeaders(required);
+    private Response withFallback(String path, Function<String, Response> send) {
         if (compatibility.supports(ServerFeature.AUTHENTICATED_MEDIA)) {
             compatibility.checkEndpoint(ServerFeature.AUTHENTICATED_MEDIA);
-            Response response = get("/_matrix/client/v1/media/" + path, query, headers, pathValues);
+            Response response = send.apply("/_matrix/client/v1/media/");
             if (response.isSuccess()) {
                 return response;
             }
@@ -175,17 +277,33 @@ public class MediaManagementImpl implements MediaManagement {
                     failure);
         }
         LOGGER.log(INFO, "Using the deprecated endpoint /_matrix/media/v3/{0}", path);
-        Response response = get("/_matrix/media/v3/" + path, query, headers, pathValues);
+        Response response = send.apply("/_matrix/media/v3/");
         if (response.isSuccess()) {
             return response;
         }
         throw handler.handleException(response);
     }
 
-    private Response get(String path, Consumer<UriBuilder> query, Map<String, String> headers, Object[] pathValues) {
+    private URI mediaUri(String path, Consumer<UriBuilder> query, Object[] pathValues) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path(path, pathValues);
         query.accept(builder);
-        return transport.get(builder.build(), headers);
+        return builder.build();
+    }
+
+    private Response sendStream(Method method, URI uri, InputStream content, long contentLength, String contentType) {
+        Objects.requireNonNull(content);
+        requireStreaming();
+        StreamingRequest request = new StreamingRequest(method, uri, uploadHeaders(contentType), content,
+                contentLength);
+        Response response = StreamedBodies.buffer(transport.executeStreaming(request));
+        if (!response.isSuccess()) {
+            throw handler.handleException(response);
+        }
+        return response;
+    }
+
+    private static boolean isSuccess(int statusCode) {
+        return statusCode >= 200 && statusCode < 300;
     }
 
     private URI uploadUri(String path, String filename, Object... pathValues) {
