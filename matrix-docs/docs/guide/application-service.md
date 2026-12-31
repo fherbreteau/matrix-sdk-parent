@@ -57,4 +57,4 @@ A homeserver without the legacy authentication API refuses the login with `M_APP
 
 ## Limitations
 
-- Virtual user clients use the server versions read for the application service, which may differ from those of the user.
+- A virtual user client reads the server versions of its user on first need, with one request which `serverVersions()` may also send. If it fails, for example for a user which is not registered yet, the client uses the versions of the application service and logs a warning.

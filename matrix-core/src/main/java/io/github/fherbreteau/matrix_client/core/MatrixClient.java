@@ -72,10 +72,15 @@ public interface MatrixClient extends AutoCloseable {
     VersionsResponse getVersions();
 
     /**
-     * Returns the versions and unstable features the homeserver advertised to this client, without sending a request.
+     * Returns the versions and unstable features the homeserver advertised to this client. No request is sent, except
+     * on first need for a virtual user of an application service.
      * <p>
      * They are read when the client is built, without authentication, and again, authenticated, after each successful
      * login, but not after a token refresh. {@link #getVersions()} asks the homeserver again without changing them.
+     * <p>
+     * A client acting as a virtual user of an application service is the exception: its versions are read with the
+     * identity of that user on first need, so this method may then send a request and block. A failure to read them is
+     * logged and returns those of the application service.
      *
      * @return the last versions read
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientversions GET /_matrix/client/versions

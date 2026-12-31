@@ -53,19 +53,23 @@ public interface ApplicationService extends AutoCloseable {
      * Returns a client acting as a user of the application service namespaces. No request is sent, and the namespaces
      * are not checked locally: the homeserver refuses the requests of other users.
      * <p>
-     * The server versions seen by this client are those read for the application service, not for this user.
+     * The server versions seen by this client are those of this user. They are read on first need, by the first
+     * operation which depends on them or by {@link MatrixClient#serverVersions()}, with
+     * {@code GET /_matrix/client/versions}, then shared by the clients of the same user. When they cannot be read, the
+     * client uses those of the application service, logs a warning and reads them again on the next need.
      *
      * @param userId the user to act as
      * @return a new client for that user
      * @throws NullPointerException if {@code userId} is {@code null}
      * @spec https://spec.matrix.org/v1.19/application-service-api/#identity-assertion Identity assertion
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientversions GET /_matrix/client/versions
      */
     MatrixClient client(UserId userId);
 
     /**
      * Returns a client acting as a device of a user of the application service namespaces. No request is sent. The
      * homeserver refuses an unknown device with {@code M_UNKNOWN_DEVICE}; a homeserver older than v1.17 may ignore the
-     * device.
+     * device. The server versions are those of the user, as for {@link #client(UserId)}.
      *
      * @param userId   the user to act as
      * @param deviceId the device to act as

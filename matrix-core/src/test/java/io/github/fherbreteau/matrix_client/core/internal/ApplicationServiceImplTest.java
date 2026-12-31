@@ -12,8 +12,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.logging.StreamHandler;
 import java.util.stream.IntStream;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -31,6 +37,7 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.ResponseMatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.UnsupportedServerMatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.model.AppservicePingRequest;
 import io.github.fherbreteau.matrix_client.core.internal.model.AppservicePingResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
@@ -82,6 +89,16 @@ class ApplicationServiceImplTest {
                 "https://hs.example.org/_matrix/client/versions");
         assertThat(transport.requests.get(1).headers()).isEmpty();
         assertThat(transport.requests.get(2).headers()).containsEntry("Authorization", "Bearer secret");
+    }
+
+    @Test
+    void refusesAServerBelowTheMinimumVersion() {
+        transport.belowMinimum = true;
+        MatrixClientFactory factory = MatrixClientFactory.factory("https://example.org").jsonCodec(codec)
+                .transport(transport);
+
+        assertThatExceptionOfType(UnsupportedServerMatrixException.class)
+                .isThrownBy(() -> factory.applicationService("secret")).withMessageContaining("v1.9");
     }
 
     @Test
@@ -385,6 +402,86 @@ class ApplicationServiceImplTest {
         assertThatIllegalStateException().isThrownBy(() -> factory.applicationService("secret"));
     }
 
+    @Test
+    void readsTheVersionsOfAVirtualUserOnFirstNeedOnly() {
+        transport.requests.clear();
+        MatrixClient client = appService.client(ALICE, DeviceId.of("ABC"));
+
+        client.profileManagement().deleteProfileKey(ALICE, "custom");
+        assertThat(client.serverVersions().versions()).containsExactly("v1.19");
+        assertThat(appService.client(ALICE).serverVersions().versions()).containsExactly("v1.19");
+
+        assertThat(versionRequests()).singleElement().satisfies(request -> {
+            assertThat(request.url().getRawQuery()).isEqualTo(ALICE_QUERY);
+            assertThat(request.headers()).containsEntry("Authorization", "Bearer secret");
+        });
+        assertThat(appService.senderClient().serverVersions().versions()).containsExactly("v1.17");
+    }
+
+    @Test
+    void readsTheVersionsOnceForConcurrentNeedsOfAUser() throws Exception {
+        transport.requests.clear();
+        transport.userVersionsGate = new CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<CompletableFuture<VersionsResponse>> reads = IntStream.range(0, 50).mapToObj(
+                    index -> CompletableFuture.supplyAsync(() -> appService.client(ALICE).serverVersions(), executor))
+                    .toList();
+            assertThat(transport.userVersionsRequested.await(10, TimeUnit.SECONDS)).isTrue();
+            transport.userVersionsGate.countDown();
+
+            assertThat(reads).extracting(CompletableFuture::join)
+                    .allSatisfy(versions -> assertThat(versions.versions()).containsExactly("v1.19"));
+        }
+        assertThat(versionRequests()).hasSize(1);
+    }
+
+    @Test
+    void usesTheVersionsOfTheApplicationServiceWhenThoseOfAUserCannotBeRead() {
+        MatrixClient client = appService.client(ALICE);
+        transport.requests.clear();
+        transport.failingUserVersions = true;
+
+        List<String> warnings = new CopyOnWriteArrayList<>();
+        Logger logger = Logger.getLogger(VirtualUserVersions.class.getName());
+        Handler handler = new StreamHandler() {
+            @Override
+            public void publish(LogRecord logRecord) {
+                warnings.add(logRecord.getLevel() + " " + logRecord.getMessage());
+            }
+        };
+        logger.addHandler(handler);
+        try {
+            assertThat(client.serverVersions().versions()).containsExactly("v1.17");
+        } finally {
+            logger.removeHandler(handler);
+        }
+        assertThat(warnings).singleElement().asString().startsWith("WARNING ").contains(ALICE.value());
+        transport.failingUserVersions = false;
+        // A failure is not kept: the next need reads them again.
+        assertThat(client.serverVersions().versions()).containsExactly("v1.19");
+        assertThat(versionRequests()).hasSize(2);
+    }
+
+    @Test
+    void evictsTheVersionsOfTheLeastRecentlyUsedUser() {
+        VirtualUserVersions versions = new VirtualUserVersions(
+                MatrixContext.create(URI.create("https://hs.example.org"), false, codec, transport), "secret");
+        versions.of(ALICE);
+        IntStream.range(0, VirtualUserVersions.CACHE_LIMIT)
+                .forEach(index -> versions.of(UserId.of("@u" + index + ":example.org")));
+        transport.requests.clear();
+
+        versions.of(UserId.of("@u" + (VirtualUserVersions.CACHE_LIMIT - 1) + ":example.org"));
+        assertThat(transport.requests).isEmpty();
+
+        versions.of(ALICE);
+        assertThat(versionRequests()).hasSize(1);
+    }
+
+    private List<Request> versionRequests() {
+        return transport.requests.stream().filter(request -> request.url().getPath().endsWith("/versions")).toList();
+    }
+
     private void assertRequest(String methodAndUrl) {
         Request request = transport.requests.getFirst();
         assertThat(request.method() + " " + request.url()).isEqualTo(methodAndUrl);
@@ -406,6 +503,10 @@ class ApplicationServiceImplTest {
         private volatile boolean expired;
         private volatile boolean withoutRefreshToken;
         private volatile String error = "exclusive";
+        private volatile boolean failingUserVersions;
+        private volatile boolean belowMinimum;
+        private volatile CountDownLatch userVersionsGate;
+        private final CountDownLatch userVersionsRequested = new CountDownLatch(1);
 
         @Override
         public Response execute(Request request) {
@@ -415,6 +516,12 @@ class ApplicationServiceImplTest {
                 return ok("wellknown");
             }
             if (path.endsWith("/versions")) {
+                if (request.url().getRawQuery() != null) {
+                    return userVersions();
+                }
+                if (belowMinimum) {
+                    return ok("versionsBelowTheMinimum");
+                }
                 boolean issued = "Bearer issued".equals(request.headers().get("Authorization"));
                 return ok(issued ? "versionsOfTheSession" : "versions");
             }
@@ -443,6 +550,20 @@ class ApplicationServiceImplTest {
             return ok(path.endsWith("/sync") ? "sync" : "event");
         }
 
+        private Response userVersions() {
+            userVersionsRequested.countDown();
+            CountDownLatch gate = userVersionsGate;
+            if (gate != null) {
+                try {
+                    gate.await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(interrupted);
+                }
+            }
+            return failingUserVersions ? new Response(403, Map.of(), "exclusive") : ok("versionsOfTheUser");
+        }
+
         private static Response ok(String body) {
             return new Response(200, Map.of(), body);
         }
@@ -468,6 +589,8 @@ class ApplicationServiceImplTest {
             case "wellknown" -> new ServerDiscoveryInformation(
                     new ServerDiscoveryInformation.HomeServerInfo(URI.create("https://hs.example.org")), null, null);
             case "versions" -> new VersionsResponse(Map.of(), List.of("v1.17"));
+            case "versionsBelowTheMinimum" -> new VersionsResponse(Map.of(), List.of("v1.9"));
+            case "versionsOfTheUser" -> new VersionsResponse(Map.of(), List.of("v1.19"));
             case "versionsOfTheSession" -> new VersionsResponse(Map.of(), List.of("v1.18"));
             case "login" -> new LoginResponse("issued", ALICE, "refresh", null, DeviceId.of("DEV"), null, null);
             case "loginWithoutRefreshToken" ->

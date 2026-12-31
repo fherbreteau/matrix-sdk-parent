@@ -106,7 +106,7 @@ Dependency rules (to be enforced):
 ## Architecture documents
 
 - [`docs/architecture/sync-async-endpoints.md`](docs/architecture/sync-async-endpoints.md) — classification of the Client-Server endpoints by the API shape to expose (synchronous, asynchronous, stateful flow, pagination).
-- [`docs/architecture/application-service-mode.md`](docs/architecture/application-service-mode.md) — **accepted**, implemented except for the versions of a virtual user: the SDK as the Client-Server client of an application service (several virtual users at once).
+- [`docs/architecture/application-service-mode.md`](docs/architecture/application-service-mode.md) — **accepted**, implemented: the SDK as the Client-Server client of an application service (several virtual users at once).
 - [`docs/architecture/extension-api.md`](docs/architecture/extension-api.md) — **open decision**: what `matrix-core` and the JSON codecs expose to add-on modules (e.g. Identity Service API). Must be decided before the public API is frozen.
 - [`docs/architecture/server-version-compatibility.md`](docs/architecture/server-version-compatibility.md) — **accepted** design for homeservers implementing an older specification version: minimum v1.10, `/versions` read after discovery and again after each login (not after refresh), features newer than the server sent anyway (warning when advertised as pre-stable), removed elements kept and logged, closed sets as Java `enum`s, unknown values of open sets logged, Testcontainers tests. Some details still open.
 - [`docs/architecture/event-content-typing.md`](docs/architecture/event-content-typing.md) — **accepted, partially implemented**: event records keep raw ordered content and the `EventMapper` converts content on demand. All four codecs use the shared `ModelJsonMapper` in `matrix-core` ([shared-json-model-mapping.md](docs/architecture/shared-json-model-mapping.md)) and pass the shared codec TCK. The document lists the remaining work.
@@ -124,10 +124,9 @@ Dependency rules (to be enforced):
 Keep them in mind during reviews; do not fix them unless explicitly asked.
 
 - The endpoint API is mostly synchronous. `Synchronizer` has an asynchronous single-call `/sync`, but there is no background loop or general asynchronous management API yet. See [sync-async-endpoints.md](docs/architecture/sync-async-endpoints.md).
-- Application service mode ([follow-up](docs/architecture/application-service-mode.md#follow-up)), required before the final version: virtual user clients use the server versions read for the application service.
 - No `module-info.java`: the `internal` boundary is not enforced by JPMS yet.
 - The Jackson 2, Jackson 3, Gson and JSON-B providers and the JDK, OkHttp and Apache HTTP transports exist. Remaining accepted designs are not yet implemented.
-- Server-version compatibility is implemented except for the versions of application service virtual users. Room-version checks do not cover knocks by alias or raw contents such as `initial_state`.
+- Room-version checks do not cover knocks by alias or raw contents such as `initial_state`.
 
 ## Predefined tasks
 

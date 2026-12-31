@@ -2,7 +2,7 @@
 
 How the SDK behaves when the homeserver implements an older version of the Matrix specification than the one the SDK is written against (v1.19).
 
-Status: **accepted**, implemented, except for the versions of an application service virtual user ([decision 2](#2-version-detection-after-discovery-and-after-each-login)). See [Decisions](#decisions). A few details remain open (see [Remaining open points](#remaining-open-points)) and must be settled before the public API is frozen (see [Why before the API freeze](#why-before-the-api-freeze)).
+Status: **accepted**, implemented. See [Decisions](#decisions). A few details remain open (see [Remaining open points](#remaining-open-points)) and must be settled before the public API is frozen (see [Why before the API freeze](#why-before-the-api-freeze)).
 
 Sources: [Specification Versions](https://spec.matrix.org/v1.19/#specification-versions), [Deprecation policy](https://spec.matrix.org/v1.19/#deprecation-policy), [`GET /_matrix/client/versions`](https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientversions), [Common error codes](https://spec.matrix.org/v1.19/client-server-api/#common-error-codes), changelogs v1.1 to v1.19.
 
@@ -52,7 +52,7 @@ The SDK supports homeservers that advertise **v1.10 or later** in `/versions`.
 - The versions are **read again, authenticated, after every successful login** (`POST /login`), so that the SDK sees the unstable features of the user and a server upgraded since the previous login. They are **not** read again after a token refresh (`POST /refresh`).
 - The authenticated result belongs to the session that logged in, since `unstable_features` may depend on the user.
 - **Application service acting as itself** (the `sender_localpart` user, `senderClient()`): it is authenticated by its `as_token` without logging in, so the versions are read authenticated with the `as_token` when the `ApplicationService` is created.
-- **Application service acting as a virtual user** (`client(UserId)`): the versions must be those of that user. Mechanism still open: a login of the user first ([`ApplicationService#login`](application-service-mode.md#logging-a-user-in), whose client reads its own versions), or a `/versions` call with the `as_token` and the `user_id` of the user (identity assertion, which applies to the whole Client-Server API except account management: [Identity assertion](https://spec.matrix.org/v1.19/application-service-api/#identity-assertion)), without login. **Deferred** until tested against a real homeserver (test 5 of [Removing unsupported parameters](#removing-unsupported-parameters-instead-of-refusing)).
+- **Application service acting as a virtual user** (`client(UserId)`): the versions must be those of that user. They are read on first need with a `/versions` call carrying the `as_token` and the `user_id` of the user (identity assertion, which applies to the whole Client-Server API except account management: [Identity assertion](https://spec.matrix.org/v1.19/application-service-api/#identity-assertion)), without login, and kept in a bounded cache ([versions of a virtual user](application-service-mode.md#versions-of-a-virtual-user), test 5 of [Removing unsupported parameters](#removing-unsupported-parameters-instead-of-refusing)).
 - The result is exposed to the user (for example `client.serverVersions()` and a comparable `MatrixVersion` type in `matrix-model` that also parses `rX.Y.Z`).
 
 ### 3. Feature newer than the server: sent anyway
@@ -164,12 +164,21 @@ Each parameter added after v1.10 would be classified in this table, and its Java
 4. Repeat on several homeserver implementations when images are available, since behaviour with unknown parameters is not specified.
 5. As an application service, call `GET /versions` with the `as_token` and the `user_id` of a virtual user whose unstable features differ from the default. Check whether the answer reflects that user. Compare with a login of the user (`m.login.application_service`). The result decides how an application service client acting as a virtual user reads its versions (decision 2).
 
+   **Answered** (2026-12-31, Synapse `v1.110.0`, `v1.134.0`, `v1.162.0`, `v1.163.0` and `v1.164.1`; the flag `org.matrix.msc3881` enabled for one virtual user with the Synapse admin API `experimental_features`):
+
+   | Releases | `/versions` with the `as_token` and the `user_id` of the user | Login of the user |
+   |---|---|---|
+   | `v1.134.0` to `v1.164.1` | Accepted, reports the flag of the user | Same answer |
+   | `v1.110.0` | Accepted, no per-user difference | Same: this release reports no per-user difference for this flag |
+
+   The `as_token` without `user_id`, and requests without authentication, do not report the flag. From `v1.134.0`, a `user_id` that the application service has not registered, or outside its namespaces, is refused with `403 M_FORBIDDEN`; `v1.110.0` accepts it. Identity assertion therefore gives the answer of a login, without creating a device.
+
 ## Remaining open points
 
 - ~~**Exception names**~~: decided, `UnsupportedServerMatrixException` for a server below the minimum version (decision 1), see [exceptions.md](exceptions.md). No exception for unsupported features: decision 3 sends the request.
 - ~~**Logging API**~~: decided, `System.Logger` (in `java.base`, routed to `java.util.logging` or to the backend chosen by the application), one logger per class, named after it. `WARNING`: pre-stable feature, parameter newer than the server, retry after `M_UNRECOGNIZED`, server versions not readable after login. `INFO`: use of a removed or deprecated element. `DEBUG`: unknown identifier (event type, message type, encryption algorithm, verification method, error code, login type, capability name, room version), once per kind and value, at most 1000 entries; other open-set fields keep the value without logging.
 - ~~**Representation of unknown values of open sets**~~ (decision 5; closed sets are Java `enum`s): decided, plain `String`, with constants for the known values where useful. Unknown event types are covered by [event-content-typing.md](event-content-typing.md).
-- ~~**Server upgrade while the application runs**~~: decided, the versions are read again after each login (decision 2). Deferred until tested: how an application service client acting as a virtual user gets the versions of that user (decision 2, test 5).
+- ~~**Server upgrade while the application runs**~~: decided, the versions are read again after each login (decision 2). Those of an application service virtual user are read once, until evicted from the cache.
 
 ## Why before the API freeze
 
@@ -187,8 +196,9 @@ Each parameter added after v1.10 would be classified in this table, and its Java
 | Parameters logged as newer than the server | thumbnail `animated`, `additional_creators` on room creation and upgrade |
 | Deprecated `/_matrix/media/v3` download, thumbnail, configuration and URL preview | Used on a server which does not support authenticated media, or once after `M_UNRECOGNIZED` |
 | `server_name` | Always sent alongside `via` on join and knock |
+| Versions of an application service virtual user | `internal.VirtualUserVersions`, read with identity assertion on first need |
 
-`serverVersions()` is the version list of one client: a client built with an access token never reads it authenticated.
+`serverVersions()` is the version list of one client: a client built with an access token never reads it authenticated, and a virtual user client reads it on first need.
 
 ## Related documents
 
