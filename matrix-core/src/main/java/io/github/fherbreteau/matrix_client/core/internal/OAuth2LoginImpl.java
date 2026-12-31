@@ -20,6 +20,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 
 import io.github.fherbreteau.matrix_client.core.MatrixClient;
@@ -125,7 +126,7 @@ public final class OAuth2LoginImpl implements OAuth2Login {
         Response response = transport.execute(new Request(Method.POST, endpoint,
                 Map.of("Content-Type", "application/json"), codec.serialize(request)));
         if (!response.isSuccess()) {
-            throw OAuthRequests.error(codec, response);
+            throw OAuthRequests.failure(codec, response);
         }
         return codec.deserialize(response.body(), ClientRegistrationResponse.class);
     }
@@ -143,7 +144,7 @@ public final class OAuth2LoginImpl implements OAuth2Login {
         boolean fragment = "https".equalsIgnoreCase(redirectUri.getScheme()) && !isLoopback(redirectUri.getHost());
         Map<String, String> parameters = new LinkedHashMap<>();
         parameters.put("response_type", "code");
-        parameters.put("client_id", clientId);
+        parameters.put(OAuthRequests.CLIENT_ID, clientId);
         parameters.put("redirect_uri", redirectUri.toString());
         parameters.put("scope", scope(device));
         parameters.put("state", state);
@@ -181,14 +182,14 @@ public final class OAuth2LoginImpl implements OAuth2Login {
             throw new MatrixException(OAuthRequests.ERROR, "The callback has no authorization code");
         }
         Map<String, String> parameters = new LinkedHashMap<>();
-        parameters.put("grant_type", "authorization_code");
+        parameters.put(OAuthRequests.GRANT_TYPE, "authorization_code");
         parameters.put("code", code);
         parameters.put("redirect_uri", pending.redirectUri().toString());
-        parameters.put("client_id", pending.clientId());
+        parameters.put(OAuthRequests.CLIENT_ID, pending.clientId());
         parameters.put("code_verifier", pending.verifier());
         Response response = transport.execute(OAuthRequests.form(tokenEndpoint(), parameters));
         if (!response.isSuccess()) {
-            throw OAuthRequests.error(codec, response);
+            throw OAuthRequests.failure(codec, response);
         }
         MatrixClient client = client(pending.clientId(), OAuthRequests.tokens(codec, response));
         if (!signedIn.compareAndSet(false, true)) {
@@ -205,12 +206,12 @@ public final class OAuth2LoginImpl implements OAuth2Login {
         tokenEndpoint();
         DeviceId device = deviceId != null ? deviceId : newDeviceId();
         Map<String, String> parameters = new LinkedHashMap<>();
-        parameters.put("client_id", clientId);
+        parameters.put(OAuthRequests.CLIENT_ID, clientId);
         parameters.put("scope", scope(device));
         Instant requested = timer.now();
         Response response = transport.execute(OAuthRequests.form(endpoint, parameters));
         if (!response.isSuccess()) {
-            throw OAuthRequests.error(codec, response);
+            throw OAuthRequests.failure(codec, response);
         }
         DeviceAuthorizationResponse answer = codec.deserialize(response.body(), DeviceAuthorizationResponse.class);
         if (answer == null || answer.deviceCode() == null) {
@@ -244,12 +245,12 @@ public final class OAuth2LoginImpl implements OAuth2Login {
 
         private final DevicePending pending;
         private final CompletableFuture<MatrixClient> result = new CompletableFuture<>();
-        private volatile CompletableFuture<?> step;
+        private final AtomicReference<CompletableFuture<?>> step = new AtomicReference<>();
 
         private Polling(DevicePending pending) {
             this.pending = pending;
             result.whenComplete((client, failure) -> {
-                CompletableFuture<?> current = step;
+                CompletableFuture<?> current = step.get();
                 if (result.isCancelled() && current != null) {
                     current.cancel(true);
                 }
@@ -261,7 +262,7 @@ public final class OAuth2LoginImpl implements OAuth2Login {
         }
 
         private <T> void await(CompletableFuture<T> future, BiConsumer<T, Throwable> next) {
-            step = future;
+            step.set(future);
             if (result.isCancelled()) {
                 future.cancel(true);
                 return;
@@ -284,9 +285,9 @@ public final class OAuth2LoginImpl implements OAuth2Login {
                 return;
             }
             Map<String, String> parameters = new LinkedHashMap<>();
-            parameters.put("grant_type", DEVICE_CODE_GRANT);
+            parameters.put(OAuthRequests.GRANT_TYPE, DEVICE_CODE_GRANT);
             parameters.put("device_code", pending.response().deviceCode());
-            parameters.put("client_id", pending.clientId());
+            parameters.put(OAuthRequests.CLIENT_ID, pending.clientId());
             await(transport.executeAsync(OAuthRequests.form(tokenEndpoint(), parameters)),
                     (response, failure) -> answered(interval, response, failure));
         }
@@ -316,7 +317,7 @@ public final class OAuth2LoginImpl implements OAuth2Login {
             } else if ("authorization_pending".equals(code)) {
                 schedule(interval);
             } else {
-                result.completeExceptionally(OAuthRequests.error(codec, response));
+                result.completeExceptionally(OAuthRequests.failure(codec, response));
             }
         }
 

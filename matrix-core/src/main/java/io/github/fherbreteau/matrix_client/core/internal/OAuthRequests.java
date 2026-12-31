@@ -17,6 +17,9 @@ import io.github.fherbreteau.matrix_client.model.auth.OAuthTokenResponse;
 final class OAuthRequests {
 
     static final String ERROR = "SDK_OAUTH_ERROR";
+    static final String CLIENT_ID = "client_id";
+    static final String GRANT_TYPE = "grant_type";
+    static final String REFRESH_TOKEN = "refresh_token";
 
     private OAuthRequests() {
     }
@@ -52,7 +55,7 @@ final class OAuthRequests {
         }
     }
 
-    static MatrixException error(JsonCodec codec, Response response) {
+    static MatrixException failure(JsonCodec codec, Response response) {
         if (response.statusCode() == 429) {
             return new ErrorHandler(codec).handleException(response);
         }

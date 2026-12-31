@@ -129,7 +129,7 @@ class OAuth2LoginImplTest {
                 .containsEntry("client_id", "client").containsEntry("redirect_uri", REDIRECT.toString());
         String verifier = form.get("code_verifier");
         assertThat(verifier).matches("[A-Za-z0-9_-]{43,128}");
-        assertThat(query.get("code_challenge")).isEqualTo(Base64.getUrlEncoder().withoutPadding().encodeToString(
+        assertThat(query).containsEntry("code_challenge", Base64.getUrlEncoder().withoutPadding().encodeToString(
                 MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII))));
         assertThat(client.userManagement()).isNotNull();
         assertThat(server.last("versions").headers()).containsEntry("Authorization", "Bearer access-1");
@@ -168,10 +168,10 @@ class OAuth2LoginImplTest {
                     MatrixException.class,
                     failure -> assertThat(failure.getCode()).isEqualTo("SDK_OAUTH_STATE_MISMATCH"));
         }
-        assertThatThrownBy(() -> login.completeAuthorization(pending,
-                callback("error=access_denied&error_description=no&state=" + state))).hasMessage("no");
-        assertThatThrownBy(() -> login.completeAuthorization(pending, callback("state=" + state)))
-                .isInstanceOf(MatrixException.class);
+        URI refused = callback("error=access_denied&error_description=no&state=" + state);
+        assertThatThrownBy(() -> login.completeAuthorization(pending, refused)).hasMessage("no");
+        URI withoutCode = callback("state=" + state);
+        assertThatThrownBy(() -> login.completeAuthorization(pending, withoutCode)).isInstanceOf(MatrixException.class);
         assertThat(server.count("token")).isZero();
         assertThatExceptionOfType(IllegalArgumentException.class)
                 .isThrownBy(() -> login.completeAuthorization(null, REDIRECT));
@@ -265,7 +265,7 @@ class OAuth2LoginImplTest {
                 .mapToObj(index -> transport.executeAsync(request)).toList();
         refresh.complete(ok("refreshed"));
 
-        assertThat(responses).allSatisfy(response -> assertThat(response.join().body()).isEqualTo("done"));
+        assertThat(responses).hasSize(3).allSatisfy(response -> assertThat(response.join().body()).isEqualTo("done"));
         // A request refused after the refresh is only sent again
         assertThat(transport.execute(request).body()).isEqualTo("done");
         assertThat(server.count("token")).isOne();

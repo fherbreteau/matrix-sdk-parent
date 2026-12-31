@@ -119,9 +119,9 @@ final class OAuth2Authentication implements RenewableAuthentication, Disconnecta
             if (loggingOut || refreshToken == null) {
                 return CompletableFuture.completedFuture(false);
             }
-            parameters.put("grant_type", "refresh_token");
-            parameters.put("refresh_token", refreshToken);
-            parameters.put("client_id", clientId);
+            parameters.put(OAuthRequests.GRANT_TYPE, OAuthRequests.REFRESH_TOKEN);
+            parameters.put(OAuthRequests.REFRESH_TOKEN, refreshToken);
+            parameters.put(OAuthRequests.CLIENT_ID, clientId);
             result = new CompletableFuture<>();
             renewal = result;
         }
@@ -169,7 +169,7 @@ final class OAuth2Authentication implements RenewableAuthentication, Disconnecta
             accessToken = null;
             refreshToken = null;
         }
-        throw OAuthRequests.error(codec, response);
+        throw OAuthRequests.failure(codec, response);
     }
 
     @Override
@@ -221,12 +221,12 @@ final class OAuth2Authentication implements RenewableAuthentication, Disconnecta
                 return null;
             }
             parameters.put("token", token);
-            parameters.put("token_type_hint", refreshToken != null ? "refresh_token" : "access_token");
-            parameters.put("client_id", clientId);
+            parameters.put("token_type_hint", refreshToken != null ? OAuthRequests.REFRESH_TOKEN : "access_token");
+            parameters.put(OAuthRequests.CLIENT_ID, clientId);
         }
         return new ApiCall<>(OAuthRequests.form(revocationEndpoint, parameters), response -> {
             if (!response.isSuccess()) {
-                throw OAuthRequests.error(codec, response);
+                throw OAuthRequests.failure(codec, response);
             }
             synchronized (this) {
                 accessToken = null;
