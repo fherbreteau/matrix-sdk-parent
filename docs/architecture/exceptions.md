@@ -27,6 +27,7 @@ Existing classes are in `io.github.fherbreteau.matrix_client.core.exception`.
 | `TransportMatrixException` | `MatrixException` | `Transport`: connection, timeout, I/O failure | `SDK_TRANSPORT` |
 | `CodecMatrixException` | `MatrixException` | `JsonCodec`: blocking serialization failure (value Canonical JSON cannot represent) or parsing failure (malformed JSON, missing required field, value outside a closed set) | `M_BAD_JSON` for serialization, `SDK_BAD_RESPONSE` for parsing |
 | `RoomUpgradeRequiredMatrixException` | `MatrixException` | `matrix-core`, before sending: operation that the version of the room does not support ([room-version-features.md](room-version-features.md)) | `SDK_ROOM_UPGRADE_REQUIRED` |
+| `UnsupportedStreamingMatrixException` | `MatrixException` | `matrix-core`, before sending: streaming media operation with a transport which does not support streaming | `SDK_STREAMING_UNSUPPORTED` |
 | `UnsupportedServerMatrixException` | `MatrixException` | `matrix-core`, when the client is built: server below v1.10 | `SDK_UNSUPPORTED_SERVER` |
 | `ResponseMatrixException` | `MatrixException` | `matrix-core`: error response of the homeserver; also used for statuses and codes without a dedicated class | `errcode` of the response |
 | `InvalidRequestMatrixException` | `ResponseMatrixException` | 400 | from the response |

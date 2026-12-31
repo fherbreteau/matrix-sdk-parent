@@ -43,7 +43,10 @@ The redirect row describes the clients built by the no-argument constructors. An
 - Known limitation of `Apache5HttpTransport`: HttpClient aborts a connection with `SO_LINGER` 0. When an upload is cancelled while data is being sent at full speed, the client releases its resources but the server may not be told, and then waits until its own timeout (reproduced with HttpClient 5 alone, on macOS loopback).
 - Cancellation and closing abort the local transfer. An upload blocked reading the caller's stream stops only once that read returns.
 
-Limitation: `MatrixClient` media operations still use buffered responses, which hold the whole body in memory. Streaming is only available through a `Transport`.
+`MediaManagement` streams media through these methods (`downloadStream`, `thumbnailStream` and the `upload` methods taking an `InputStream`); its other media operations hold the whole body in memory. The decorators of `matrix-core` forward streaming:
+
+- After a 401 `M_UNKNOWN_TOKEN`, the access token is refreshed; only a request without a body is sent again.
+- A rate-limited streaming request is not sent again, whatever the retry policy.
 
 ## Redirects
 

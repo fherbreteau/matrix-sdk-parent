@@ -5,6 +5,8 @@ import java.util.concurrent.CompletableFuture;
 
 import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.StreamingRequest;
+import io.github.fherbreteau.matrix_client.core.transport.StreamingResponse;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 
 /**
@@ -45,6 +47,21 @@ final class IdentityTransport implements Transport {
     }
 
     @Override
+    public boolean supportsStreaming() {
+        return delegate.supportsStreaming();
+    }
+
+    @Override
+    public StreamingResponse executeStreaming(StreamingRequest request) {
+        return delegate.executeStreaming(assertIdentity(request));
+    }
+
+    @Override
+    public CompletableFuture<StreamingResponse> executeStreamingAsync(StreamingRequest request) {
+        return delegate.executeStreamingAsync(assertIdentity(request));
+    }
+
+    @Override
     public void close() {
         delegate.close();
     }
@@ -53,8 +70,20 @@ final class IdentityTransport implements Transport {
         if (!request.headers().containsKey("Authorization")) {
             return request;
         }
-        String separator = request.url().getRawQuery() == null ? "?" : "&";
-        URI url = URI.create(request.url() + separator + query);
-        return new Request(request.method(), url, request.headers(), request.body(), request.binaryBody());
+        return new Request(request.method(), withIdentity(request.url()), request.headers(), request.body(),
+                request.binaryBody());
+    }
+
+    private StreamingRequest assertIdentity(StreamingRequest request) {
+        if (!request.headers().containsKey("Authorization")) {
+            return request;
+        }
+        return new StreamingRequest(request.method(), withIdentity(request.url()), request.headers(), request.body(),
+                request.contentLength());
+    }
+
+    private URI withIdentity(URI url) {
+        String separator = url.getRawQuery() == null ? "?" : "&";
+        return URI.create(url + separator + query);
     }
 }

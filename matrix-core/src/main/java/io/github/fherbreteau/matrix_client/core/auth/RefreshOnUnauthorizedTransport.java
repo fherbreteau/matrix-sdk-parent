@@ -6,9 +6,12 @@ import java.util.concurrent.CompletableFuture;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.internal.Futures;
+import io.github.fherbreteau.matrix_client.core.internal.StreamedBodies;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
+import io.github.fherbreteau.matrix_client.core.transport.StreamingRequest;
+import io.github.fherbreteau.matrix_client.core.transport.StreamingResponse;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 
 /**
@@ -105,6 +108,76 @@ public final class RefreshOnUnauthorizedTransport implements Transport {
                         return delegate.executeAsync(retry);
                     });
         });
+    }
+
+    /**
+     * Indicates whether the underlying transport supports streamed bodies.
+     *
+     * @return the answer of the underlying transport
+     */
+    @Override
+    public boolean supportsStreaming() {
+        return delegate.supportsStreaming();
+    }
+
+    /**
+     * Sends a streaming request. After an {@code M_UNKNOWN_TOKEN} response the credentials are refreshed, but only a
+     * request without a body is sent again: a streamed body can be read once, so its error response is returned.
+     *
+     * @param request request to execute
+     * @return the original response or the response from the retry, which the caller must close
+     * @throws RuntimeException if sending the request or refreshing credentials fails
+     */
+    @Override
+    public StreamingResponse executeStreaming(StreamingRequest request) {
+        StreamingResponse response = delegate.executeStreaming(request);
+        if (response.statusCode() != 401) {
+            return response;
+        }
+        Response error = StreamedBodies.buffer(response);
+        LoginMatrixAuthentication loginAuthentication = (LoginMatrixAuthentication) authentication;
+        if (!isUnknownToken(error) || !loginAuthentication.refreshIfUnauthorized(request.headers())
+                || request.body() != null) {
+            return StreamedBodies.replay(error);
+        }
+        return delegate.executeStreaming(withCurrentCredentials(request));
+    }
+
+    /**
+     * Asynchronous variant of {@link #executeStreaming(StreamingRequest)}.
+     *
+     * @param request request to execute
+     * @return a future completed with the original response or the response from the retry
+     */
+    @Override
+    public CompletableFuture<StreamingResponse> executeStreamingAsync(StreamingRequest request) {
+        return Futures.compose(delegate.executeStreamingAsync(request), response -> {
+            if (response.statusCode() != 401) {
+                return CompletableFuture.completedFuture(response);
+            }
+            return Futures.compose(StreamedBodies.readAsync(() -> StreamedBodies.buffer(response)),
+                    error -> refreshAndReplay(request, error));
+        });
+    }
+
+    private CompletableFuture<StreamingResponse> refreshAndReplay(StreamingRequest request, Response error) {
+        if (!isUnknownToken(error)) {
+            return CompletableFuture.completedFuture(StreamedBodies.replay(error));
+        }
+        LoginMatrixAuthentication loginAuthentication = (LoginMatrixAuthentication) authentication;
+        // The refresh is shared between requests: cancelling this one must not cancel it.
+        return Futures.compose(loginAuthentication.refreshIfUnauthorizedAsync(request.headers()).copy(), refreshed -> {
+            if (refreshed == null || request.body() != null) {
+                return CompletableFuture.completedFuture(StreamedBodies.replay(error));
+            }
+            return delegate.executeStreamingAsync(withCurrentCredentials(request));
+        });
+    }
+
+    private StreamingRequest withCurrentCredentials(StreamingRequest request) {
+        Map<String, String> headers = new HashMap<>(request.headers());
+        headers.putAll(authentication.buildAuthenticationHeaders(false));
+        return new StreamingRequest(request.method(), request.url(), headers, null, request.contentLength());
     }
 
     private boolean isUnknownToken(Response response) {
