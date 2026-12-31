@@ -9,6 +9,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -99,5 +100,27 @@ abstract class TransportContractTest {
 
         assertThat(get(200, "text/plain", bytes).body()).isEqualTo("é");
         assertThat(get(201, "text/plain; charset=unknown-charset", bytes).body()).isEqualTo("é");
+    }
+
+    @Test
+    void sendsATextualBodyWithTheContentTypeOfItsHeaders() {
+        AtomicReference<String> received = new AtomicReference<>();
+        server.createContext("/form", exchange -> {
+            String type = String.join(",", exchange.getRequestHeaders().get("Content-Type"));
+            byte[] body = exchange.getRequestBody().readAllBytes();
+            received.set(type + " " + new String(body, StandardCharsets.UTF_8));
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        URI url = URI.create(
+                "http://" + server.getAddress().getHostString() + ":" + server.getAddress().getPort() + "/form");
+        try (Transport transport = createTransport()) {
+            Map<String, String> headers = Map.of("Content-Type", "application/x-www-form-urlencoded");
+            transport.execute(new Request(Method.POST, url, headers, "a=%20b"));
+            assertThat(received.get()).isEqualTo("application/x-www-form-urlencoded a=%20b");
+            received.set(null);
+            transport.executeAsync(new Request(Method.POST, url, headers, "a=%20b")).join();
+            assertThat(received.get()).isEqualTo("application/x-www-form-urlencoded a=%20b");
+        }
     }
 }

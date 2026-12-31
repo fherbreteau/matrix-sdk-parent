@@ -123,6 +123,12 @@ public class MatrixClientImpl implements MatrixClient {
         this.roomVersions = new RoomVersions(baseUri, transport, codec, authentication, context.roomVersionCache());
     }
 
+    /** Creates the client of a session opened outside of this client, such as an OAuth 2.0 sign-in. */
+    static MatrixClientImpl signedIn(MatrixContext context, MatrixAuthentication authentication,
+            boolean ownsTransport) {
+        return new MatrixClientImpl(context, RequestIdentity.REGULAR, authentication, ownsTransport, false);
+    }
+
     /**
      * Creates the client of an application service for one identity, without any request. The transport stays owned by
      * the application service.
@@ -614,6 +620,9 @@ public class MatrixClientImpl implements MatrixClient {
     CompletableFuture<Void> logoutAsync() {
         if (authentication instanceof LoginMatrixAuthentication login) {
             return login.logoutAsync();
+        }
+        if (authentication instanceof OAuth2Authentication oauth) {
+            return oauth.logoutAsync();
         }
         if (authentication instanceof Disconnectable disconnectable) {
             return runAsync(disconnectable::logout);

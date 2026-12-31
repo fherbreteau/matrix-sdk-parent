@@ -4,7 +4,7 @@ Status: **asynchronous variants of the operations with one result implemented; t
 
 ## Current implementation
 
-`matrix-core` exposes a blocking API, the default, and an asynchronous view (`MatrixClient#async()`, `ApplicationService#async()`, package `core.async`) with a `CompletableFuture` variant of every operation which calls the homeserver and completes with one result. `InteractiveAuthentication` drives User-Interactive Authentication as a blocking stateful object over any operation accepting authentication data, and `MatrixClient#authenticationFallbackUri` gives the web fallback address of a stage. It does not yet provide a managed `/sync` background loop, page streams, other authentication flows (3PID validation, OAuth 2.0) or an event send queue; the sections about them are architectural analysis, not a description of shipped behavior.
+`matrix-core` exposes a blocking API, the default, and an asynchronous view (`MatrixClient#async()`, `ApplicationService#async()`, package `core.async`) with a `CompletableFuture` variant of every operation which calls the homeserver and completes with one result. `InteractiveAuthentication` drives User-Interactive Authentication as a blocking stateful object over any operation accepting authentication data, and `MatrixClient#authenticationFallbackUri` gives the web fallback address of a stage. The OAuth 2.0 sign-in (`OAuth2Login`) polls the device authorization grant asynchronously. It does not yet provide a managed `/sync` background loop, page streams, 3PID validation as a flow or an event send queue; the sections about them are architectural analysis, not a description of shipped behavior.
 
 ### Shared execution of both forms
 
