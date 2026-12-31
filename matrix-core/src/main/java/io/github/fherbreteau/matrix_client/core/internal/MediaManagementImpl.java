@@ -33,8 +33,8 @@ public class MediaManagementImpl implements MediaManagement {
 
     private static final System.Logger LOGGER = System.getLogger(MediaManagementImpl.class.getName());
 
-    private static final String UPLOAD_PATH = "/_matrix/media/v3/upload";
-    private static final String RESERVED_UPLOAD_PATH = UPLOAD_PATH + "/{serverName}/{mediaId}";
+    private static final String UPLOAD_ENDPOINT = "/_matrix/media/v3/upload";
+    private static final String RESERVED_UPLOAD_ENDPOINT = UPLOAD_ENDPOINT + "/{serverName}/{mediaId}";
 
     private final URI baseUri;
     private final Transport transport;
@@ -114,7 +114,7 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public URI upload(InputStream content, long contentLength, String contentType, String filename) {
-        Response response = sendStream(Method.POST, uploadUri(UPLOAD_PATH, filename), content, contentLength,
+        Response response = sendStream(Method.POST, uploadUri(UPLOAD_ENDPOINT, filename), content, contentLength,
                 contentType);
         return codec.deserialize(response.body(), ContentUriResponse.class).contentUri();
     }
@@ -122,7 +122,7 @@ public class MediaManagementImpl implements MediaManagement {
     @Override
     public void upload(String serverName, String mediaId, InputStream content, long contentLength, String contentType,
             String filename) {
-        URI uri = uploadUri(RESERVED_UPLOAD_PATH, filename, Objects.requireNonNull(serverName),
+        URI uri = uploadUri(RESERVED_UPLOAD_ENDPOINT, filename, Objects.requireNonNull(serverName),
                 Objects.requireNonNull(mediaId));
         sendStream(Method.PUT, uri, content, contentLength, contentType);
     }
@@ -151,7 +151,7 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public URI upload(String content, String contentType, String filename) {
-        URI uri = uploadUri(UPLOAD_PATH, filename);
+        URI uri = uploadUri(UPLOAD_ENDPOINT, filename);
         Response response = transport.post(uri, uploadHeaders(contentType), Objects.requireNonNull(content));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), ContentUriResponse.class).contentUri();
@@ -161,7 +161,7 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public void upload(String serverName, String mediaId, String content, String contentType, String filename) {
-        URI uri = uploadUri(RESERVED_UPLOAD_PATH, filename, Objects.requireNonNull(serverName),
+        URI uri = uploadUri(RESERVED_UPLOAD_ENDPOINT, filename, Objects.requireNonNull(serverName),
                 Objects.requireNonNull(mediaId));
         Response response = transport.put(uri, uploadHeaders(contentType), Objects.requireNonNull(content));
         if (!response.isSuccess()) {
@@ -171,7 +171,7 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public URI upload(byte[] content, String contentType, String filename) {
-        URI uri = uploadUri(UPLOAD_PATH, filename);
+        URI uri = uploadUri(UPLOAD_ENDPOINT, filename);
         Response response = transport.postBinary(uri, uploadHeaders(contentType), Objects.requireNonNull(content));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), ContentUriResponse.class).contentUri();
@@ -181,7 +181,7 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public void upload(String serverName, String mediaId, byte[] content, String contentType, String filename) {
-        URI uri = uploadUri(RESERVED_UPLOAD_PATH, filename, Objects.requireNonNull(serverName),
+        URI uri = uploadUri(RESERVED_UPLOAD_ENDPOINT, filename, Objects.requireNonNull(serverName),
                 Objects.requireNonNull(mediaId));
         Response response = transport.putBinary(uri, uploadHeaders(contentType), Objects.requireNonNull(content));
         if (!response.isSuccess()) {
