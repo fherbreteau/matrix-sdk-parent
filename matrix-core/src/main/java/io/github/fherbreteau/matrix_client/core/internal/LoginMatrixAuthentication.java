@@ -1,9 +1,4 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
-
-package io.github.fherbreteau.matrix_client.core.auth;
+package io.github.fherbreteau.matrix_client.core.internal;
 
 import java.net.URI;
 import java.util.Map;
@@ -15,34 +10,50 @@ import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.auth.LoginRequest;
-import io.github.fherbreteau.matrix_client.model.auth.LoginRequest.Identifier;
 import io.github.fherbreteau.matrix_client.model.auth.LoginRequest.UserIdentifier;
 import io.github.fherbreteau.matrix_client.model.auth.LoginResponse;
-import io.github.fherbreteau.matrix_client.core.internal.ErrorHandler;
+import io.github.fherbreteau.matrix_client.core.auth.Disconnectable;
+import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
+import io.github.fherbreteau.matrix_client.core.auth.Refreshable;
 import io.github.fherbreteau.matrix_client.core.internal.model.RefreshRequest;
 import io.github.fherbreteau.matrix_client.model.auth.RefreshResponse;
 import java.util.concurrent.CompletableFuture;
 
-class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Disconnectable {
+/**
+ * Authentication by {@code POST /login}: the password of a user, or the {@code as_token} of an application service. The
+ * session is opened on first use, opened again on first use after a logout, and refreshed when it asked for a refresh
+ * token.
+ */
+public final class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Disconnectable {
 
     private final URI loginUri;
     private final URI refreshUri;
     private final URI logoutUri;
     private final URI logoutAllUri;
     private final LoginRequest login;
+    private final Map<String, String> loginHeaders;
     private final JsonCodec codec;
     private final Transport transport;
     private final SessionHolder holder;
     private final ErrorHandler handler;
     private volatile LoginResponse previousSession;
 
-    LoginMatrixAuthentication(URI baseUri, JsonCodec codec, Transport transport, LoginAuthenticationProvider provider) {
+    /** Password login of a user. */
+    public LoginMatrixAuthentication(URI baseUri, JsonCodec codec, Transport transport, String username,
+            String password, boolean refresh) {
+        this(baseUri, codec, transport, LoginRequest.password(new UserIdentifier(username), password, refresh, null),
+                Map.of());
+    }
+
+    LoginMatrixAuthentication(URI baseUri, JsonCodec codec, Transport transport, LoginRequest login,
+            Map<String, String> loginHeaders) {
         loginUri = resolveEndpoint(baseUri, "_matrix/client/v3/login");
-        refreshUri = provider.isRefresh() ? resolveEndpoint(baseUri, "_matrix/client/v3/refresh") : null;
+        refreshUri = Boolean.TRUE.equals(login.refreshToken()) ? resolveEndpoint(baseUri, "_matrix/client/v3/refresh")
+                : null;
         logoutUri = resolveEndpoint(baseUri, "_matrix/client/v3/logout");
         logoutAllUri = resolveEndpoint(baseUri, "_matrix/client/v3/logout/all");
-        Identifier identifier = new UserIdentifier(provider.username());
-        login = LoginRequest.password(identifier, provider.password(), provider.isRefresh(), null);
+        this.login = login;
+        this.loginHeaders = loginHeaders;
         this.codec = codec;
         this.transport = transport;
         holder = new SessionHolder(() -> login(codec), l -> refresh(l, codec));
@@ -62,7 +73,7 @@ class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Di
         return holder.buildAuthenticationHeaders();
     }
 
-    boolean refreshIfUnauthorized(Map<String, String> headers) {
+    public boolean refreshIfUnauthorized(Map<String, String> headers) {
         LoginResponse session = matchingSession(headers);
         if (session == null || refreshUri == null) {
             return false;
@@ -71,7 +82,7 @@ class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Di
         return true;
     }
 
-    CompletableFuture<LoginResponse> refreshIfUnauthorizedAsync(Map<String, String> headers) {
+    public CompletableFuture<LoginResponse> refreshIfUnauthorizedAsync(Map<String, String> headers) {
         LoginResponse session = matchingSession(headers);
         if (session == null || refreshUri == null) {
             return CompletableFuture.completedFuture(null);
@@ -86,6 +97,10 @@ class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Di
             return null;
         }
         String accessToken = authorization.startsWith("Bearer ") ? authorization.substring(7) : null;
+        // A server may issue no refresh token: the refusal of the access token is then the error to report.
+        if (session != null && session.refreshToken() == null) {
+            return null;
+        }
         if (session != null && authorization.equals("Bearer " + session.accessToken())) {
             return session;
         }
@@ -113,7 +128,7 @@ class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Di
 
     private LoginResponse login(JsonCodec codec) {
         String body = codec.serialize(login);
-        Request request = new Request(Method.POST, loginUri, null, body);
+        Request request = new Request(Method.POST, loginUri, loginHeaders, body);
         Response response = transport.execute(request);
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), LoginResponse.class);

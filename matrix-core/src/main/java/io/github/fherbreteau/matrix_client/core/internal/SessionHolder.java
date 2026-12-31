@@ -1,4 +1,4 @@
-package io.github.fherbreteau.matrix_client.core.auth;
+package io.github.fherbreteau.matrix_client.core.internal;
 
 import java.util.Map;
 import java.util.Optional;

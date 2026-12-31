@@ -57,6 +57,21 @@ class ApplicationServiceSynapseIntegrationTest {
     }
 
     @Test
+    void logsAUserIn(MatrixServer server) {
+        try (ApplicationService appService = applicationService(server)) {
+            UserId user = appService.registerUser(localpart());
+            MatrixClient client = appService.login(user, DeviceId.of("BRIDGE"), "Bridge");
+
+            assertThat(client.userDataManagement().whoAmI().userId()).isEqualTo(user);
+            assertThat(client.userDataManagement().whoAmI().deviceId()).isEqualTo(DeviceId.of("BRIDGE"));
+            assertThat(client.syncClient().syncImmediate(null, null, null, null, null).nextBatch()).isNotBlank();
+            client.logout();
+            // The application service is unaffected by the session it opened.
+            assertThat(appService.client(user).userDataManagement().whoAmI().userId()).isEqualTo(user);
+        }
+    }
+
+    @Test
     void registersAUserThroughTheClientApi(MatrixServer server) {
         try (ApplicationService appService = applicationService(server)) {
             String localpart = localpart();

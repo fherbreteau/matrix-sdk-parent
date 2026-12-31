@@ -3,6 +3,7 @@ package io.github.fherbreteau.matrix_client.core.auth;
 import java.net.URI;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
+import io.github.fherbreteau.matrix_client.core.internal.LoginMatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 
 class LoginAuthenticationProvider implements MatrixAuthenticationProvider {
@@ -21,18 +22,7 @@ class LoginAuthenticationProvider implements MatrixAuthenticationProvider {
 
     @Override
     public MatrixAuthentication create(URI baseUri, JsonCodec codec, Transport transport) {
-        return new LoginMatrixAuthentication(baseUri, codec, transport, this);
+        return new LoginMatrixAuthentication(baseUri, codec, transport, username, password, refresh);
     }
 
-    String username() {
-        return username;
-    }
-
-    String password() {
-        return password;
-    }
-
-    boolean isRefresh() {
-        return refresh;
-    }
 }

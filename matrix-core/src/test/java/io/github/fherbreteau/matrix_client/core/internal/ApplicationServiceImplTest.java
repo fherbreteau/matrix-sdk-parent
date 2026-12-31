@@ -30,6 +30,7 @@ import io.github.fherbreteau.matrix_client.core.appservice.ApplicationService;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.codec.JsonSerializationMode;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
+import io.github.fherbreteau.matrix_client.core.exception.ResponseMatrixException;
 import io.github.fherbreteau.matrix_client.core.internal.model.AppservicePingRequest;
 import io.github.fherbreteau.matrix_client.core.internal.model.AppservicePingResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
@@ -46,6 +47,10 @@ import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.account.RegisterRequest;
 import io.github.fherbreteau.matrix_client.model.account.RegisterResponse;
 import io.github.fherbreteau.matrix_client.model.account.WhoAmIResponse;
+import io.github.fherbreteau.matrix_client.model.auth.LoginRequest;
+import io.github.fherbreteau.matrix_client.model.auth.LoginRequest.UserIdentifier;
+import io.github.fherbreteau.matrix_client.model.auth.LoginResponse;
+import io.github.fherbreteau.matrix_client.model.auth.RefreshResponse;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.discovery.VersionsResponse;
 import io.github.fherbreteau.matrix_client.model.events.message.TextMessage;
@@ -216,6 +221,91 @@ class ApplicationServiceImplTest {
     }
 
     @Test
+    void logsAUserInWithTheAsToken() {
+        transport.requests.clear();
+
+        appService.login(ALICE, DeviceId.of("DEV"), "Bridge");
+
+        assertRequest("POST https://hs.example.org/_matrix/client/v3/login");
+        assertThat(codec.serialized).containsExactly(new LoginRequest("m.login.application_service",
+                new UserIdentifier(ALICE.value()), null, null, true, DeviceId.of("DEV"), "Bridge"));
+    }
+
+    @Test
+    void givesARegularClientOfTheNewSession() {
+        MatrixClient client = appService.login(ALICE, null, null);
+        transport.requests.clear();
+
+        client.getRoomById(ROOM).leave();
+        client.syncClient().syncImmediate(null, null, null, null, null);
+
+        assertThat(transport.requests)
+                .allSatisfy(request -> assertThat(request.headers()).containsEntry("Authorization", "Bearer issued"))
+                .extracting(request -> request.url().getRawQuery())
+                .noneMatch(query -> query != null && query.contains("user_id"));
+    }
+
+    @Test
+    void readsTheVersionsAgainForTheNewSessionOnly() {
+        transport.requests.clear();
+
+        MatrixClient client = appService.login(ALICE, null, null);
+
+        assertThat(transport.requests).extracting(request -> request.url().getPath())
+                .containsExactly("/_matrix/client/v3/login", "/_matrix/client/versions");
+        assertThat(transport.requests.get(1).headers()).containsEntry("Authorization", "Bearer issued");
+        assertThat(client.serverVersions().versions()).containsExactly("v1.18");
+        assertThat(appService.senderClient().serverVersions().versions()).containsExactly("v1.17");
+    }
+
+    @Test
+    void refreshesTheSessionOfALoggedInClient() {
+        MatrixClient client = appService.login(ALICE, null, null);
+        transport.requests.clear();
+        transport.expired = true;
+
+        client.getRoomById(ROOM).leave();
+
+        assertThat(transport.requests).extracting(request -> request.url().getPath()).containsExactly(
+                "/_matrix/client/v3/rooms/!room:example.org/leave", "/_matrix/client/v3/refresh",
+                "/_matrix/client/v3/rooms/!room:example.org/leave");
+        assertThat(transport.requests.getLast().headers()).containsEntry("Authorization", "Bearer renewed");
+    }
+
+    @Test
+    void reportsARefusedTokenWhenTheSessionHasNoRefreshToken() {
+        transport.withoutRefreshToken = true;
+        MatrixClient client = appService.login(ALICE, null, null);
+        RoomManagement room = client.getRoomById(ROOM);
+        transport.requests.clear();
+        transport.expired = true;
+
+        assertThatExceptionOfType(MatrixException.class).isThrownBy(room::leave).returns("M_UNKNOWN_TOKEN",
+                MatrixException::getCode);
+        assertThat(transport.requests).extracting(request -> request.url().getPath())
+                .containsExactly("/_matrix/client/v3/rooms/!room:example.org/leave");
+    }
+
+    @Test
+    void reportsAServerWithoutLegacyAuthentication() {
+        transport.failing = true;
+        transport.error = "unsupported";
+
+        assertThatExceptionOfType(ResponseMatrixException.class).isThrownBy(() -> appService.login(ALICE, null, null))
+                .returns("M_APPSERVICE_LOGIN_UNSUPPORTED", MatrixException::getCode);
+    }
+
+    @Test
+    void keepsItsTransportOpenWhenALoggedInClientIsClosed() throws Exception {
+        ApplicationService owner = new ApplicationServiceImpl(URI.create("https://hs.example.org"), false, codec,
+                transport, "secret", true);
+
+        owner.login(ALICE, null, null).close();
+
+        assertThat(transport.closed).isFalse();
+    }
+
+    @Test
     void registersAUserWithoutLoggingItIn() {
         transport.requests.clear();
 
@@ -313,6 +403,9 @@ class ApplicationServiceImplTest {
         private final List<Request> requests = new CopyOnWriteArrayList<>();
         private volatile boolean failing;
         private volatile boolean closed;
+        private volatile boolean expired;
+        private volatile boolean withoutRefreshToken;
+        private volatile String error = "exclusive";
 
         @Override
         public Response execute(Request request) {
@@ -322,10 +415,21 @@ class ApplicationServiceImplTest {
                 return ok("wellknown");
             }
             if (path.endsWith("/versions")) {
-                return ok("versions");
+                boolean issued = "Bearer issued".equals(request.headers().get("Authorization"));
+                return ok(issued ? "versionsOfTheSession" : "versions");
             }
             if (failing) {
-                return new Response(400, Map.of(), "exclusive");
+                return new Response(400, Map.of(), error);
+            }
+            if (path.endsWith("/login")) {
+                return ok(withoutRefreshToken ? "loginWithoutRefreshToken" : "login");
+            }
+            if (path.endsWith("/refresh")) {
+                expired = false;
+                return ok("refresh");
+            }
+            if (expired) {
+                return new Response(401, Map.of(), "expired");
             }
             if (path.endsWith("/whoami")) {
                 return ok("whoami");
@@ -364,6 +468,13 @@ class ApplicationServiceImplTest {
             case "wellknown" -> new ServerDiscoveryInformation(
                     new ServerDiscoveryInformation.HomeServerInfo(URI.create("https://hs.example.org")), null, null);
             case "versions" -> new VersionsResponse(Map.of(), List.of("v1.17"));
+            case "versionsOfTheSession" -> new VersionsResponse(Map.of(), List.of("v1.18"));
+            case "login" -> new LoginResponse("issued", ALICE, "refresh", null, DeviceId.of("DEV"), null, null);
+            case "loginWithoutRefreshToken" ->
+                new LoginResponse("issued", ALICE, null, null, DeviceId.of("DEV"), null, null);
+            case "refresh" -> new RefreshResponse("renewed", null, null);
+            case "unsupported" -> new ErrorBody("M_APPSERVICE_LOGIN_UNSUPPORTED", "no legacy API", null);
+            case "expired" -> new ErrorBody("M_UNKNOWN_TOKEN", "expired", null);
             case "whoami" -> new WhoAmIResponse(null, null, UserId.of("@bot:example.org"));
             case "register" -> new RegisterResponse(null, null, null, null, null, ALICE);
             case "ping" -> new AppservicePingResponse(Duration.ofMillis(42));

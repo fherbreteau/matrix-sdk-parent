@@ -56,6 +56,7 @@ import io.github.fherbreteau.matrix_client.model.room.membership.JoinRoomRequest
 import io.github.fherbreteau.matrix_client.model.room.membership.ThirdPartySigned;
 import io.github.fherbreteau.matrix_client.model.auth.AuthMetadataResponse;
 import io.github.fherbreteau.matrix_client.model.auth.LoginFlowsResponse;
+import io.github.fherbreteau.matrix_client.model.auth.LoginRequest;
 import io.github.fherbreteau.matrix_client.model.discovery.PolicyServerInformation;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerDiscoveryInformation;
 import io.github.fherbreteau.matrix_client.model.discovery.ServerSupportInformation;
@@ -76,6 +77,7 @@ public class MatrixClientImpl implements MatrixClient {
     private final ServerCompatibility compatibility;
     private final RoomVersions roomVersions;
     private final RequestIdentity identity;
+    private final boolean sharesContext;
 
     public MatrixClientImpl(URI baseUri, boolean discover, JsonCodec codec, Transport transport,
             MatrixAuthenticationProvider authenticator) {
@@ -92,18 +94,20 @@ public class MatrixClientImpl implements MatrixClient {
         this(context, RequestIdentity.REGULAR,
                 authenticator.create(context.baseUri(), context.codec(),
                         new LoginAwareTransport(context.transport(), context.codec(), context.compatibility())),
-                ownsTransport);
+                ownsTransport, false);
     }
 
     private MatrixClientImpl(MatrixContext context, RequestIdentity identity, MatrixAuthentication authentication,
-            boolean ownsTransport) {
-        this(context, identity, authentication, RefreshOnUnauthorizedTransport.wrap(
-                IdentityTransport.wrap(context.transport(), identity), authentication, context.codec()), ownsTransport);
+            boolean ownsTransport, boolean sharesContext) {
+        this(context, identity, authentication, RefreshOnUnauthorizedTransport
+                .wrap(IdentityTransport.wrap(context.transport(), identity), authentication, context.codec()),
+                ownsTransport, sharesContext);
     }
 
     private MatrixClientImpl(MatrixContext context, RequestIdentity identity, MatrixAuthentication authentication,
-            Transport transport, boolean ownsTransport) {
+            Transport transport, boolean ownsTransport, boolean sharesContext) {
         this.identity = identity;
+        this.sharesContext = sharesContext;
         this.authentication = authentication;
         this.transport = transport;
         this.sharedTransport = context.transport();
@@ -125,7 +129,20 @@ public class MatrixClientImpl implements MatrixClient {
         Transport transport = IdentityTransport.wrap(context.transport(), identity);
         ApplicationServiceAuthentication authentication = new ApplicationServiceAuthentication(asToken,
                 identity.isSender() ? () -> whoAmI(context, transport, asToken) : identity::userId);
-        return new MatrixClientImpl(context, identity, authentication, transport, false);
+        return new MatrixClientImpl(context, identity, authentication, transport, false, true);
+    }
+
+    /**
+     * Logs a user in with the {@code as_token} and returns a regular client with its own access token and its own view
+     * of the server versions, on the connection of the application service.
+     */
+    static MatrixClientImpl applicationServiceLogin(MatrixContext context, String asToken, LoginRequest login) {
+        MatrixContext session = context.forNewSession();
+        LoginMatrixAuthentication authentication = new LoginMatrixAuthentication(session.baseUri(), session.codec(),
+                new LoginAwareTransport(session.transport(), session.codec(), session.compatibility()), login,
+                Map.of("Authorization", "Bearer " + asToken));
+        authentication.buildAuthenticationHeaders(true);
+        return new MatrixClientImpl(session, RequestIdentity.REGULAR, authentication, false, true);
     }
 
     private static UserId whoAmI(MatrixContext context, Transport transport, String asToken) {
@@ -141,7 +158,7 @@ public class MatrixClientImpl implements MatrixClient {
     @Override
     public void close() {
         // The clients of an application service share its retries: only closing the application service stops them.
-        if (!identity.applicationService() && sharedTransport instanceof RetryingTransport retrying) {
+        if (!sharesContext && sharedTransport instanceof RetryingTransport retrying) {
             retrying.stop();
         }
         if (ownsTransport) {

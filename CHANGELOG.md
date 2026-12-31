@@ -18,6 +18,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🚀 Features
 
+- **Application service login**: `ApplicationService#login` logs a user of the namespaces in with `m.login.application_service` and returns a regular client with its own session
 - **Media streaming**: `MediaManagement` uploads from an `InputStream` and returns downloads and thumbnails as a closeable `MediaDownload`, with the `timeout_ms` parameter
 - **Rate limiting**: `MatrixClientFactory#retryPolicy` opts into sending requests answered with HTTP 429 again, within a bounded number of attempts and delay
 - **Release**: GitHub releases also attach the jars of the HTTP transports and JSON codecs
@@ -40,6 +41,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🐛 Bug Fixes
 
+- **Token refresh**: A refused access token is reported as `M_UNKNOWN_TOKEN` when the homeserver issued no refresh token, instead of the error of a refresh request without one
 - **Push rules**: Retrieving all push rules no longer fails as an unrecognised request, the trailing slash of the endpoint path being kept
 - **JSON codecs**: Push actions, push values, call versions and identity server URLs are now written in their Matrix form, push actions can be read, and the historical `dont_notify` and `coalesce` actions are ignored, which makes push rules usable
 - **JSON codecs**: Unset fields of requests and event contents are now omitted instead of written as `null`, which homeservers rejected on room creation and registration, and explicit `null` values are no longer written as `{}`

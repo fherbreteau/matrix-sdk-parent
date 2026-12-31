@@ -6,6 +6,7 @@ import java.util.concurrent.CompletableFuture;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.internal.Futures;
+import io.github.fherbreteau.matrix_client.core.internal.LoginMatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.internal.StreamedBodies;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
