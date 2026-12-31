@@ -36,23 +36,31 @@ public class SynchronizerImpl implements Synchronizer {
     @Override
     public SyncResponse syncImmediate(String filter, Boolean fullState, Presence presence, String since,
             Boolean useStateAfter) {
+        return syncImmediateCall(filter, fullState, presence, since, useStateAfter).execute(transport);
+    }
+
+    ApiCall<SyncResponse> syncImmediateCall(String filter, Boolean fullState, Presence presence, String since,
+            Boolean useStateAfter) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/sync");
         queryParams(builder, filter, fullState, presence, since, useStateAfter);
         builder.queryParam("timeout", 0);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.get(builder.build(), authHeaders);
-        return processResponse(response);
+        return ApiCall.get(builder.build(), authHeaders, this::processResponse);
     }
 
     @Override
     public CompletableFuture<SyncResponse> sync(String filter, Boolean fullState, Presence presence, String since,
             int timeout, Boolean useStateAfter) {
+        return syncCall(filter, fullState, presence, since, timeout, useStateAfter).send(transport);
+    }
+
+    ApiCall<SyncResponse> syncCall(String filter, Boolean fullState, Presence presence, String since, int timeout,
+            Boolean useStateAfter) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/sync");
         queryParams(builder, filter, fullState, presence, since, useStateAfter);
         builder.queryParam("timeout", timeout);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        CompletableFuture<Response> response = transport.getAsync(builder.build(), authHeaders);
-        return Futures.apply(response, this::processResponse);
+        return ApiCall.get(builder.build(), authHeaders, this::processResponse);
     }
 
     private SyncResponse processResponse(Response response) {
@@ -64,28 +72,37 @@ public class SynchronizerImpl implements Synchronizer {
 
     @Override
     public String registerFilter(Filter filter) {
+        return registerFilterCall(filter).execute(transport);
+    }
+
+    ApiCall<String> registerFilterCall(Filter filter) {
         URI filterUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/user/{userId}/filter", authentication.userId()).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(filter);
-        Response response = transport.post(filterUri, authHeaders, body);
-        if (response.isSuccess()) {
-            FilterIdBody filterId = codec.deserialize(response.body(), FilterIdBody.class);
-            return filterId.filterId();
-        }
-        throw handler.handleException(response);
+        return ApiCall.post(filterUri, authHeaders, body, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), FilterIdBody.class).filterId();
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public Filter getFilter(String filderId) {
+        return getFilterCall(filderId).execute(transport);
+    }
+
+    ApiCall<Filter> getFilterCall(String filderId) {
         URI filterUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/user/{userId}/filter/{filterId}", authentication.userId(), filderId).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.get(filterUri, authHeaders);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), Filter.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(filterUri, authHeaders, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), Filter.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 
     private void queryParams(UriBuilder builder, String filter, Boolean fullState, Presence presence, String since,

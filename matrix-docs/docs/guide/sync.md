@@ -12,6 +12,8 @@ String nextBatch = response.nextBatch();
 
 Use the returned `next_batch` token as `since` on the next request. For long polling, use the asynchronous `sync(filter, fullState, presence, since, timeoutMillis, useStateAfter)` method, which returns a `CompletableFuture<SyncResponse>`.
 
+`client.async().syncClient()` also returns `syncImmediate`, `registerFilter` and `getFilter` as [futures](async.md).
+
 ## Filters
 
 Register a filter with `registerFilter(Filter)` and pass the returned filter ID to subsequent sync calls. `getFilter(filterId)` retrieves a stored filter.

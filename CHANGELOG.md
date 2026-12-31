@@ -18,6 +18,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🚀 Features
 
+- **Asynchronous API**: `MatrixClient#async()` and `ApplicationService#async()` give a `CompletableFuture` variant of every operation with one result, with the same errors and with cancellation of the request in flight
 - **Virtual user server versions**: A virtual user client of an application service reads the server versions and unstable features of its user on first need, instead of using those of the application service
 - **Application service login**: `ApplicationService#login` logs a user of the namespaces in with `m.login.application_service` and returns a regular client with its own session
 - **Media streaming**: `MediaManagement` uploads from an `InputStream` and returns downloads and thumbnails as a closeable `MediaDownload`, with the `timeout_ms` parameter

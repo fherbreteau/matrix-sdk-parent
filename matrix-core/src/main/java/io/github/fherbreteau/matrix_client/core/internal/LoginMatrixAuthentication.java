@@ -127,13 +127,25 @@ public final class LoginMatrixAuthentication implements MatrixAuthentication, Re
     }
 
     private LoginResponse login(JsonCodec codec) {
+        return loginCall(codec).execute(transport);
+    }
+
+    private ApiCall<LoginResponse> loginCall(JsonCodec codec) {
         String body = codec.serialize(login);
-        Request request = new Request(Method.POST, loginUri, loginHeaders, body);
-        Response response = transport.execute(request);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), LoginResponse.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.post(loginUri, loginHeaders, body, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), LoginResponse.class);
+            }
+            throw handler.handleException(response);
+        });
+    }
+
+    /** Logs in without blocking, for a new authentication that no other request uses yet. */
+    CompletableFuture<Void> authenticateAsync() {
+        return Futures.unwrap(Futures.apply(loginCall(codec).send(transport), session -> {
+            holder.accept(session);
+            return null;
+        }));
     }
 
     private CompletableFuture<LoginResponse> refreshAsync(LoginResponse oldSession) {
@@ -174,21 +186,31 @@ public final class LoginMatrixAuthentication implements MatrixAuthentication, Re
 
     @Override
     public void logout() {
-        Response response = transport.post(logoutUri, buildAuthenticationHeaders(true), "");
-        if (response.isSuccess()) {
-            holder.clear();
-            return;
-        }
-        throw handler.handleException(response);
+        logoutCall(logoutUri).execute(transport);
+    }
+
+    /** Same as {@link #logout()} without blocking. */
+    CompletableFuture<Void> logoutAsync() {
+        return ApiCall.async(transport, () -> logoutCall(logoutUri));
     }
 
     @Override
     public void logoutAllDevices() {
-        Response response = transport.post(logoutAllUri, buildAuthenticationHeaders(true), "");
-        if (response.isSuccess()) {
-            holder.clear();
-            return;
-        }
-        throw handler.handleException(response);
+        logoutCall(logoutAllUri).execute(transport);
+    }
+
+    /** Same as {@link #logoutAllDevices()} without blocking. */
+    CompletableFuture<Void> logoutAllDevicesAsync() {
+        return ApiCall.async(transport, () -> logoutCall(logoutAllUri));
+    }
+
+    private ApiCall<Void> logoutCall(URI uri) {
+        return ApiCall.post(uri, buildAuthenticationHeaders(true), "", response -> {
+            if (response.isSuccess()) {
+                holder.clear();
+                return null;
+            }
+            throw handler.handleException(response);
+        });
     }
 }

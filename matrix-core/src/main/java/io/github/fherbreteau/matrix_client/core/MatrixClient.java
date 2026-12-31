@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.core;
 
+import io.github.fherbreteau.matrix_client.core.async.AsyncMatrixClient;
 import java.util.List;
 
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
@@ -31,6 +32,17 @@ import io.github.fherbreteau.matrix_client.model.discovery.ServerSupportInformat
  * {@code M_UNKNOWN_TOKEN}, {@code M_MISSING_TOKEN}, and corresponding HTTP status codes.
  */
 public interface MatrixClient extends AutoCloseable {
+
+    /**
+     * Returns the asynchronous view, whose operations return without waiting for the network. It shares the connection,
+     * the authentication and the lifecycle of this instance.
+     *
+     * @return the asynchronous view
+     * @throws UnsupportedOperationException if this implementation does not provide one
+     */
+    default AsyncMatrixClient async() {
+        throw new UnsupportedOperationException("The asynchronous view is not provided by this implementation");
+    }
 
     /**
      * Retrieves the homeserver's Matrix client discovery information, or {@code null} when the well-known resource is

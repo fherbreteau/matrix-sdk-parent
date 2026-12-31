@@ -17,7 +17,7 @@ User documentation: <https://fherbreteau.github.io/matrix-sdk-parent/> (sources 
 - **Java 21+** — records, sealed interfaces, pattern matching, virtual threads.
 - **Minimal dependencies** — the core relies only on `java.base` and `java.net.http`.
 - **No coupling** with Spring, Reactor, RxJava or Netty.
-- **Synchronous and asynchronous** — blocking API by default (a natural fit for virtual threads), and `CompletableFuture` variants for `/sync` and the HTTP transport. A background `/sync` loop is planned, not implemented.
+- **Synchronous and asynchronous** — blocking API by default (a natural fit for virtual threads), and a `CompletableFuture` variant of every operation with one result (`client.async()`). A background `/sync` loop is planned, not implemented.
 - **Pluggable JSON** — Jackson 2, Jackson 3, Gson and JSON-B providers are implemented.
 - **Pluggable HTTP** — JDK `HttpClient`, Apache HttpClient 5 and OkHttp transports are implemented.
 - **Extensible through SPI** — implementations are discovered automatically with `ServiceLoader`, like JDBC drivers or SLF4J providers.

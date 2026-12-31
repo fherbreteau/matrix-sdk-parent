@@ -12,7 +12,6 @@ import io.github.fherbreteau.matrix_client.core.internal.model.AuthBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.DevicesResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.UpdateDeviceRequest;
 import io.github.fherbreteau.matrix_client.core.transport.Method;
-import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
@@ -40,57 +39,85 @@ public class DeviceManagementImpl implements DeviceManagement {
 
     @Override
     public List<Device> listDevices() {
+        return listDevicesCall().execute(transport);
+    }
+
+    ApiCall<List<Device>> listDevicesCall() {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/devices").build();
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.get(uri, headers);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), DevicesResponse.class).devices();
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(uri, headers, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), DevicesResponse.class).devices();
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public Device getDevice(DeviceId deviceId) {
+        return getDeviceCall(deviceId).execute(transport);
+    }
+
+    ApiCall<Device> getDeviceCall(DeviceId deviceId) {
         URI uri = UriBuilder.fromBase(baseUri).path(DEVICES_BY_ID_URI, Objects.requireNonNull(deviceId)).build();
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.get(uri, headers);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), Device.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(uri, headers, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), Device.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public void updateDevice(DeviceId deviceId, String displayName) {
+        updateDeviceCall(deviceId, displayName).execute(transport);
+    }
+
+    ApiCall<Void> updateDeviceCall(DeviceId deviceId, String displayName) {
         URI uri = UriBuilder.fromBase(baseUri).path(DEVICES_BY_ID_URI, Objects.requireNonNull(deviceId)).build();
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(new UpdateDeviceRequest(displayName));
-        Response response = transport.put(uri, headers, body);
-        if (!response.isSuccess()) {
-            throw handler.handleException(response);
-        }
+        return ApiCall.put(uri, headers, body, response -> {
+            if (!response.isSuccess()) {
+                throw handler.handleException(response);
+            }
+            return null;
+        });
     }
 
     @Override
     public void deleteDevice(DeviceId deviceId, AuthenticationData auth) {
+        deleteDeviceCall(deviceId, auth).execute(transport);
+    }
+
+    ApiCall<Void> deleteDeviceCall(DeviceId deviceId, AuthenticationData auth) {
         URI uri = UriBuilder.fromBase(baseUri).path(DEVICES_BY_ID_URI, Objects.requireNonNull(deviceId)).build();
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(new AuthBody(auth));
-        Response response = transport.execute(new Request(Method.DELETE, uri, headers, body));
-        if (!response.isSuccess()) {
-            throw handler.handleUIAException(response);
-        }
+        return ApiCall.of(Method.DELETE, uri, headers, body, response -> {
+            if (!response.isSuccess()) {
+                throw handler.handleUIAException(response);
+            }
+            return null;
+        });
     }
 
     @Override
     public void deleteDevices(DeleteDevicesRequest request) {
+        deleteDevicesCall(request).execute(transport);
+    }
+
+    ApiCall<Void> deleteDevicesCall(DeleteDevicesRequest request) {
         Objects.requireNonNull(request);
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/delete_devices").build();
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(request);
-        Response response = transport.post(uri, headers, body);
-        if (!response.isSuccess()) {
-            throw handler.handleUIAException(response);
-        }
+        return ApiCall.post(uri, headers, body, response -> {
+            if (!response.isSuccess()) {
+                throw handler.handleUIAException(response);
+            }
+            return null;
+        });
     }
 }

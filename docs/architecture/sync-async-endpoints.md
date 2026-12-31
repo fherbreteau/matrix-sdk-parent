@@ -1,12 +1,21 @@
 # Client-Server endpoints: synchronous or asynchronous?
 
-Status: **analysis and recommendations; broader async API design remains open**
+Status: **asynchronous variants of the operations with one result implemented; the dedicated asynchronous components remain open**
 
 ## Current implementation
 
-`matrix-core` currently exposes a synchronous request/response API and a single-call asynchronous `/sync` operation. It does not yet provide a managed `/sync` background loop, uniform `CompletableFuture` variants for management operations, or the endpoint-specific asynchronous components discussed below. The tables and recommendations in this document are architectural analysis, not a description of shipped behavior.
+`matrix-core` exposes a blocking API, the default, and an asynchronous view (`MatrixClient#async()`, `ApplicationService#async()`, package `core.async`) with a `CompletableFuture` variant of every operation which calls the homeserver and completes with one result. It does not yet provide a managed `/sync` background loop, page streams, authentication flows or an event send queue; the sections about them are architectural analysis, not a description of shipped behavior.
 
-Before adding endpoint-specific futures or a managed sync loop, complete and accept a design for shared endpoint execution and retry policy, executor ownership and lifecycle, cancellation propagation through the transport, and how endpoint-specific flows compose with the common API. The managed `/sync` design must also decide token advancement, reconnect/backoff and 429 behavior, shutdown and cancellation guarantees, and event publication/backpressure. Keep these decisions open until the design is reviewed; this document does not accept an implementation approach.
+### Shared execution of both forms
+
+- An implementation builds an `ApiCall`: the request and the function reading its response. The blocking form sends it with `Transport.execute` on the calling thread, the asynchronous form with `Transport.executeAsync`, so both have the same checks, requests and errors.
+- The asynchronous form prepares the call on a virtual thread, because preparing may block: first login, account lookup of an application service, server versions of a virtual user. No executor is configurable: the SDK owns none to close.
+- Operations needing several requests (room version, media fallback) chain them as futures.
+- Cancelling the returned future cancels the request in flight. What is shared between requests (login of a session, token refresh, server versions) is not cancelled with one of them.
+- Failures complete the future with the exception of the blocking form, never wrapped by the SDK and never thrown by the call.
+- Every new operation with one result comes with its variant; `AsyncParityTest` fails otherwise.
+
+Before adding a managed sync loop or another dedicated component, complete and accept its design. The managed `/sync` design must decide token advancement, reconnect/backoff and 429 behavior, shutdown and cancellation guarantees, and event publication/backpressure.
 
 Analysis of the [Client-Server API v1.19](https://spec.matrix.org/v1.19/client-server-api/) to decide which API shape the SDK should expose for each endpoint.
 
@@ -20,7 +29,7 @@ Every endpoint of the spec is an HTTP request/response exchange, `/sync` include
 2. **Does the result depend on an event outside the request?** (human action, another device, content of a `/sync` response). The client must then wait, poll or react, which a plain call cannot do.
 3. **Does the caller need the result to proceed?** Typing notifications or read receipts can be sent without waiting for the response.
 
-An endpoint that meets none of these criteria only needs a synchronous method. A `CompletableFuture` variant could be derived by execution on an `Executor`, but the shared API and executor design must be decided before exposing such variants; none should be inferred to exist from this analysis.
+An endpoint that meets none of these criteria only needs a synchronous method. Its `CompletableFuture` variant is the generic one described above.
 
 ## 1. Requests held open by the server → native asynchronous support is relevant
 
@@ -117,7 +126,7 @@ Recommendation: one synchronous method per page, plus a lazy `Iterator`/`Stream`
 
 ## 8. Simple request/response → synchronous
 
-All other endpoints. They return an immediate response, with no server-side wait and no external dependency. A generic `CompletableFuture` variant is enough.
+All other endpoints. They return an immediate response, with no server-side wait and no external dependency. The generic `CompletableFuture` variant is enough.
 
 - **Discovery and metadata**: `/.well-known/matrix/client`, `/.well-known/matrix/support`, `/versions`, `/capabilities`, `GET /login` (flows), `/_matrix/client/v1/auth_metadata`, `/_matrix/client/v1/media/config`.
 - **Session**: `POST /login`, `POST /logout`, `POST /logout/all`, `GET /account/whoami`, `POST /_matrix/client/v1/login/get_token`, `GET /register/available`, `GET /_matrix/client/v1/register/m.login.registration_token/validity`.
@@ -134,14 +143,14 @@ All other endpoints. They return an immediate response, with no server-side wait
 ## Cross-cutting concerns
 
 - **Rate limiting**: any endpoint may return 429 `M_LIMIT_EXCEEDED` with `retry_after_ms` and/or `Retry-After`. The opt-in `RetryPolicy` (`MatrixClientFactory#retryPolicy`) retries 429 answers: synchronous callers wait on their thread, asynchronous calls schedule the next attempt, and cancellation reaches the delay. Without a policy, nothing is retried.
-- **Cancellation**: the managed `/sync` loop and long downloads need defined cancellation behavior. Propagating cancellation through `CompletableFuture` to the transport is a design requirement to resolve, not current behavior.
+- **Cancellation**: cancelling the future of an asynchronous operation, long downloads included, reaches the transport. The managed `/sync` loop still needs its cancellation behavior defined.
 
 ## Design summary
 
 | API shape | Endpoints |
 |---|---|
 | Synchronous method | **All** |
-| Potential generic `CompletableFuture` variant, pending shared API/executor design | All (execution strategy not yet decided) |
+| Generic `CompletableFuture` variant (implemented) | All operations with one result |
 | Dedicated asynchronous component | `/sync` loop; media download with `timeout_ms`; event send queue; E2EE maintenance driven by `/sync`; device authorization grant |
 | Stateful flow object | UIA, 3PID validation, OAuth/SSO login, two-step media upload |
 | Lazy iterator | Paginated endpoints (§ 7) |

@@ -31,6 +31,11 @@ public class SpaceManagementImpl implements SpaceManagement {
     @Override
     public SpaceHierarchyResponse getHierarchy(RoomId roomId, String from, Integer limit, Integer maxDepth,
             Boolean suggestedOnly) {
+        return getHierarchyCall(roomId, from, limit, maxDepth, suggestedOnly).execute(transport);
+    }
+
+    ApiCall<SpaceHierarchyResponse> getHierarchyCall(RoomId roomId, String from, Integer limit, Integer maxDepth,
+            Boolean suggestedOnly) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v1/rooms/{roomId}/hierarchy",
                 Objects.requireNonNull(roomId));
         if (from != null) {
@@ -46,10 +51,11 @@ public class SpaceManagementImpl implements SpaceManagement {
             builder.queryParam("suggested_only", suggestedOnly);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.get(builder.build(), authHeaders);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), SpaceHierarchyResponse.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(builder.build(), authHeaders, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), SpaceHierarchyResponse.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 }

@@ -36,72 +36,100 @@ public class ThirdPartyManagementImpl implements ThirdPartyManagement {
 
     @Override
     public Map<String, Protocol> getProtocols() {
+        return getProtocolsCall().execute(transport);
+    }
+
+    ApiCall<Map<String, Protocol>> getProtocolsCall() {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/thirdparty/protocols").build();
-        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), new TypeRef<Map<String, Protocol>>() {
-            });
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(uri, authentication.buildAuthenticationHeaders(true), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), new TypeRef<Map<String, Protocol>>() {
+                });
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public Protocol getProtocol(String protocol) {
+        return getProtocolCall(protocol).execute(transport);
+    }
+
+    ApiCall<Protocol> getProtocolCall(String protocol) {
         URI uri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/thirdparty/protocol/{protocol}", Objects.requireNonNull(protocol)).build();
-        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), Protocol.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(uri, authentication.buildAuthenticationHeaders(true), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), Protocol.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public List<ThirdPartyLocation> getLocations(String protocol, Map<String, String> fields) {
+        return getLocationsCall(protocol, fields).execute(transport);
+    }
+
+    ApiCall<List<ThirdPartyLocation>> getLocationsCall(String protocol, Map<String, String> fields) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/thirdparty/location/{protocol}",
                 Objects.requireNonNull(protocol));
         addFields(builder, fields);
-        return getLocations(builder);
+        return getLocationsCall(builder);
     }
 
     @Override
     public List<ThirdPartyLocation> getLocations(RoomAlias alias) {
+        return getLocationsCall(alias).execute(transport);
+    }
+
+    ApiCall<List<ThirdPartyLocation>> getLocationsCall(RoomAlias alias) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/thirdparty/location")
                 .queryParam("alias", Objects.requireNonNull(alias));
-        return getLocations(builder);
+        return getLocationsCall(builder);
     }
 
     @Override
     public List<ThirdPartyUser> getUsers(String protocol, Map<String, String> fields) {
+        return getUsersCall(protocol, fields).execute(transport);
+    }
+
+    ApiCall<List<ThirdPartyUser>> getUsersCall(String protocol, Map<String, String> fields) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/thirdparty/user/{protocol}",
                 Objects.requireNonNull(protocol));
         addFields(builder, fields);
-        return getUsers(builder);
+        return getUsersCall(builder);
     }
 
     @Override
     public List<ThirdPartyUser> getUsers(UserId userId) {
+        return getUsersCall(userId).execute(transport);
+    }
+
+    ApiCall<List<ThirdPartyUser>> getUsersCall(UserId userId) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/thirdparty/user")
                 .queryParam("userid", Objects.requireNonNull(userId));
-        return getUsers(builder);
+        return getUsersCall(builder);
     }
 
-    private List<ThirdPartyLocation> getLocations(UriBuilder builder) {
-        Response response = transport.get(builder.build(), authentication.buildAuthenticationHeaders(true));
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), new TypeRef<List<ThirdPartyLocation>>() {
-            });
-        }
-        throw handler.handleException(response);
+    ApiCall<List<ThirdPartyLocation>> getLocationsCall(UriBuilder builder) {
+        return ApiCall.get(builder.build(), authentication.buildAuthenticationHeaders(true), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), new TypeRef<List<ThirdPartyLocation>>() {
+                });
+            }
+            throw handler.handleException(response);
+        });
     }
 
-    private List<ThirdPartyUser> getUsers(UriBuilder builder) {
-        Response response = transport.get(builder.build(), authentication.buildAuthenticationHeaders(true));
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), new TypeRef<List<ThirdPartyUser>>() {
-            });
-        }
-        throw handler.handleException(response);
+    ApiCall<List<ThirdPartyUser>> getUsersCall(UriBuilder builder) {
+        return ApiCall.get(builder.build(), authentication.buildAuthenticationHeaders(true), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), new TypeRef<List<ThirdPartyUser>>() {
+                });
+            }
+            throw handler.handleException(response);
+        });
     }
 
     private void addFields(UriBuilder builder, Map<String, String> fields) {

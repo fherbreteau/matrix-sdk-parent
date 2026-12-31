@@ -6,6 +6,7 @@ import java.net.URI;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import static java.util.Objects.requireNonNull;
 
 import io.github.fherbreteau.matrix_client.core.AccountManagement;
@@ -22,6 +23,7 @@ import io.github.fherbreteau.matrix_client.core.ServerAdminManagement;
 import io.github.fherbreteau.matrix_client.core.SpaceManagement;
 import io.github.fherbreteau.matrix_client.core.ThirdPartyManagement;
 import io.github.fherbreteau.matrix_client.core.VoipManagement;
+import io.github.fherbreteau.matrix_client.core.async.AsyncMatrixClient;
 import io.github.fherbreteau.matrix_client.core.Synchronizer;
 import io.github.fherbreteau.matrix_client.core.UserDataManagement;
 import io.github.fherbreteau.matrix_client.core.UserDirectoryManagement;
@@ -138,11 +140,25 @@ public class MatrixClientImpl implements MatrixClient {
      */
     static MatrixClientImpl applicationServiceLogin(MatrixContext context, String asToken, LoginRequest login) {
         MatrixContext session = context.forNewSession();
-        LoginMatrixAuthentication authentication = new LoginMatrixAuthentication(session.baseUri(), session.codec(),
-                new LoginAwareTransport(session.transport(), session.codec(), session.compatibility()), login,
-                Map.of("Authorization", "Bearer " + asToken));
+        LoginMatrixAuthentication authentication = loginAuthentication(session, asToken, login);
         authentication.buildAuthenticationHeaders(true);
         return new MatrixClientImpl(session, RequestIdentity.REGULAR, authentication, false, true);
+    }
+
+    /** Same as {@link #applicationServiceLogin} without blocking; cancelling the future cancels the login request. */
+    static CompletableFuture<MatrixClientImpl> applicationServiceLoginAsync(MatrixContext context, String asToken,
+            LoginRequest login) {
+        MatrixContext session = context.forNewSession();
+        LoginMatrixAuthentication authentication = loginAuthentication(session, asToken, login);
+        return Futures.apply(authentication.authenticateAsync(),
+                done -> new MatrixClientImpl(session, RequestIdentity.REGULAR, authentication, false, true));
+    }
+
+    private static LoginMatrixAuthentication loginAuthentication(MatrixContext session, String asToken,
+            LoginRequest login) {
+        return new LoginMatrixAuthentication(session.baseUri(), session.codec(),
+                new LoginAwareTransport(session.transport(), session.codec(), session.compatibility()), login,
+                Map.of("Authorization", "Bearer " + asToken));
     }
 
     private static UserId whoAmI(MatrixContext context, Transport transport, String asToken) {
@@ -173,43 +189,55 @@ public class MatrixClientImpl implements MatrixClient {
 
     @Override
     public ServerDiscoveryInformation getServerDiscoveryInformation() {
-        URI discoveryUri = UriBuilder.fromBase(wellknownUri).path("/.well-known/matrix/client").build();
-        Response response = transport.get(discoveryUri, null);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), ServerDiscoveryInformation.class);
-        }
-        return errorHandler.handleNotFound(response, null);
+        return getServerDiscoveryInformationCall().execute(transport);
+    }
+
+    ApiCall<ServerDiscoveryInformation> getServerDiscoveryInformationCall() {
+        return wellKnownCall("/.well-known/matrix/client", ServerDiscoveryInformation.class);
     }
 
     @Override
     public ServerSupportInformation getServerSupportInformation() {
-        URI supportUri = UriBuilder.fromBase(wellknownUri).path("/.well-known/matrix/support").build();
-        Response response = transport.get(supportUri, null);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), ServerSupportInformation.class);
-        }
-        return errorHandler.handleNotFound(response, null);
+        return getServerSupportInformationCall().execute(transport);
+    }
+
+    ApiCall<ServerSupportInformation> getServerSupportInformationCall() {
+        return wellKnownCall("/.well-known/matrix/support", ServerSupportInformation.class);
     }
 
     @Override
     public PolicyServerInformation getPolicyServer() {
-        URI supportUri = UriBuilder.fromBase(wellknownUri).path("/.well-known/matrix/policy_server").build();
-        Response response = transport.get(supportUri, null);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), PolicyServerInformation.class);
-        }
-        return errorHandler.handleNotFound(response, null);
+        return getPolicyServerCall().execute(transport);
+    }
+
+    ApiCall<PolicyServerInformation> getPolicyServerCall() {
+        return wellKnownCall("/.well-known/matrix/policy_server", PolicyServerInformation.class);
+    }
+
+    private <T> ApiCall<T> wellKnownCall(String path, Class<T> type) {
+        URI uri = UriBuilder.fromBase(wellknownUri).path(path).build();
+        return ApiCall.get(uri, null, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), type);
+            }
+            return errorHandler.handleNotFound(response, null);
+        });
     }
 
     @Override
     public VersionsResponse getVersions() {
+        return getVersionsCall().execute(transport);
+    }
+
+    ApiCall<VersionsResponse> getVersionsCall() {
         URI versionsUri = UriBuilder.fromBase(baseUri).path("_matrix/client/versions").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
-        Response response = transport.get(versionsUri, authHeaders);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), VersionsResponse.class);
-        }
-        throw errorHandler.handleException(response);
+        return ApiCall.get(versionsUri, authHeaders, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), VersionsResponse.class);
+            }
+            throw errorHandler.handleException(response);
+        });
     }
 
     @Override
@@ -219,44 +247,64 @@ public class MatrixClientImpl implements MatrixClient {
 
     @Override
     public CapabilitiesResponse getCapabilities() {
+        return getCapabilitiesCall().execute(transport);
+    }
+
+    ApiCall<CapabilitiesResponse> getCapabilitiesCall() {
         URI capabilityUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/capabilities").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
-        Response response = transport.get(capabilityUri, authHeaders);
-        if (response.isSuccess()) {
-            CapabilitiesResponse capabilities = codec.deserialize(response.body(), CapabilitiesResponse.class);
-            logUnknownValues(capabilities);
-            return capabilities;
-        }
-        throw errorHandler.handleException(response);
+        return ApiCall.get(capabilityUri, authHeaders, response -> {
+            if (response.isSuccess()) {
+                CapabilitiesResponse capabilities = codec.deserialize(response.body(), CapabilitiesResponse.class);
+                logUnknownValues(capabilities);
+                return capabilities;
+            }
+            throw errorHandler.handleException(response);
+        });
     }
 
     @Override
     public LoginFlowsResponse getLegacyLogins() {
+        return getLegacyLoginsCall().execute(transport);
+    }
+
+    ApiCall<LoginFlowsResponse> getLegacyLoginsCall() {
         URI loginUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/login").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
-        Response response = transport.get(loginUri, authHeaders);
-        if (response.isSuccess()) {
-            LoginFlowsResponse logins = codec.deserialize(response.body(), LoginFlowsResponse.class);
-            if (logins.flows() != null) {
-                logins.flows().forEach(flow -> UnknownValues.loginType(flow.type()));
+        return ApiCall.get(loginUri, authHeaders, response -> {
+            if (response.isSuccess()) {
+                LoginFlowsResponse logins = codec.deserialize(response.body(), LoginFlowsResponse.class);
+                if (logins.flows() != null) {
+                    logins.flows().forEach(flow -> UnknownValues.loginType(flow.type()));
+                }
+                return logins;
+            } else if (response.isNotFound()) {
+                throw new LegacyAuthenticationMatrixException();
             }
-            return logins;
-        } else if (response.isNotFound()) {
-            throw new LegacyAuthenticationMatrixException();
-        }
-        throw errorHandler.handleException(response);
+            throw errorHandler.handleException(response);
+        });
     }
 
     @Override
     public AuthMetadataResponse getAuthMetadata() {
+        return getAuthMetadataCall().execute(transport);
+    }
+
+    ApiCall<AuthMetadataResponse> getAuthMetadataCall() {
         URI authmetadataUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v1/auth_metadata").build();
-        Response response = transport.get(authmetadataUri, null);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), AuthMetadataResponse.class);
-        } else if (response.isNotFound()) {
-            throw new OAuth2AuthenticationMatrixException();
-        }
-        throw errorHandler.handleException(response);
+        return ApiCall.get(authmetadataUri, null, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), AuthMetadataResponse.class);
+            } else if (response.isNotFound()) {
+                throw new OAuth2AuthenticationMatrixException();
+            }
+            throw errorHandler.handleException(response);
+        });
+    }
+
+    @Override
+    public AsyncMatrixClient async() {
+        return new AsyncMatrixClientImpl(this, transport);
     }
 
     @Override
@@ -345,25 +393,43 @@ public class MatrixClientImpl implements MatrixClient {
 
     @Override
     public RoomManagement createRoom(CreateRoomRequest createRoomRequest) {
-        URI createRoomUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/createRoom").build();
-        Create creationContent = createRoomRequest.creationContent();
-        String roomVersion = createRoomRequest.roomVersion();
-        if (hasAdditionalCreators(creationContent)) {
+        if (hasAdditionalCreators(createRoomRequest.creationContent())) {
+            String roomVersion = createRoomRequest.roomVersion();
             roomVersions.require(null, roomVersion != null ? roomVersion : roomVersions.serverDefault(),
                     Feature.ADDITIONAL_CREATORS);
         }
+        return createRoomManagement(createRoomCall(createRoomRequest).execute(transport));
+    }
+
+    /** Checks the version of a room to be created, without blocking. */
+    CompletableFuture<Void> requireForCreationAsync(CreateRoomRequest createRoomRequest) {
+        if (!hasAdditionalCreators(createRoomRequest.creationContent())) {
+            return CompletableFuture.completedFuture(null);
+        }
+        String roomVersion = createRoomRequest.roomVersion();
+        CompletableFuture<String> version = roomVersion != null ? CompletableFuture.completedFuture(roomVersion)
+                : roomVersions.serverDefaultAsync();
+        return Futures.apply(version, known -> {
+            roomVersions.require(null, known, Feature.ADDITIONAL_CREATORS);
+            return null;
+        });
+    }
+
+    /** The request of {@code createRoom}, once the room version has been checked. */
+    ApiCall<RoomId> createRoomCall(CreateRoomRequest createRoomRequest) {
+        URI createRoomUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/createRoom").build();
+        Create creationContent = createRoomRequest.creationContent();
+        String roomVersion = createRoomRequest.roomVersion();
         if (creationContent != null && creationContent.additionalCreators() != null) {
             compatibility.checkParameter(ServerFeature.ADDITIONAL_CREATORS, "additional_creators");
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(createRoomRequest, JsonSerializationMode.CANONICAL_JSON);
-        Response response = transport.post(createRoomUri, authHeaders, body);
-        if (response.isSuccess()) {
-            RoomId roomId = codec.deserialize(response.body(), RoomIdBody.class).roomId();
+        return ApiCall.post(createRoomUri, authHeaders, body, response -> {
+            RoomId roomId = readRoomId(response);
             roomVersions.remember(roomId, roomVersion);
-            return createRoomManagement(roomId);
-        }
-        throw errorHandler.handleException(response);
+            return roomId;
+        });
     }
 
     private static boolean hasAdditionalCreators(Create creationContent) {
@@ -373,6 +439,13 @@ public class MatrixClientImpl implements MatrixClient {
         return !(creationContent.additionalCreators() instanceof Collection<?> creators && creators.isEmpty());
     }
 
+    private RoomId readRoomId(Response response) {
+        if (response.isSuccess()) {
+            return codec.deserialize(response.body(), RoomIdBody.class).roomId();
+        }
+        throw errorHandler.handleException(response);
+    }
+
     @Override
     public RoomManagement getRoomById(RoomId roomId) {
         return createRoomManagement(roomId);
@@ -380,31 +453,45 @@ public class MatrixClientImpl implements MatrixClient {
 
     @Override
     public RoomManagement getRoomByAlias(RoomAlias roomAlias) {
+        RoomId roomId = getRoomByAliasCall(roomAlias).execute(transport);
+        return roomId == null ? null : createRoomManagement(roomId);
+    }
+
+    ApiCall<RoomId> getRoomByAliasCall(RoomAlias roomAlias) {
         URI aliasUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/directory/room/{roomAlias}", roomAlias)
                 .build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.get(aliasUri, authHeaders);
-        if (response.isSuccess()) {
-            RoomId roomId = codec.deserialize(response.body(), RoomIdBody.class).roomId();
-            return createRoomManagement(roomId);
-        }
-        return errorHandler.handleNotFound(response, null);
+        return ApiCall.get(aliasUri, authHeaders, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), RoomIdBody.class).roomId();
+            }
+            return errorHandler.handleNotFound(response, null);
+        });
     }
 
     @Override
     public List<RoomManagement> getJoinedRooms() {
+        return getJoinedRoomsCall().execute(transport).stream().<RoomManagement>map(this::createRoomManagement)
+                .toList();
+    }
+
+    ApiCall<List<RoomId>> getJoinedRoomsCall() {
         URI joinedRoomUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/joined_rooms").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.get(joinedRoomUri, authHeaders);
-        if (response.isSuccess()) {
-            JoinedRoomsResponse roomsResponse = codec.deserialize(response.body(), JoinedRoomsResponse.class);
-            return roomsResponse.joinedRooms().stream().map(this::createRoomManagement).toList();
-        }
-        throw errorHandler.handleException(response);
+        return ApiCall.get(joinedRoomUri, authHeaders, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), JoinedRoomsResponse.class).joinedRooms();
+            }
+            throw errorHandler.handleException(response);
+        });
     }
 
     @Override
     public PublicRoomsResponse getPublicRooms(int limit, String server, String since) {
+        return getPublicRoomsCall(limit, server, since).execute(transport);
+    }
+
+    ApiCall<PublicRoomsResponse> getPublicRoomsCall(int limit, String server, String since) {
         if (limit < 0) {
             throw new IllegalArgumentException("limit must not be negative");
         }
@@ -417,22 +504,25 @@ public class MatrixClientImpl implements MatrixClient {
             builder.queryParam("since", since);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.get(builder.build(), authHeaders);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), PublicRoomsResponse.class);
-        }
-        throw errorHandler.handleException(response);
+        return ApiCall.get(builder.build(), authHeaders, this::readPublicRooms);
     }
 
     @Override
     public PublicRoomsResponse findPublicRooms(String server, PublicRoomsRequest publicRoomsRequest) {
+        return findPublicRoomsCall(server, publicRoomsRequest).execute(transport);
+    }
+
+    ApiCall<PublicRoomsResponse> findPublicRoomsCall(String server, PublicRoomsRequest publicRoomsRequest) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/publicRooms");
         if (server != null) {
             builder.queryParam("server", server);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(publicRoomsRequest);
-        Response response = transport.post(builder.build(), authHeaders, body);
+        return ApiCall.post(builder.build(), authHeaders, body, this::readPublicRooms);
+    }
+
+    private PublicRoomsResponse readPublicRooms(Response response) {
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), PublicRoomsResponse.class);
         }
@@ -441,54 +531,68 @@ public class MatrixClientImpl implements MatrixClient {
 
     @Override
     public RoomSummaryResponse getRoomSummary(RoomIdOrAlias roomIdOrAlias, List<String> via) {
+        return getRoomSummaryCall(roomIdOrAlias, via).execute(transport);
+    }
+
+    ApiCall<RoomSummaryResponse> getRoomSummaryCall(RoomIdOrAlias roomIdOrAlias, List<String> via) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v1/room_summary/{roomIdOrAlias}",
                 roomIdOrAlias);
         if (via != null) {
             builder.queryParam("via", via);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.get(builder.build(), authHeaders);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), RoomSummaryResponse.class);
-        }
-        return errorHandler.handleNotFound(response, null);
+        return ApiCall.get(builder.build(), authHeaders, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), RoomSummaryResponse.class);
+            }
+            return errorHandler.handleNotFound(response, null);
+        });
     }
 
     @Override
     public RoomManagement joinRoom(RoomIdOrAlias roomIdOrAlias, String reason, ThirdPartySigned thirdPartySigned,
             List<String> via) {
+        return createRoomManagement(joinRoomCall(roomIdOrAlias, reason, thirdPartySigned, via).execute(transport));
+    }
+
+    ApiCall<RoomId> joinRoomCall(RoomIdOrAlias roomIdOrAlias, String reason, ThirdPartySigned thirdPartySigned,
+            List<String> via) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/join/{roomIdOrAlias}",
                 roomIdOrAlias);
         addCandidateServers(builder, via);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        JoinRoomRequest request = new JoinRoomRequest(reason, thirdPartySigned);
-        String body = codec.serialize(request);
-        Response response = transport.post(builder.build(), authHeaders, body);
-        if (response.isSuccess()) {
-            RoomId roomId = codec.deserialize(response.body(), RoomIdBody.class).roomId();
-            return createRoomManagement(roomId);
-        }
-        throw errorHandler.handleException(response);
+        String body = codec.serialize(new JoinRoomRequest(reason, thirdPartySigned));
+        return ApiCall.post(builder.build(), authHeaders, body, this::readRoomId);
     }
 
     @Override
     public RoomManagement knockRoom(RoomIdOrAlias roomIdOrAlias, String reason, List<String> via) {
+        if (needsKnockCheck(roomIdOrAlias)) {
+            roomVersions.require(RoomId.of(roomIdOrAlias.value()), Feature.KNOCKING);
+        }
+        return createRoomManagement(knockRoomCall(roomIdOrAlias, reason, via).execute(transport));
+    }
+
+    /** Checks the version of a room to knock on, without blocking. */
+    CompletableFuture<Void> requireForKnockAsync(RoomIdOrAlias roomIdOrAlias) {
+        return needsKnockCheck(roomIdOrAlias)
+                ? roomVersions.requireAsync(RoomId.of(roomIdOrAlias.value()), Feature.KNOCKING)
+                : CompletableFuture.completedFuture(null);
+    }
+
+    // The version cannot be found from an alias without resolving it, so only room IDs are checked.
+    private static boolean needsKnockCheck(RoomIdOrAlias roomIdOrAlias) {
+        return roomIdOrAlias != null && roomIdOrAlias.value().startsWith("!");
+    }
+
+    /** The request of {@code knockRoom}, once the room version has been checked. */
+    ApiCall<RoomId> knockRoomCall(RoomIdOrAlias roomIdOrAlias, String reason, List<String> via) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/knock/{roomIdOrAlias}",
                 roomIdOrAlias);
         addCandidateServers(builder, via);
-        // The version cannot be found from an alias without resolving it, so only room IDs are checked.
-        if (roomIdOrAlias.value().startsWith("!")) {
-            roomVersions.require(RoomId.of(roomIdOrAlias.value()), Feature.KNOCKING);
-        }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        ReasonBody request = new ReasonBody(reason);
-        String body = codec.serialize(request);
-        Response response = transport.post(builder.build(), authHeaders, body);
-        if (response.isSuccess()) {
-            RoomId roomId = codec.deserialize(response.body(), RoomIdBody.class).roomId();
-            return createRoomManagement(roomId);
-        }
-        throw errorHandler.handleException(response);
+        String body = codec.serialize(new ReasonBody(reason));
+        return ApiCall.post(builder.build(), authHeaders, body, this::readRoomId);
     }
 
     @Override
@@ -496,8 +600,18 @@ public class MatrixClientImpl implements MatrixClient {
         if (authentication instanceof Disconnectable disconnectable) {
             disconnectable.logout();
         } else {
-            logout("/_matrix/client/v3/logout");
+            logoutCall("/_matrix/client/v3/logout").execute(transport);
         }
+    }
+
+    CompletableFuture<Void> logoutAsync() {
+        if (authentication instanceof LoginMatrixAuthentication login) {
+            return login.logoutAsync();
+        }
+        if (authentication instanceof Disconnectable disconnectable) {
+            return runAsync(disconnectable::logout);
+        }
+        return ApiCall.async(transport, () -> logoutCall("/_matrix/client/v3/logout"));
     }
 
     @Override
@@ -505,17 +619,37 @@ public class MatrixClientImpl implements MatrixClient {
         if (authentication instanceof Disconnectable disconnectable) {
             disconnectable.logoutAllDevices();
         } else {
-            logout("/_matrix/client/v3/logout/all");
+            logoutCall("/_matrix/client/v3/logout/all").execute(transport);
         }
     }
 
-    private void logout(String path) {
+    CompletableFuture<Void> logoutAllDevicesAsync() {
+        if (authentication instanceof LoginMatrixAuthentication login) {
+            return login.logoutAllDevicesAsync();
+        }
+        if (authentication instanceof Disconnectable disconnectable) {
+            return runAsync(disconnectable::logoutAllDevices);
+        }
+        return ApiCall.async(transport, () -> logoutCall("/_matrix/client/v3/logout/all"));
+    }
+
+    // Another authentication than ours only offers a blocking logout.
+    private static CompletableFuture<Void> runAsync(Runnable task) {
+        return Futures.unwrap(StreamedBodies.readAsync(() -> {
+            task.run();
+            return null;
+        }));
+    }
+
+    private ApiCall<Void> logoutCall(String path) {
         URI logoutUri = UriBuilder.fromBase(baseUri).path(path).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.post(logoutUri, authHeaders, null);
-        if (!response.isSuccess()) {
-            throw errorHandler.handleException(response);
-        }
+        return ApiCall.post(logoutUri, authHeaders, null, response -> {
+            if (!response.isSuccess()) {
+                throw errorHandler.handleException(response);
+            }
+            return null;
+        });
     }
 
     private static void logUnknownValues(CapabilitiesResponse response) {
@@ -547,7 +681,7 @@ public class MatrixClientImpl implements MatrixClient {
         builder.queryParam("via", via).queryParam("server_name", via);
     }
 
-    private RoomManagement createRoomManagement(RoomId roomId) {
+    RoomManagementImpl createRoomManagement(RoomId roomId) {
         return new RoomManagementImpl(roomId, new RoomContext(baseUri, transport, codec, authentication, eventMapper,
                 compatibility, roomVersions, identity.applicationService()));
     }

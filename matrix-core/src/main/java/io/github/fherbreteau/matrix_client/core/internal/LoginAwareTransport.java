@@ -41,10 +41,15 @@ final class LoginAwareTransport implements Transport {
 
     @Override
     public CompletableFuture<Response> executeAsync(Request request) {
-        return delegate.executeAsync(request).thenApply(response -> {
+        CompletableFuture<Response> future = delegate.executeAsync(request);
+        if (!isLogin(request.method(), request.url())) {
+            return future;
+        }
+        // Reading the server versions again blocks, which the thread of the transport must not do.
+        return Futures.compose(future, response -> StreamedBodies.readAsync(() -> {
             afterResponse(request, response);
             return response;
-        });
+        }));
     }
 
     @Override

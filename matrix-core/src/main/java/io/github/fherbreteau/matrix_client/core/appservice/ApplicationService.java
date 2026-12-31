@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.core.appservice;
 
+import io.github.fherbreteau.matrix_client.core.async.AsyncApplicationService;
 import java.time.Duration;
 
 import io.github.fherbreteau.matrix_client.core.MatrixClient;
@@ -145,6 +146,17 @@ public interface ApplicationService extends AutoCloseable {
      *       PUT /_matrix/client/v3/directory/list/appservice/{networkId}/{roomId}
      */
     void publishRoom(String networkId, RoomId roomId, Visibility visibility);
+
+    /**
+     * Returns the asynchronous view, whose operations return without waiting for the network. It shares the connection,
+     * the authentication and the lifecycle of this instance.
+     *
+     * @return the asynchronous view
+     * @throws UnsupportedOperationException if this implementation does not provide one
+     */
+    default AsyncApplicationService async() {
+        throw new UnsupportedOperationException("The asynchronous view is not provided by this implementation");
+    }
 
     /**
      * Releases the HTTP transport, if the factory loaded it. A transport given to the factory stays open. The clients

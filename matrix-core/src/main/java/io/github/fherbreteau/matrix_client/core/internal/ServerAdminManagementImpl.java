@@ -32,54 +32,79 @@ public class ServerAdminManagementImpl implements ServerAdminManagement {
 
     @Override
     public boolean isLocked(UserId userId) {
+        return isLockedCall(userId).execute(transport);
+    }
+
+    ApiCall<Boolean> isLockedCall(UserId userId) {
         URI uri = userUri("/_matrix/client/v1/admin/lock/{userId}", userId);
-        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), LockedBody.class).locked();
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(uri, authentication.buildAuthenticationHeaders(true), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), LockedBody.class).locked();
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public void setLocked(UserId userId, boolean locked) {
+        setLockedCall(userId, locked).execute(transport);
+    }
+
+    ApiCall<Void> setLockedCall(UserId userId, boolean locked) {
         URI uri = userUri("/_matrix/client/v1/admin/lock/{userId}", userId);
         String body = codec.serialize(new LockedBody(locked));
-        Response response = transport.put(uri, authentication.buildAuthenticationHeaders(true), body);
-        if (response.isSuccess()) {
-            return;
-        }
-        throw handler.handleException(response);
+        return ApiCall.put(uri, authentication.buildAuthenticationHeaders(true), body, response -> {
+            if (response.isSuccess()) {
+                return null;
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public boolean isSuspended(UserId userId) {
+        return isSuspendedCall(userId).execute(transport);
+    }
+
+    ApiCall<Boolean> isSuspendedCall(UserId userId) {
         URI uri = userUri("/_matrix/client/v1/admin/suspend/{userId}", userId);
-        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), SuspendedBody.class).suspended();
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(uri, authentication.buildAuthenticationHeaders(true), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), SuspendedBody.class).suspended();
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public void setSuspended(UserId userId, boolean suspended) {
+        setSuspendedCall(userId, suspended).execute(transport);
+    }
+
+    ApiCall<Void> setSuspendedCall(UserId userId, boolean suspended) {
         URI uri = userUri("/_matrix/client/v1/admin/suspend/{userId}", userId);
         String body = codec.serialize(new SuspendedBody(suspended));
-        Response response = transport.put(uri, authentication.buildAuthenticationHeaders(true), body);
-        if (response.isSuccess()) {
-            return;
-        }
-        throw handler.handleException(response);
+        return ApiCall.put(uri, authentication.buildAuthenticationHeaders(true), body, response -> {
+            if (response.isSuccess()) {
+                return null;
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public WhoIsResponse getWhoIs(UserId userId) {
+        return getWhoIsCall(userId).execute(transport);
+    }
+
+    ApiCall<WhoIsResponse> getWhoIsCall(UserId userId) {
         URI uri = userUri("/_matrix/client/v3/admin/whois/{userId}", userId);
-        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), WhoIsResponse.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(uri, authentication.buildAuthenticationHeaders(true), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), WhoIsResponse.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 
     private URI userUri(String path, UserId userId) {

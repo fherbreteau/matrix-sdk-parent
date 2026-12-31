@@ -3,6 +3,8 @@ package io.github.fherbreteau.matrix_client.core.internal;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
@@ -11,6 +13,9 @@ import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.auth.LoginResponse;
 
 class SessionHolder {
+
+    // A lock, not a monitor: it is held during requests, and virtual threads must not be pinned meanwhile.
+    private final Lock lock = new ReentrantLock();
 
     private static final String AUTHORIZATION_HEADER = "Authorization";
     private static final String BEARER_TOKEN = "Bearer %s";
@@ -25,21 +30,41 @@ class SessionHolder {
         this.refresher = refresher;
     }
 
-    synchronized LoginResponse authenticate() {
-        if (currentSession == null) {
-            currentSession = provider.get();
+    LoginResponse authenticate() {
+        lock.lock();
+        try {
+            if (currentSession == null) {
+                currentSession = provider.get();
+            }
+            return currentSession;
+        } finally {
+            lock.unlock();
         }
-        return currentSession;
     }
 
-    synchronized void refresh() {
-        currentSession = refresher.apply(currentSession);
+    void accept(LoginResponse session) {
+        lock.lock();
+        try {
+            currentSession = session;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    void refresh() {
+        lock.lock();
+        try {
+            currentSession = refresher.apply(currentSession);
+        } finally {
+            lock.unlock();
+        }
     }
 
     LoginResponse refreshIfCurrent(LoginResponse session) {
         while (true) {
             CompletableFuture<LoginResponse> pending;
-            synchronized (this) {
+            lock.lock();
+            try {
                 if (currentSession != session) {
                     return currentSession;
                 }
@@ -48,6 +73,8 @@ class SessionHolder {
                     currentSession = refresher.apply(currentSession);
                     return currentSession;
                 }
+            } finally {
+                lock.unlock();
             }
             pending.join();
         }
@@ -56,7 +83,8 @@ class SessionHolder {
     CompletableFuture<LoginResponse> refreshIfCurrentAsync(LoginResponse session,
             Function<LoginResponse, CompletableFuture<LoginResponse>> asyncRefresher) {
         CompletableFuture<LoginResponse> result;
-        synchronized (this) {
+        lock.lock();
+        try {
             if (currentSession != session) {
                 return CompletableFuture.completedFuture(currentSession);
             }
@@ -65,14 +93,19 @@ class SessionHolder {
             }
             result = new CompletableFuture<>();
             refreshInFlight = result;
+        } finally {
+            lock.unlock();
         }
         try {
             asyncRefresher.apply(session).whenComplete((refreshed, failure) -> {
-                synchronized (this) {
+                lock.lock();
+                try {
                     if (failure == null) {
                         currentSession = refreshed;
                     }
                     refreshInFlight = null;
+                } finally {
+                    lock.unlock();
                 }
                 if (failure == null) {
                     result.complete(refreshed);
@@ -81,16 +114,24 @@ class SessionHolder {
                 }
             });
         } catch (RuntimeException failure) {
-            synchronized (this) {
+            lock.lock();
+            try {
                 refreshInFlight = null;
+            } finally {
+                lock.unlock();
             }
             result.completeExceptionally(failure);
         }
         return result;
     }
 
-    synchronized void clear() {
-        currentSession = null;
+    void clear() {
+        lock.lock();
+        try {
+            currentSession = null;
+        } finally {
+            lock.unlock();
+        }
     }
 
     boolean isAuthenticated() {

@@ -27,11 +27,16 @@ public class VoipManagementImpl implements VoipManagement {
 
     @Override
     public TurnServerResponse getTurnServer() {
+        return getTurnServerCall().execute(transport);
+    }
+
+    ApiCall<TurnServerResponse> getTurnServerCall() {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/voip/turnServer").build();
-        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), TurnServerResponse.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(uri, authentication.buildAuthenticationHeaders(true), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), TurnServerResponse.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 }
