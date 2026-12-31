@@ -33,6 +33,9 @@ public class MediaManagementImpl implements MediaManagement {
 
     private static final System.Logger LOGGER = System.getLogger(MediaManagementImpl.class.getName());
 
+    private static final String UPLOAD_PATH = "/_matrix/media/v3/upload";
+    private static final String RESERVED_UPLOAD_PATH = UPLOAD_PATH + "/{serverName}/{mediaId}";
+
     private final URI baseUri;
     private final Transport transport;
     private final JsonCodec codec;
@@ -111,16 +114,16 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public URI upload(InputStream content, long contentLength, String contentType, String filename) {
-        Response response = sendStream(Method.POST, uploadUri("/_matrix/media/v3/upload", filename), content,
-                contentLength, contentType);
+        Response response = sendStream(Method.POST, uploadUri(UPLOAD_PATH, filename), content, contentLength,
+                contentType);
         return codec.deserialize(response.body(), ContentUriResponse.class).contentUri();
     }
 
     @Override
     public void upload(String serverName, String mediaId, InputStream content, long contentLength, String contentType,
             String filename) {
-        URI uri = uploadUri("/_matrix/media/v3/upload/{serverName}/{mediaId}", filename,
-                Objects.requireNonNull(serverName), Objects.requireNonNull(mediaId));
+        URI uri = uploadUri(RESERVED_UPLOAD_PATH, filename, Objects.requireNonNull(serverName),
+                Objects.requireNonNull(mediaId));
         sendStream(Method.PUT, uri, content, contentLength, contentType);
     }
 
@@ -148,7 +151,7 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public URI upload(String content, String contentType, String filename) {
-        URI uri = uploadUri("/_matrix/media/v3/upload", filename);
+        URI uri = uploadUri(UPLOAD_PATH, filename);
         Response response = transport.post(uri, uploadHeaders(contentType), Objects.requireNonNull(content));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), ContentUriResponse.class).contentUri();
@@ -158,8 +161,8 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public void upload(String serverName, String mediaId, String content, String contentType, String filename) {
-        URI uri = uploadUri("/_matrix/media/v3/upload/{serverName}/{mediaId}", filename,
-                Objects.requireNonNull(serverName), Objects.requireNonNull(mediaId));
+        URI uri = uploadUri(RESERVED_UPLOAD_PATH, filename, Objects.requireNonNull(serverName),
+                Objects.requireNonNull(mediaId));
         Response response = transport.put(uri, uploadHeaders(contentType), Objects.requireNonNull(content));
         if (!response.isSuccess()) {
             throw handler.handleException(response);
@@ -168,7 +171,7 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public URI upload(byte[] content, String contentType, String filename) {
-        URI uri = uploadUri("/_matrix/media/v3/upload", filename);
+        URI uri = uploadUri(UPLOAD_PATH, filename);
         Response response = transport.postBinary(uri, uploadHeaders(contentType), Objects.requireNonNull(content));
         if (response.isSuccess()) {
             return codec.deserialize(response.body(), ContentUriResponse.class).contentUri();
@@ -178,8 +181,8 @@ public class MediaManagementImpl implements MediaManagement {
 
     @Override
     public void upload(String serverName, String mediaId, byte[] content, String contentType, String filename) {
-        URI uri = uploadUri("/_matrix/media/v3/upload/{serverName}/{mediaId}", filename,
-                Objects.requireNonNull(serverName), Objects.requireNonNull(mediaId));
+        URI uri = uploadUri(RESERVED_UPLOAD_PATH, filename, Objects.requireNonNull(serverName),
+                Objects.requireNonNull(mediaId));
         Response response = transport.putBinary(uri, uploadHeaders(contentType), Objects.requireNonNull(content));
         if (!response.isSuccess()) {
             throw handler.handleException(response);

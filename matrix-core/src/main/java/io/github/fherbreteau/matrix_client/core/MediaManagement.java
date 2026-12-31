@@ -254,6 +254,7 @@ public interface MediaManagement {
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv1mediathumbnailservernamemediaid GET
      *       /_matrix/client/v1/media/thumbnail/{serverName}/{mediaId}
      */
+    @SuppressWarnings("java:S107") // the parameters of thumbnail, plus the timeout
     default MediaDownload thumbnailStream(String serverName, String mediaId, int width, int height, String method,
             Boolean allowRemote, Boolean animated, Duration timeout) {
         throw new UnsupportedOperationException("Streaming media is not provided by this implementation");

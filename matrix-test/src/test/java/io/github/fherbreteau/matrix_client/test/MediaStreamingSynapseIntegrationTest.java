@@ -68,8 +68,10 @@ class MediaStreamingSynapseIntegrationTest {
             String serverName = reserved.contentUri().getAuthority();
             String mediaId = reserved.contentUri().getPath().substring(1);
 
+            Duration timeout = Duration.ofMillis(100);
+
             assertThatExceptionOfType(ResponseMatrixException.class)
-                    .isThrownBy(() -> media.downloadStream(serverName, mediaId, null, Duration.ofMillis(100)))
+                    .isThrownBy(() -> media.downloadStream(serverName, mediaId, null, timeout))
                     .satisfies(failure -> assertThat(failure.getCode()).isEqualTo("M_NOT_YET_UPLOADED"));
 
             DigestInputStream sent = digest(new Generated(1024));

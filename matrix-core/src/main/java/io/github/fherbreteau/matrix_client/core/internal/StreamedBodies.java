@@ -42,15 +42,8 @@ public final class StreamedBodies {
     }
 
     static <T> CompletableFuture<T> readAsync(Supplier<T> task, Executor executor) {
-        CompletableFuture<T> result = new CompletableFuture<>();
-        executor.execute(() -> {
-            try {
-                result.complete(task.get());
-            } catch (RuntimeException | Error e) {
-                result.completeExceptionally(e);
-            }
-        });
-        return result;
+        // Cancelling the copy leaves the future running the task untouched.
+        return CompletableFuture.supplyAsync(task, executor).copy();
     }
 
     /**
