@@ -7,7 +7,7 @@ Describes how the SDK communicates with Matrix homeservers across supported spec
 ## Requirements
 
 ### Requirement: The SDK targets homeservers implementing Matrix Client-Server API v1.10 or later
-The SDK MUST target homeservers implementing v1.10 or later, with v1.19 as the current reference, and MUST refuse to build a client or an application service for a homeserver that advertises no such version. Application service clients MUST use the versions read when the application service is created. Reading the versions of each virtual user is not yet covered.
+The SDK MUST target homeservers implementing v1.10 or later, with v1.19 as the current reference, and MUST refuse to build a client or an application service for a homeserver that advertises no such version. A virtual user client MUST use the versions read with that user's identity on first need; the sender client uses those read at creation.
 
 #### Scenario: Application connects to a supported homeserver
 - **WHEN** the homeserver advertises Matrix Client-Server API v1.10 or later
@@ -19,7 +19,15 @@ The SDK MUST target homeservers implementing v1.10 or later, with v1.19 as the c
 
 #### Scenario: Application relies on complete version-aware behavior
 - **WHEN** an operation depends on server-advertised specification versions
-- **THEN** user clients apply the version-aware behavior of this specification, and application service clients apply it with the versions read for the application service, not those of each virtual user
+- **THEN** each client applies the version-aware behavior of this specification with the versions of its own user
+
+#### Scenario: Virtual user client first needs the versions
+- **WHEN** a virtual user client makes its first version-dependent operation
+- **THEN** `/versions` is read once with the `user_id` of that user and reused afterwards
+
+#### Scenario: Reading the versions of a virtual user fails
+- **WHEN** that request fails
+- **THEN** the client uses the versions of the application service and logs a warning
 
 ### Requirement: Single-call synchronization and managed synchronization are distinct
 Implemented: The SDK MUST provide a single `/sync` call, including an asynchronous form. Planned: a managed loop MUST handle since-token progression, reconnection, and rate limiting.

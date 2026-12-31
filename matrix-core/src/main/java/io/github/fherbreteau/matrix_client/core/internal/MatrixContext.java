@@ -38,6 +38,11 @@ record MatrixContext(URI wellknownUri, URI baseUri, JsonCodec codec, Transport t
                 roomVersionCache);
     }
 
+    /** The same connection seeing other server versions, such as those of a virtual user. */
+    MatrixContext withCompatibility(ServerCompatibility other) {
+        return new MatrixContext(wellknownUri, baseUri, codec, transport, eventMapper, other, roomVersionCache);
+    }
+
     private static URI resolveBaseUri(boolean discover, URI baseUri, JsonCodec codec, Transport transport) {
         if (!discover) {
             return baseUri;

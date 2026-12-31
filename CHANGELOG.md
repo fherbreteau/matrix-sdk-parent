@@ -18,6 +18,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🚀 Features
 
+- **Virtual user server versions**: A virtual user client of an application service reads the server versions and unstable features of its user on first need, instead of using those of the application service
 - **Application service login**: `ApplicationService#login` logs a user of the namespaces in with `m.login.application_service` and returns a regular client with its own session
 - **Media streaming**: `MediaManagement` uploads from an `InputStream` and returns downloads and thumbnails as a closeable `MediaDownload`, with the `timeout_ms` parameter
 - **Rate limiting**: `MatrixClientFactory#retryPolicy` opts into sending requests answered with HTTP 429 again, within a bounded number of attempts and delay

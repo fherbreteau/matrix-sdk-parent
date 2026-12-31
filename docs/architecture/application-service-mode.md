@@ -2,7 +2,7 @@
 
 Design for using the SDK as the Client-Server client of an application service (AS).
 
-Status: **accepted**, implemented except for the [follow-up](#follow-up) item. See [Decisions](#decisions) and [Follow-up](#follow-up).
+Status: **accepted**, implemented. See [Decisions](#decisions).
 
 Sources: [Application Service API v1.19 — Client-Server API Extensions](https://spec.matrix.org/v1.19/application-service-api/#client-server-api-extensions), [Client-Server API v1.19](https://spec.matrix.org/v1.19/client-server-api/), OpenAPI definitions `data/api/client-server/appservice_*.yaml` of the `v1.19` tag of [`matrix-org/matrix-spec`](https://github.com/matrix-org/matrix-spec).
 
@@ -47,7 +47,7 @@ The bot drives **several virtual users at the same time**: one transaction may c
 
 The design separates what is shared from what identifies the caller:
 
-- **Connection context** (shared, immutable): resolved base URI, `JsonCodec`, `Transport`, authentication, server versions. Built once, with discovery done once.
+- **Connection context** (shared, immutable): resolved base URI, `JsonCodec`, `Transport`, authentication, server versions of the application service (virtual users read their own on first need). Built once, with discovery done once.
 - **Identity** (per client, immutable): who the requests act as. For a regular client, it is implied by its access token. For an AS client, it is an optional `user_id` and an optional `device_id`.
 
 A `MatrixClient` is the pair *(context, identity)*. Its identity is given when it is created and never changes. The application service is **not** a `MatrixClient`: it is the object that owns the shared context and hands out clients.
@@ -126,7 +126,7 @@ MatrixClientFactory ──applicationService(asToken)──▶ ApplicationServic
                           shared Transport
 ```
 
-- `internal.MatrixContext`: shared immutable state, built once, including discovery and the server versions. It also holds the `EventMapper` and the room version cache ([room version features](room-version-features.md)).
+- `internal.MatrixContext`: shared immutable state, built once, including discovery and the server versions. A virtual user client sees a copy of it with the versions of its user, kept by `internal.VirtualUserVersions`. It also holds the `EventMapper` and the room version cache ([room version features](room-version-features.md)).
 - `internal.RequestIdentity`: who a client acts as: regular client, AS sender, or virtual user with an optional device.
 - `internal.IdentityTransport`: the only place which adds `user_id` and `device_id`. It wraps the shared transport inside the SDK and leaves requests without `Authorization` header, such as discovery, unchanged. Unlike the rejected [alternative D](#d-transport-decorator-added-by-the-bot), the identity is a field, and the endpoint rules are applied by the SDK above it.
 - `MatrixAuthentication` keeps its role: **authentication only**. AS clients use a fixed authentication with the `as_token`. Identity assertion is not authentication and does not go through this SPI, which does not change.
@@ -144,7 +144,7 @@ MatrixClientFactory ──applicationService(asToken)──▶ ApplicationServic
 | Registering a user | `registerUser` sends `type`, `username` and `inhibit_login: true` only: the codecs write unset record components as `null`, which Synapse rejects for this endpoint. |
 | Device deletion and cross-signing upload | AS clients send them without authentication data; the server must not ask for UIA. If it still answers 401 with flows, the SDK surfaces it as usual (`AdditionalAuthenticationRequiredMatrixException`). |
 | New error codes | `M_EXCLUSIVE`, `M_UNKNOWN_DEVICE`, `M_APPSERVICE_LOGIN_UNSUPPORTED` are carried by `MatrixException#getCode`. No new exception type. |
-| Server versions | Read once, authenticated with the `as_token`, when the `ApplicationService` is created. Virtual user clients share them ([follow-up](#follow-up)). `client(userId, deviceId)` logs a warning when the server does not advertise v1.17. |
+| Server versions | Read once, authenticated with the `as_token`, when the `ApplicationService` is created. A virtual user client reads its own on first need (see [Versions of a virtual user](#versions-of-a-virtual-user)). `client(userId, deviceId)` logs a warning when the server does not advertise v1.17. |
 | `POST /login` with `m.login.application_service` | `login` returns a regular client (see [Logging a user in](#logging-a-user-in)). |
 
 ### Logging a user in
@@ -155,6 +155,15 @@ MatrixClientFactory ──applicationService(asToken)──▶ ApplicationServic
 - The server versions are read again with the new token, for this client only. It shares the discovery, codec, transport and room version cache of the application service.
 - The application owns the session and can log it out. As with a password login, a request sent after a logout logs in again. The SDK does not cache the returned clients.
 - Closing the client closes nothing, and does not stop the retries of the application service.
+
+### Versions of a virtual user
+
+`unstable_features` may differ per user, so a virtual user client uses the versions read with that user's identity: `GET /versions` with the `as_token` and the `user_id`, without `device_id`. No user is logged in, so no device is created ([test 5](server-version-compatibility.md#removing-unsupported-parameters-instead-of-refusing)).
+
+- They are read on first need, never by `client(userId)`: by the first operation which depends on them, or by `serverVersions()`, which may therefore block.
+- They are kept by user ID in the `ApplicationService`, for the 10,000 most recently used users. Concurrent needs of one user share one request. They are not read again, unlike those of a session after a login.
+- When they cannot be read, the client uses the versions of the application service and logs a `WARNING`. The failure is not kept: the next need reads them again. This happens with a user which is not registered yet, refused by Synapse from v1.134.0.
+- `client(userId, deviceId)` still checks `device_id` against the versions of the application service, since it sends no request.
 
 ### Observed behaviour of Synapse
 
@@ -172,6 +181,7 @@ Recorded with `matrixdotorg/synapse:v1.164.1` by `ApplicationServiceSynapseInteg
 | `GET /mutual_rooms` of the sender, naming another user | The server acts as **that user** |
 | `ping` with a registration without `url` | `M_URL_NOT_SET` |
 | `login` of a virtual user with a device ID, then `/sync` and `logout` | The session has that device; the application service still acts as the user after the logout |
+| `GET /versions` for a virtual user with an experimental feature enabled | The answer has the flag of that user, not the one of the sender |
 
 Synapse does not refuse account management with identity assertion, so the SDK block is the only protection. It is kept: the specification excludes these endpoints from identity assertion.
 
@@ -179,7 +189,7 @@ Not tested: cross-signing upload, a successful ping, `device_id` against a serve
 
 ### Thread safety
 
-- `ApplicationService`, `MatrixContext`, `RequestIdentity` and AS clients are immutable, apart from the room version cache (synchronized) and the user ID of the sender, read on first use.
+- `ApplicationService`, `MatrixContext`, `RequestIdentity` and AS clients are immutable, apart from the room version cache (synchronized), the versions of the virtual users (synchronized, with no lock held during a request) and the user ID of the sender, read on first use.
 - The `EventMapper` is shared by all virtual users; it is stateless (no cache), immutable and thread-safe.
 - `Transport` and `JsonCodec` are shared by all virtual users. Their SPI Javadoc states that implementations **must be thread-safe**.
 - The fixed `as_token` needs no refresh, so the AS mode is not affected by the refresh race described in [sync-async-endpoints.md § 4](sync-async-endpoints.md).
@@ -247,11 +257,3 @@ The project is at `1.0.0-SNAPSHOT` and has never been released.
 3. **Namespace check**: no local check. The SDK relies on the server error (`M_EXCLUSIVE` / `M_FORBIDDEN`) and does not take the registration namespace patterns.
 4. **AS login** (`POST /login` with `m.login.application_service`): left out of the first version, required before the final version, and since implemented as `ApplicationService#login` (see [Logging a user in](#logging-a-user-in)).
 5. **Homeserver → AS side**: never handled by the SDK, in any module. The SDK is limited to client → homeserver communication, whether the client is an application service or a regular user. The Application Service API endpoints (transactions, user and room alias queries, ping, third-party lookups) are implemented by each application service project.
-
-## Follow-up
-
-Work deferred by the decisions above. **It must be done before the final version.**
-
-| Item | What to do |
-|---|---|
-| Versions of a virtual user | Decide how `client(UserId)` reads the versions of its user: `/versions` with identity assertion, or a login first. Not tested yet ([server-version-compatibility.md](server-version-compatibility.md#2-version-detection-after-discovery-and-after-each-login), test 5). Until then virtual user clients use the versions read for the application service. |

@@ -133,6 +133,22 @@ class ApplicationServiceSynapseIntegrationTest {
         }
     }
 
+    @Test
+    void readsTheVersionsOfAVirtualUser(MatrixServer server) throws Exception {
+        try (ApplicationService appService = applicationService(server)) {
+            UserId user = appService.registerUser(localpart());
+            HttpResponse<String> enabled = send(server, "PUT",
+                    "/_synapse/admin/v1/experimental_features/" + encode(user.value()), adminToken(server),
+                    "{\"features\":{\"msc3881\":true}}");
+            assertThat(enabled.statusCode()).as(enabled.body()).isEqualTo(200);
+
+            assertThat(appService.client(user).serverVersions().unstableFeatures()).containsEntry("org.matrix.msc3881",
+                    true);
+            assertThat(appService.senderClient().serverVersions().unstableFeatures())
+                    .containsEntry("org.matrix.msc3881", false);
+        }
+    }
+
     /**
      * The specification excludes account management from identity assertion, but Synapse does not refuse it: the SDK
      * block is the only protection.
@@ -187,10 +203,13 @@ class ApplicationServiceSynapseIntegrationTest {
     }
 
     private static String adminView(MatrixServer server, UserId user) throws Exception {
+        return send(server, "GET", "/_synapse/admin/v2/users/" + encode(user.value()), adminToken(server), null).body();
+    }
+
+    private static String adminToken(MatrixServer server) throws Exception {
         String login = "{\"type\":\"m.login.password\",\"identifier\":{\"type\":\"m.id.user\",\"user\":\""
                 + server.username() + "\"},\"password\":\"" + server.password() + "\"}";
-        String admin = field(send(server, "POST", "/_matrix/client/v3/login", null, login).body(), "access_token");
-        return send(server, "GET", "/_synapse/admin/v2/users/" + encode(user.value()), admin, null).body();
+        return field(send(server, "POST", "/_matrix/client/v3/login", null, login).body(), "access_token");
     }
 
     private static HttpResponse<String> send(MatrixServer server, String method, String path, String token, String body)

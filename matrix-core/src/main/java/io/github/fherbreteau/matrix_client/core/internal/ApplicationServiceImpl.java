@@ -35,6 +35,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     private final Map<String, String> headers;
     private final ErrorHandler handler;
     private final MatrixClient sender;
+    private final VirtualUserVersions virtualUserVersions;
 
     public ApplicationServiceImpl(URI baseUri, boolean discover, JsonCodec codec, Transport transport, String asToken,
             boolean ownsTransport) {
@@ -46,6 +47,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         this.headers = Map.of("Authorization", "Bearer " + asToken);
         this.handler = new ErrorHandler(codec);
         context.compatibility().refresh(asToken);
+        this.virtualUserVersions = new VirtualUserVersions(context, asToken);
         this.sender = MatrixClientImpl.applicationServiceClient(context, asToken, RequestIdentity.SENDER);
     }
 
@@ -57,7 +59,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     @Override
     public MatrixClient client(UserId userId) {
         requireNonNull(userId);
-        return MatrixClientImpl.applicationServiceClient(context, asToken, RequestIdentity.virtualUser(userId, null));
+        return virtualUserClient(userId, null);
     }
 
     @Override
@@ -65,8 +67,13 @@ public class ApplicationServiceImpl implements ApplicationService {
         requireNonNull(userId);
         requireNonNull(deviceId);
         context.compatibility().checkParameter(ServerFeature.DEVICE_MASQUERADING, "device_id");
-        return MatrixClientImpl.applicationServiceClient(context, asToken,
-                RequestIdentity.virtualUser(userId, deviceId));
+        return virtualUserClient(userId, deviceId);
+    }
+
+    private MatrixClient virtualUserClient(UserId userId, DeviceId deviceId) {
+        MatrixContext own = context
+                .withCompatibility(ServerCompatibility.supplied(() -> virtualUserVersions.of(userId)));
+        return MatrixClientImpl.applicationServiceClient(own, asToken, RequestIdentity.virtualUser(userId, deviceId));
     }
 
     @Override

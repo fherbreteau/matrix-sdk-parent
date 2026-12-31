@@ -20,6 +20,10 @@
 
 One request and no new session. Alternative: log the user in (`add-appservice-login`), rejected as it creates a device per virtual user.
 
+### Failed reads are not cached
+
+The client uses the versions of the application service and the next need reads them again, so that a transient failure, or a user registered later, does not keep the fallback. The cost is one request and one warning per need while the read keeps failing, and two per authenticated media call, which consults the versions twice. Alternative: cache the fallback, rejected as it would last until eviction.
+
 ### Bounded cache keyed by user
 
 An application service can have many users.
