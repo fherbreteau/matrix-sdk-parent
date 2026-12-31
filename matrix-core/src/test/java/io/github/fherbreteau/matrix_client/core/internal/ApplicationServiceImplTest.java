@@ -429,7 +429,7 @@ class ApplicationServiceImplTest {
             assertThat(transport.userVersionsRequested.await(10, TimeUnit.SECONDS)).isTrue();
             transport.userVersionsGate.countDown();
 
-            assertThat(reads).extracting(CompletableFuture::join)
+            assertThat(reads).hasSize(50).extracting(CompletableFuture::join)
                     .allSatisfy(versions -> assertThat(versions.versions()).containsExactly("v1.19"));
         }
         assertThat(versionRequests()).hasSize(1);
