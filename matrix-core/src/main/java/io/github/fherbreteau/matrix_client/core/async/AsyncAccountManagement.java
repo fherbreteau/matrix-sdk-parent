@@ -26,7 +26,7 @@ public interface AsyncAccountManagement {
      * Checks whether a registration token is valid at the time of the request.
      *
      * @param token registration token to check
-     * @return {@code true} if the homeserver currently considers the token valid
+     * @return a future completed with {@code true} if the homeserver currently considers the token valid
      * @throws NullPointerException if {@code token} is {@code null}
      * @throws MatrixException      if the homeserver rejects the request or rate-limits the check
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv1registermloginregistration_tokenvalidity

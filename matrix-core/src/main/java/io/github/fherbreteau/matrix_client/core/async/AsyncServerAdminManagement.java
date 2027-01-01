@@ -17,7 +17,7 @@ public interface AsyncServerAdminManagement {
      * Checks whether a server-local account is locked.
      *
      * @param userId account to check
-     * @return {@code true} if the account is locked
+     * @return a future completed with {@code true} if the account is locked
      * @throws NullPointerException if {@code userId} is {@code null}
      * @throws MatrixException      if the caller lacks server-admin privileges, the account is invalid or unknown, or
      *                                  the homeserver rejects the request
@@ -46,7 +46,7 @@ public interface AsyncServerAdminManagement {
      * Checks whether a server-local account is suspended.
      *
      * @param userId account to check
-     * @return {@code true} if the account is suspended
+     * @return a future completed with {@code true} if the account is suspended
      * @throws NullPointerException if {@code userId} is {@code null}
      * @throws MatrixException      if the caller lacks server-admin privileges, the account is invalid or unknown, or
      *                                  the homeserver rejects the request

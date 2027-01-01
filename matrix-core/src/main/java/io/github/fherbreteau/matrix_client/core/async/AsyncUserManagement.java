@@ -67,7 +67,7 @@ public interface AsyncUserManagement {
      * Checks whether a username is available for registration.
      *
      * @param username username to check
-     * @return {@code true} if available; {@code false} otherwise
+     * @return a future completed with {@code true} if available; {@code false} otherwise
      * @throws MatrixException      if the request fails or its response cannot be decoded
      * @throws NullPointerException if {@code username} is {@code null}
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3registeravailable GET

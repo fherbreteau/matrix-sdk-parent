@@ -15,7 +15,7 @@ public interface AsyncVoipManagement {
     /**
      * Retrieves TURN server credentials and expiry information for the authenticated user.
      *
-     * @return a future completed with tURN server URIs, credentials, and validity period
+     * @return a future completed with TURN server URIs, credentials, and validity period
      * @throws MatrixException if the homeserver rejects the authenticated request, including for rate limiting
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3voipturnserver GET
      *       /_matrix/client/v3/voip/turnServer

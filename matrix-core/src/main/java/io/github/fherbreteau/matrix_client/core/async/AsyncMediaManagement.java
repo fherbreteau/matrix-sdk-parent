@@ -118,7 +118,7 @@ public interface AsyncMediaManagement {
      * @param content     content sent as the request body
      * @param contentType media type of the content, or {@code null} to use {@code application/octet-stream}
      * @param filename    optional filename to associate with the upload, or {@code null} to omit it
-     * @return a future completed with mXC URI of the uploaded content
+     * @return a future completed with MXC URI of the uploaded content
      * @throws NullPointerException if {@code content} is {@code null}
      * @throws MatrixException      if the homeserver rejects the authenticated request, including for rate limiting
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixmediav3upload POST /_matrix/media/v3/upload
@@ -148,7 +148,7 @@ public interface AsyncMediaManagement {
      * @param content     raw bytes sent unchanged as the request body
      * @param contentType media type of the bytes, or {@code null} to use {@code application/octet-stream}
      * @param filename    optional filename to associate with the upload, or {@code null} to omit it
-     * @return a future completed with mXC URI of the uploaded content
+     * @return a future completed with MXC URI of the uploaded content
      * @throws NullPointerException if {@code content} is {@code null}
      * @throws MatrixException      if the homeserver rejects the authenticated request, including for rate limiting
      * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixmediav3upload POST /_matrix/media/v3/upload
@@ -263,7 +263,7 @@ public interface AsyncMediaManagement {
      *                          refuse an upload without its length
      * @param contentType   media type of the content, or {@code null} to use {@code application/octet-stream}
      * @param filename      optional filename to associate with the upload, or {@code null} to omit it
-     * @return a future completed with mXC URI of the uploaded content
+     * @return a future completed with MXC URI of the uploaded content
      * @throws NullPointerException                if {@code content} is {@code null}
      * @throws IllegalArgumentException            if {@code contentLength} is less than {@code -1}
      * @throws UnsupportedStreamingMatrixException if the transport does not support streaming

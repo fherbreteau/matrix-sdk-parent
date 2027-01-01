@@ -55,13 +55,39 @@ record ApiCall<T>(Request request, Function<Response, T> reader) {
         return new ApiCall<>(request, reader.andThen(mapper));
     }
 
+    // Both forms go through the method of the transport for the HTTP method, which an implementation may override.
     T execute(Transport transport) {
-        return reader.apply(transport.execute(request));
+        URI url = request.url();
+        Map<String, String> headers = request.headers();
+        String body = request.body();
+        byte[] binary = request.binaryBody();
+        Response response = switch (request.method()) {
+        case GET -> transport.get(url, headers);
+        case POST -> binary == null ? transport.post(url, headers, body) : transport.postBinary(url, headers, binary);
+        case PUT -> binary == null ? transport.put(url, headers, body) : transport.putBinary(url, headers, binary);
+        case PATCH -> transport.patch(url, headers, body);
+        // Only the form without a body has its own method.
+        case DELETE -> body == null ? transport.delete(url, headers) : transport.execute(request);
+        };
+        return reader.apply(response);
     }
 
     /** Sends the request; cancelling the returned future cancels it. */
     CompletableFuture<T> send(Transport transport) {
-        return Futures.apply(transport.executeAsync(request), reader);
+        URI url = request.url();
+        Map<String, String> headers = request.headers();
+        String body = request.body();
+        byte[] binary = request.binaryBody();
+        CompletableFuture<Response> response = switch (request.method()) {
+        case GET -> transport.getAsync(url, headers);
+        case POST ->
+            binary == null ? transport.postAsync(url, headers, body) : transport.postBinaryAsync(url, headers, binary);
+        case PUT ->
+            binary == null ? transport.putAsync(url, headers, body) : transport.putBinaryAsync(url, headers, binary);
+        case PATCH -> transport.patchAsync(url, headers, body);
+        case DELETE -> body == null ? transport.deleteAsync(url, headers) : transport.executeAsync(request);
+        };
+        return Futures.apply(response, reader);
     }
 
     /**

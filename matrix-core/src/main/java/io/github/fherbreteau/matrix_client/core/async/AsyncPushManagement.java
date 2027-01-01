@@ -112,7 +112,7 @@ public interface AsyncPushManagement {
      *
      * @param kind   rule kind
      * @param ruleId rule identifier
-     * @return {@code true} if the rule is enabled
+     * @return a future completed with {@code true} if the rule is enabled
      * @throws IllegalArgumentException if {@code kind} or {@code ruleId} is {@code null} or blank
      * @throws MatrixException          if the rule is unknown or the homeserver rejects the authenticated request
      * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3pushrulesglobalkindruleidenabled GET

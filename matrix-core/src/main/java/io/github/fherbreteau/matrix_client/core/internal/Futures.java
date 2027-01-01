@@ -16,6 +16,8 @@ public final class Futures {
     private Futures() {
     }
 
+    // Errors are caught too: one left unhandled in a callback would leave the future incomplete for ever.
+    @SuppressWarnings("java:S1181")
     public static <T, R> CompletableFuture<R> compose(CompletableFuture<T> source,
             Function<? super T, CompletableFuture<R>> next) {
         CompletableFuture<R> result = new CompletableFuture<>();
@@ -36,7 +38,7 @@ public final class Futures {
                             discard(followingValue);
                         }
                     });
-                } catch (RuntimeException e) {
+                } catch (RuntimeException | Error e) {
                     result.completeExceptionally(e);
                 }
             }
@@ -64,6 +66,7 @@ public final class Futures {
     }
 
     /** Replaces the failures that the recovery returns a value for; it must rethrow the other ones. */
+    @SuppressWarnings("java:S1181") // as for compose
     static <T> CompletableFuture<T> recover(CompletableFuture<T> source, Function<Throwable, ? extends T> recovery) {
         CompletableFuture<T> result = new CompletableFuture<>();
         cancelWith(result, source);
@@ -74,7 +77,7 @@ public final class Futures {
             }
             try {
                 result.complete(recovery.apply(cause(failure)));
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | Error e) {
                 result.completeExceptionally(e);
             }
         });
