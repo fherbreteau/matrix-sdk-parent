@@ -61,7 +61,7 @@ class AsyncOperationsTest {
         }
         result.cancel(true);
 
-        assertThat(sent).isCancelled();
+        Cancellations.assertReaches(sent);
     }
 
     private static Stream<DynamicTest> forEachOperation(Check check) {

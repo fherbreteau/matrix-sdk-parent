@@ -84,7 +84,7 @@ class AsyncBehaviourTest {
         assertThat(transport.started.await(5, TimeUnit.SECONDS)).isTrue();
         result.cancel(true);
 
-        assertThat(transport.pending.get()).isCancelled();
+        Cancellations.assertReaches(transport.pending.get());
         assertThat(transport.sent).hasSize(1);
     }
 
@@ -125,7 +125,7 @@ class AsyncBehaviourTest {
 
         download.cancel(true);
 
-        assertThat(transport.pendingStream.get()).isCancelled();
+        Cancellations.assertReaches(transport.pendingStream.get());
     }
 
     @Test
@@ -140,7 +140,7 @@ class AsyncBehaviourTest {
         assertThat(transport.started.await(5, TimeUnit.SECONDS)).isTrue();
         result.cancel(true);
 
-        assertThat(transport.pending.get()).isCancelled();
+        Cancellations.assertReaches(transport.pending.get());
     }
 
     private static void await(CountDownLatch latch) {
