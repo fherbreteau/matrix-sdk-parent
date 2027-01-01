@@ -46,7 +46,7 @@ All the tags listed in this document exist in both registries (checked on 2026-1
 
 ## Tested releases
 
-The `synapse-integration` Maven profile of `matrix-test` runs these releases. Last run: 2026-12-28, all passing.
+The `synapse-integration` Maven profile of `matrix-test` runs these releases. Last run: 2027-01-01, all passing except the tests disabled for known SDK defects.
 
 | Release | Checked |
 |---|---|
@@ -57,7 +57,9 @@ The `synapse-integration` Maven profile of `matrix-test` runs these releases. La
 ./mvnw -Psynapse-integration -pl matrix-test -am verify
 ```
 
-Not covered by these tests: v1.18 and v1.19 behaviour, the retry after `M_UNRECOGNIZED`, the pre-stable unstable feature flags and the warnings for newer parameters (unit tests only), media thumbnails, configuration and URL preview, knocking, and application services. Releases published after the "Last checked" date are not listed.
+On `v1.164.1`, the endpoint tests also send each endpoint which the [coverage inventory](../matrix-test/src/test/resources/coverage/endpoints.txt) records as `tested`, and a short scenario runs with every HTTP transport and JSON codec pair (see [`matrix-test`](../matrix-test/README.md#endpoint-coverage)). The inventory lists what is not covered and why.
+
+Not covered by these tests: v1.18 and v1.19 behaviour, the retry after `M_UNRECOGNIZED`, the pre-stable unstable feature flags and the warnings for newer parameters (unit tests only). Releases published after the "Last checked" date are not listed.
 
 ## Limits
 

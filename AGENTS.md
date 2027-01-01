@@ -68,7 +68,7 @@ Coverage: `verify` writes JaCoCo reports (`target/site/jacoco/jacoco.xml`) and e
 
 Javadoc: `./mvnw compile javadoc:javadoc` (the `compile` phase puts the upstream modules on the Javadoc classpath). Every module fails on any Javadoc warning (`failOnWarnings` in the parent POM); keep it that way. The parent Maven Javadoc configuration excludes `matrix-core`'s non-public `core.internal` packages.
 
-CI and release (GitHub Actions, see [`docs/ci-and-release.md`](docs/ci-and-release.md)): `build.yml` (JDK 21 and 25, Javadoc check, SonarCloud only when the repository is public and `SONAR_TOKEN` is defined), `security.yml` (CodeQL, Trivy; CodeQL and the Security tab upload only when the repository is public), `pages.yml` (project site, only deployed when the repository is public), `prepare-release.yml` then `release.yml` (tag, then publication to Maven Central with the `release` profile of the parent POM). Every action is pinned to a full commit SHA. Each `CHANGELOG.md` entry is a single line under `[Unreleased]`.
+CI and release (GitHub Actions, see [`docs/ci-and-release.md`](docs/ci-and-release.md)): `build.yml` (JDK 21 and 25, Javadoc check, Synapse integration tests in the `integration` job, SonarCloud only when the repository is public and `SONAR_TOKEN` is defined), `security.yml` (CodeQL, Trivy; CodeQL and the Security tab upload only when the repository is public), `pages.yml` (project site, only deployed when the repository is public), `prepare-release.yml` then `release.yml` (tag, then publication to Maven Central with the `release` profile of the parent POM). Every action is pinned to a full commit SHA. Each `CHANGELOG.md` entry is a single line under `[Unreleased]`.
 
 Test tooling in place: JUnit Jupiter + AssertJ (versions managed in the parent `pom.xml`). Mockito is not declared: prefer the existing hand-written test doubles (`JsonCodecTester`, `TransportTester` in `matrix-core/src/test`) or propose adding Mockito with `test` scope.
 
@@ -81,7 +81,7 @@ Test tooling in place: JUnit Jupiter + AssertJ (versions managed in the parent `
 | `matrix-http-*` | HTTP transport implementations: `matrix-http-jdk` (JDK `HttpClient`), `matrix-http-okhttp` and `matrix-http-apache5`, all with streaming |
 | `matrix-json-jackson2/3`, `matrix-json-gson`, `matrix-json-jsonb` | JSON codecs; `matrix-json-jackson2`, `matrix-json-jackson3`, `matrix-json-gson` and `matrix-json-jsonb` provide Jackson 2, Jackson 3, Gson and JSON-B implementations |
 | `matrix-tck` | Abstract contracts every implementation must pass |
-| `matrix-test` | Shared test tooling |
+| `matrix-test` | Shared test tooling, Synapse integration tests and the [endpoint coverage inventory](matrix-test/README.md#endpoint-coverage): add every new endpoint and its test there |
 | `matrix-docs` | User documentation: MkDocs Material site published on GitHub Pages (`mkdocs.yml`, `docs/`, currently a skeleton). The code examples of the pages are not compiled by the build. Not published to Maven Central. |
 
 Dependency rules (to be enforced):

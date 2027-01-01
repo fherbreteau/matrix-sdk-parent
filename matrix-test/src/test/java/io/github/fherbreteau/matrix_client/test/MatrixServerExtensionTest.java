@@ -3,6 +3,10 @@ package io.github.fherbreteau.matrix_client.test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.Proxy;
@@ -107,11 +111,27 @@ class MatrixServerExtensionTest {
     void resolvesMatrixServerFromExtensionStore() throws Exception {
         MatrixServer server = new FakeServer();
         ExtensionContext context = context(EnabledTest.class);
-        context.getStore(ExtensionContext.Namespace.create(MatrixServerExtension.class)).put(MatrixServer.class,
-                server);
+        MatrixServerExtension.setTestServerFactory(configuration -> server);
+        extension.beforeAll(context);
         Parameter parameter = parameter(MatrixServer.class);
 
         assertThat(extension.resolveParameter(parameter(parameter), context)).isSameAs(server);
+    }
+
+    @Test
+    void resolvesAnnotationCarriedByAComposedAnnotation() throws Exception {
+        setProfile("true");
+        MatrixServer server = new FakeServer();
+        MatrixServerExtension.setTestServerFactory(configuration -> {
+            assertThat(configuration.userRegistration()).isTrue();
+            return server;
+        });
+        ExtensionContext context = context(ComposedTest.class);
+
+        assertThat(extension.evaluateExecutionCondition(context).isDisabled()).isFalse();
+        extension.beforeAll(context);
+        assertThat(extension.supportsParameter(parameter(parameter(MatrixServer.class)), context)).isTrue();
+        assertThat(extension.resolveParameter(parameter(parameter(MatrixServer.class)), context)).isSameAs(server);
     }
 
     private void setProfile(String value) {
@@ -187,6 +207,16 @@ class MatrixServerExtensionTest {
                     @EnableMatrix.ApplicationService(id = "bridge", asToken = "as-token", hsToken = "hs-token", senderLocalpart = "bridgebot", users = {
                             @EnableMatrix.Namespace(regex = "^@bridge_.*:localhost$", exclusive = true) }, rateLimited = false) })
     private static final class EnabledTest {
+    }
+
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.TYPE)
+    @EnableMatrix(image = "matrixdotorg/synapse:v1.164.1", userRegistration = true)
+    private @interface ComposedMatrix {
+    }
+
+    @ComposedMatrix
+    private static final class ComposedTest {
     }
 
     private static final class ParameterFixtures {
