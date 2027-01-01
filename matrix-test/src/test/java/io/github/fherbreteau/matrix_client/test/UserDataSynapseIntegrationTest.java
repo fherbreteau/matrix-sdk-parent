@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import io.github.fherbreteau.matrix_client.core.ProfileManagement;
 import io.github.fherbreteau.matrix_client.core.RoomManagement;
 import io.github.fherbreteau.matrix_client.core.UserDataManagement;
+import io.github.fherbreteau.matrix_client.model.events.account.Tag;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
 import io.github.fherbreteau.matrix_client.model.presence.Presence;
@@ -74,6 +75,17 @@ class UserDataSynapseIntegrationTest {
         assertThat(data.getRoomTags(roomId)).containsOnlyKeys("u.test");
         data.removeRoomTag(roomId, "u.test");
         assertThat(data.getRoomTags(roomId)).isEmpty();
+    }
+
+    @Test
+    @Disabled("SDK defect: getRoomTags() reads each tag as a whole m.tag content")
+    void readsTheOrderOfATag(Homeserver server) {
+        TestUser user = loggedIn(server);
+        UserDataManagement data = user.client().userDataManagement();
+        RoomId roomId = Homeserver.createPrivateRoom(user).roomId();
+        data.addRoomTag(roomId, "u.test", 0.5);
+
+        assertThat((Object) data.getRoomTags(roomId).get("u.test")).isInstanceOf(Tag.TagInfo.class);
     }
 
     @Test

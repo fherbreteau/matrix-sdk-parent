@@ -14,8 +14,8 @@
 #   in, and fail as the first request of a client
 # - events without the fields which an event_fields filter removes cannot be decoded
 # - RoomIdOrAlias refuses the room IDs without a server name of room version 12
-# - RoomManagement.getMessages requires "from", optional since v1.3 (no disabled test)
-# - getRoomTags returns the whole m.tag content type for each tag (found by reading, no disabled test)
+# - RoomManagement.getMessages requires "from", optional since v1.3
+# - getRoomTags returns the whole m.tag content type for each tag
 GET /.well-known/matrix/client tested ServerInformationSynapseIntegrationTest
 GET /.well-known/matrix/policy_server pending needs the document to be configured
 GET /.well-known/matrix/support pending needs the document to be configured
@@ -152,11 +152,11 @@ POST /_matrix/client/v3/rooms/{roomId}/upgrade tested RoomEventSynapseIntegratio
 POST /_matrix/client/v3/search tested SearchAndRelationsSynapseIntegrationTest
 PUT /_matrix/client/v3/sendToDevice/{eventType}/{txnId} tested EncryptionKeysSynapseIntegrationTest
 GET /_matrix/client/v3/sync tested SyncSynapseIntegrationTest
-GET /_matrix/client/v3/thirdparty/location pending needs an application service providing a third-party protocol
+GET /_matrix/client/v3/thirdparty/location tested CallingAndThirdPartySynapseIntegrationTest
 GET /_matrix/client/v3/thirdparty/location/{protocol} tested CallingAndThirdPartySynapseIntegrationTest
 GET /_matrix/client/v3/thirdparty/protocol/{protocol} pending needs an application service providing a third-party protocol
 GET /_matrix/client/v3/thirdparty/protocols tested CallingAndThirdPartySynapseIntegrationTest
-GET /_matrix/client/v3/thirdparty/user pending needs an application service providing a third-party protocol
+GET /_matrix/client/v3/thirdparty/user tested CallingAndThirdPartySynapseIntegrationTest
 GET /_matrix/client/v3/thirdparty/user/{protocol} tested CallingAndThirdPartySynapseIntegrationTest
 GET /_matrix/client/v3/user/{userId}/account_data/{type} tested UserDataSynapseIntegrationTest
 PUT /_matrix/client/v3/user/{userId}/account_data/{type} tested UserDataSynapseIntegrationTest
@@ -170,7 +170,7 @@ DELETE /_matrix/client/v3/user/{userId}/rooms/{roomId}/tags/{tag} tested UserDat
 PUT /_matrix/client/v3/user/{userId}/rooms/{roomId}/tags/{tag} tested UserDataSynapseIntegrationTest
 POST /_matrix/client/v3/user_directory/search tested UserDataSynapseIntegrationTest
 POST /_matrix/client/v3/users/{userId}/report tested UserDataSynapseIntegrationTest
-GET /_matrix/client/v3/voip/turnServer pending needs a TURN server to be configured, an empty object is answered without one
+GET /_matrix/client/v3/voip/turnServer known-failure the empty object answered without TURN server cannot be decoded
 GET /_matrix/client/versions tested ServerInformationSynapseIntegrationTest
 POST /_matrix/media/v1/create tested MediaSynapseIntegrationTest
 GET /_matrix/media/v3/config pending deprecated fallback, only sent to servers without authenticated media

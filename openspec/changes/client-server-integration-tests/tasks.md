@@ -48,7 +48,7 @@
 - [x] 8.2 Add the `integration` job to `.github/workflows/build.yml`, describe it in `docs/ci-and-release.md` and `AGENTS.md`, and verify it passes on the pull request and runs the Synapse tests
 - [x] 8.3 Update `matrix-test/README.md` (running the tests, inventory, baseline, adding a test) and the tested coverage in `docs/synapse-compatibility.md`, and verify the documented command runs as written
 - [x] 8.4 Verify `./mvnw clean verify` passes without Docker, the `synapse-integration` profile passes twice with no skipped new test except declared known failures, and no inventory entry is left as `pending` for the baseline
-- [x] 8.5 List the SDK defects and missing endpoints found, each as a known failure or `not-implemented` entry, for separate changes
+- [x] 8.5 List the SDK defects and missing endpoints found, each as a known failure or `not-implemented` entry, or, when the endpoint stays covered, in the defect list of the inventory, for separate changes
 
 ## Workflow follow-up
 

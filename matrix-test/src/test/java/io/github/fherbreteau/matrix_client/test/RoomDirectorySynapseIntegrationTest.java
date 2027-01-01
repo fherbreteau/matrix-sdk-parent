@@ -13,6 +13,7 @@ import io.github.fherbreteau.matrix_client.model.events.state.room.Name;
 import io.github.fherbreteau.matrix_client.model.room.CreateRoomRequest;
 import io.github.fherbreteau.matrix_client.model.room.Visibility;
 import io.github.fherbreteau.matrix_client.model.room.directory.PublicRoomsRequest;
+import io.github.fherbreteau.matrix_client.model.room.directory.PublicRoomsResponse;
 import io.github.fherbreteau.matrix_client.model.room.directory.PublicRoomsResponse.PublishedRoomsChunk;
 import io.github.fherbreteau.matrix_client.test.homeserver.BaselineMatrix;
 import io.github.fherbreteau.matrix_client.test.homeserver.Homeserver;
@@ -59,8 +60,12 @@ class RoomDirectorySynapseIntegrationTest {
 
         PublicRoomsRequest search = new PublicRoomsRequest(new PublicRoomsRequest.Filter(name, null), null, 10, null,
                 null);
-        assertThat(client.findPublicRooms(null, search).chunk()).isEmpty();
-        assertThat(client.getPublicRooms(100, null, null).chunk()).extracting(PublishedRoomsChunk::roomId)
-                .doesNotContain(room.roomId());
+        // No room can be published: the estimate shows that the empty answers were decoded.
+        PublicRoomsResponse found = client.findPublicRooms(null, search);
+        assertThat(found.chunk()).isEmpty();
+        assertThat(found.totalRoomCountEstimate()).isNotNull();
+        PublicRoomsResponse listed = client.getPublicRooms(100, null, null);
+        assertThat(listed.chunk()).extracting(PublishedRoomsChunk::roomId).doesNotContain(room.roomId());
+        assertThat(listed.totalRoomCountEstimate()).isNotNull();
     }
 }

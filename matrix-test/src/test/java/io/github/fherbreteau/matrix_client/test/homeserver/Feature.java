@@ -8,6 +8,8 @@ import io.github.fherbreteau.matrix_client.test.EnableMatrix;
 public enum Feature {
     /** Users can register themselves. */
     REGISTRATION(EnableMatrix::userRegistration),
+    /** Password logins can issue refresh tokens. */
+    REFRESH_TOKENS(EnableMatrix::refreshTokens),
     /** The server stores media. */
     MEDIA_REPOSITORY(EnableMatrix::mediaRepository);
 

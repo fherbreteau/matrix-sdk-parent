@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import java.util.List;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.RoomManagement;
@@ -59,6 +60,16 @@ class RoomEventSynapseIntegrationTest {
         assertThat(initial.roomId()).isEqualTo(room.roomId());
         assertThat(initial.membership()).isEqualTo(Membership.JOIN);
         assertThat(initial.state()).extracting(ClientEvent::type).contains("m.room.create");
+    }
+
+    @Test
+    @Disabled("SDK defect: getMessages() requires from, which is optional since v1.3")
+    void readsTheLatestMessagesWithoutAToken(Homeserver server) {
+        RoomManagement room = Homeserver.createPrivateRoom(server.register());
+        EventId sent = room.sendMessage(Homeserver.unique("txn"), text("latest"));
+
+        assertThat(room.getMessages(Direction.BACKWARD, null, null, 10, null).chunk()).extracting(ClientEvent::eventId)
+                .contains(sent);
     }
 
     @Test

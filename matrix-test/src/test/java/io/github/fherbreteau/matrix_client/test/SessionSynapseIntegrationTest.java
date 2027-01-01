@@ -26,7 +26,9 @@ import io.github.fherbreteau.matrix_client.model.account.Unbind3pidRequest;
 import io.github.fherbreteau.matrix_client.model.auth.AuthenticationData;
 import io.github.fherbreteau.matrix_client.model.openid.OpenIdTokenResponse;
 import io.github.fherbreteau.matrix_client.test.homeserver.BaselineMatrix;
+import io.github.fherbreteau.matrix_client.test.homeserver.Feature;
 import io.github.fherbreteau.matrix_client.test.homeserver.Homeserver;
+import io.github.fherbreteau.matrix_client.test.homeserver.RequiresFeatures;
 import io.github.fherbreteau.matrix_client.test.homeserver.TestUser;
 
 /** Registration, sessions and the account of a user. */
@@ -48,6 +50,7 @@ class SessionSynapseIntegrationTest {
     }
 
     @Test
+    @RequiresFeatures(Feature.REFRESH_TOKENS)
     void refreshesAnAccessTokenWhichTheServerRefuses(Homeserver server) {
         TestUser user = server.register();
         SpoiledToken transport = new SpoiledToken();

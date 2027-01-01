@@ -54,12 +54,12 @@ The default build checks, without Docker, that the file is well formed, that eac
 
 ## Baseline and fixtures
 
-The endpoint tests share one homeserver, configured by `@BaselineMatrix`: the pinned Synapse release, open registration, a media repository and relaxed rate limits. A test class takes a `Homeserver` parameter, which registers users and creates clients and rooms through the SDK, with the JDK transport and Jackson 2. `ProviderSmokeSynapseIntegrationTest` runs one short scenario with every transport and codec pair.
+The endpoint tests share one homeserver, configured by `@BaselineMatrix`: the pinned Synapse release, open registration, refresh tokens, a media repository and relaxed rate limits. A test class takes a `Homeserver` parameter, which registers users and creates clients and rooms through the SDK, with the JDK transport and Jackson 2. `ProviderSmokeSynapseIntegrationTest` runs one short scenario with every transport and codec pair.
 
 ## Adding a test
 
 1. Annotate the class with `@BaselineMatrix`, and name it `XxxSynapseIntegrationTest`.
-2. Declare other needed features with `@RequiresFeatures`: the class is skipped when the server does not offer one.
+2. Declare other needed features with `@RequiresFeatures`, on the class or on one test: it is skipped when the server does not offer one.
 3. Create users, rooms and aliases with unique names (`Homeserver.unique`), and do not assume that the server holds no other data. Do not use raw HTTP or the Synapse admin API.
 4. Poll what the server computes in the background with `Homeserver.await`, never with a fixed sleep.
 5. Wrap any transport you create with `Homeserver.recording`, so that its requests count.

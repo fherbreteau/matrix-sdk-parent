@@ -69,11 +69,26 @@ class HomeserverFixtureTest {
         assertThat(offered.isDisabled()).isFalse();
     }
 
+    @Test
+    void skipsOnlyTheTestWhichNeedsTheMissingFeature() throws NoSuchMethodException {
+        FeatureCondition condition = new FeatureCondition();
+        java.lang.reflect.Method test = Registration.class.getDeclaredMethod("needsRefreshTokens");
+
+        assertThat(condition.evaluateExecutionCondition(context(Registration.class)).isDisabled()).isFalse();
+        assertThat(condition.evaluateExecutionCondition(context(Registration.class, test)).getReason())
+                .hasValueSatisfying(reason -> assertThat(reason).contains("REFRESH_TOKENS"));
+    }
+
     private static ExtensionContext context(Class<?> testClass) {
+        return context(testClass, null);
+    }
+
+    private static ExtensionContext context(Class<?> testClass, java.lang.reflect.Method testMethod) {
         return (ExtensionContext) Proxy.newProxyInstance(ExtensionContext.class.getClassLoader(),
                 new Class<?>[] { ExtensionContext.class }, (proxy, method, args) -> switch (method.getName()) {
                 case "getRequiredTestClass" -> testClass;
                 case "getTestClass", "getElement" -> Optional.of(testClass);
+                case "getTestMethod" -> Optional.ofNullable(testMethod);
                 default -> throw new UnsupportedOperationException(method.getName());
                 });
     }
@@ -86,6 +101,10 @@ class HomeserverFixtureTest {
     @EnableMatrix(image = "matrixdotorg/synapse:v1.164.1", userRegistration = true)
     @RequiresFeatures(Feature.REGISTRATION)
     private static final class Registration {
+        @RequiresFeatures(Feature.REFRESH_TOKENS)
+        void needsRefreshTokens() {
+            throw new UnsupportedOperationException("Reflection fixture only");
+        }
     }
 
     private static final class Streaming implements Transport {

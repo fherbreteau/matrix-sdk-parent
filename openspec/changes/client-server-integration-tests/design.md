@@ -42,7 +42,7 @@ Alternative: trust the inventory. Rejected: it goes stale silently.
 
 ### 3. One baseline configuration, one container
 
-The baseline is what the extension already offers, plus open registration and relaxed rate limits. An endpoint that needs another Synapse setting or another service is `pending`. A composed annotation in the test sources carries the baseline, and the extension is changed to resolve meta-annotations.
+The baseline is what the extension already offers, plus open registration, refresh tokens and relaxed rate limits. An endpoint that needs another Synapse setting or another service is `pending`. A composed annotation in the test sources carries the baseline, and the extension is changed to resolve meta-annotations.
 
 Open registration also needs `enable_registration_without_verification`, which the extension does not write today.
 
@@ -58,7 +58,7 @@ Tests declare the features they need (registration, media repository). With the 
 
 ### 6. Fixtures stay in the test sources
 
-The inventory, recording transport and fixtures are test code, outside the coverage rule. Only the meta-annotation support and the registration setting change `main`, with unit tests.
+The inventory, recording transport and fixtures are test code, outside the coverage rule. Only the meta-annotation support, the registration setting and the storage of the shared server change `main`, with unit tests. The server is stored in a non-closeable holder: JUnit closes the closeable values of a store with its context, which stopped the shared container after the first class.
 
 ### 7. Cross-signing uses the JDK
 

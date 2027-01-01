@@ -1,5 +1,6 @@
 package io.github.fherbreteau.matrix_client.test.homeserver;
 
+import java.lang.reflect.AnnotatedElement;
 import java.util.Arrays;
 
 import org.junit.jupiter.api.extension.ConditionEvaluationResult;
@@ -16,7 +17,9 @@ final class FeatureCondition implements ExecutionCondition {
     @Override
     public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
         Class<?> testClass = context.getRequiredTestClass();
-        RequiresFeatures required = AnnotationSupport.findAnnotation(testClass, RequiresFeatures.class).orElse(null);
+        // Evaluated for the class, then for each test with the features of the test itself.
+        AnnotatedElement element = context.getTestMethod().<AnnotatedElement>map(method -> method).orElse(testClass);
+        RequiresFeatures required = AnnotationSupport.findAnnotation(element, RequiresFeatures.class).orElse(null);
         EnableMatrix configuration = AnnotationSupport.findAnnotation(testClass, EnableMatrix.class).orElse(null);
         if (required == null) {
             return ConditionEvaluationResult.enabled("No feature is needed");

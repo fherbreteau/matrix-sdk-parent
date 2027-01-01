@@ -134,6 +134,23 @@ class MatrixServerExtensionTest {
         assertThat(extension.resolveParameter(parameter(parameter(MatrixServer.class)), context)).isSameAs(server);
     }
 
+    // JUnit closes the closeable values of a store with its context, while other classes still use the server.
+    @Test
+    void doesNotStoreACloseableServer() {
+        MatrixServer server = (MatrixServer) Proxy.newProxyInstance(MatrixServer.class.getClassLoader(),
+                new Class<?>[] { MatrixServer.class, AutoCloseable.class }, (proxy, method, args) -> {
+                    throw new UnsupportedOperationException(method.getName());
+                });
+        MatrixServerExtension.setTestServerFactory(configuration -> server);
+        ExtensionContext context = context(EnabledTest.class);
+
+        extension.beforeAll(context);
+
+        Object stored = context.getStore(ExtensionContext.Namespace.create(MatrixServerExtension.class))
+                .get(MatrixServer.class);
+        assertThat(stored).isNotNull().isNotInstanceOf(AutoCloseable.class);
+    }
+
     private void setProfile(String value) {
         if (value == null) {
             System.clearProperty(PROFILE_PROPERTY);

@@ -12,8 +12,9 @@ import io.github.fherbreteau.matrix_client.test.EnableMatrix.RateLimit;
 import io.github.fherbreteau.matrix_client.test.EnableMatrix.RateLimitName;
 
 /**
- * The plain Synapse which the endpoint tests share: open registration, a media repository and relaxed rate limits. The
- * test account is named so that every class gets the same configuration, and therefore the same container.
+ * The plain Synapse which the endpoint tests share: open registration, refresh tokens, a media repository and relaxed
+ * rate limits. The test account is named so that every class gets the same configuration, and therefore the same
+ * container.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
