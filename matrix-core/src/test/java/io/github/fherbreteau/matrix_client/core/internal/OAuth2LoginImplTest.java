@@ -324,6 +324,51 @@ class OAuth2LoginImplTest {
         assertThat(authentication.isAuthenticated()).isFalse();
     }
 
+    @Test
+    void revokesTheTokensAsynchronously() {
+        OAuth2Authentication authentication = authentication();
+        server.answer("revoke", new Response(503, Map.of(), ""), ok(""));
+
+        assertThatThrownBy(() -> authentication.logoutAsync().join()).cause()
+                .isInstanceOf(ResponseMatrixException.class);
+        assertThat(authentication.isAuthenticated()).isTrue();
+        authentication.logoutAsync().join();
+
+        assertThat(authentication.isAuthenticated()).isFalse();
+        assertThat(authentication.logoutAsync()).isCompleted();
+        assertThat(server.count("revoke")).isEqualTo(2);
+    }
+
+    @Test
+    void cancelsTheRevocationWithTheLogout() {
+        OAuth2Authentication authentication = authentication();
+        CompletableFuture<Response> revocation = new CompletableFuture<>();
+        server.pending("revoke", revocation);
+        CompletableFuture<Void> logout = authentication.logoutAsync();
+
+        logout.cancel(true);
+
+        assertThat(revocation).isCancelled();
+        assertThat(authentication.isAuthenticated()).isTrue();
+    }
+
+    @Test
+    void offersTheAsynchronousLogoutOfASignedInClient() throws Exception {
+        server.answer("token", ok("tokens"));
+        server.answer("revoke", ok(""));
+        OAuth2Login login = login();
+        PendingAuthorization pending = login.startAuthorization("client", REDIRECT);
+        String state = parameters(pending.authorizationUri().getRawQuery()).get("state");
+
+        try (MatrixClient client = login.completeAuthorization(pending, callback("code=c&state=" + state))) {
+            assertThatThrownBy(() -> client.async().logoutAllDevices().join()).cause()
+                    .isInstanceOf(UnsupportedOperationException.class);
+            client.async().logout().join();
+        }
+
+        assertThat(server.count("revoke")).isOne();
+    }
+
     private OAuth2Login login() {
         return OAuth2LoginImpl.create(BASE, false, codec, server, true, timer);
     }
