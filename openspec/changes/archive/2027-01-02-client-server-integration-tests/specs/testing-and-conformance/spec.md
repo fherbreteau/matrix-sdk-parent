@@ -39,6 +39,10 @@ Every implemented endpoint that a homeserver answers with the baseline test conf
 - **WHEN** a test reveals an SDK defect that is not yet fixed
 - **THEN** the test is disabled with a reason and the inventory records the endpoint as a known failure
 
+#### Scenario: A defect leaves the endpoint covered
+- **WHEN** a test reveals an SDK defect of an endpoint which another test of the same class still exercises successfully
+- **THEN** the test of the defect is disabled with a reason, the endpoint stays covered and the inventory lists the defect
+
 ### Requirement: Integration tests do not depend on a fresh server
 New integration tests MUST state the server features they need, MUST create their own uniquely named users, rooms and aliases, and MUST NOT assume the server holds no other data.
 

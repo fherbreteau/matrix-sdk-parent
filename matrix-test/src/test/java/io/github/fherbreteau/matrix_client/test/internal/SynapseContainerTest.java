@@ -154,8 +154,8 @@ class SynapseContainerTest {
         String generatedConfig = Files.readString(configDirectory.resolve("homeserver.yaml"));
         String registrationConfig = Files.readString(configDirectory.resolve("appservice-0.yaml"));
         assertThat(generatedConfig).contains("app_service_config_files:").contains("/data/appservice-0.yaml")
-                .contains("enable_registration: true").contains("enable_media_repo: false")
-                .contains("block_non_admin_invites: true")
+                .contains("enable_registration: true").contains("enable_registration_without_verification: true")
+                .contains("enable_media_repo: false").contains("block_non_admin_invites: true")
                 .contains("rc_message:\n  per_second: 0.5\n  burst_count: 12.0");
         assertThat(registrationConfig).contains("id: 'bridge'").contains("as_token: 'as-token'")
                 .contains("hs_token: 'hs-token'").contains("exclusive: true").contains("^@bridge_.*:localhost$");

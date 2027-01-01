@@ -432,10 +432,12 @@ final class SynapseContainer implements MatrixServerRegistry.ManagedServer {
                 .append("media_store_path: /tmp/media_store\n").append("uploads_path: /tmp/uploads\n")
                 .append("signing_key_path: /tmp/localhost.signing.key\n").append("registration_shared_secret: ")
                 .append(yamlString(registrationSharedSecret)).append('\n').append("enable_registration: ")
-                .append(config.userRegistration()).append('\n').append("refreshable_access_token_lifetime: ")
-                .append(config.refreshTokens() ? "1h" : "null").append('\n').append("enable_media_repo: ")
-                .append(config.mediaRepository()).append('\n').append("block_non_admin_invites: ")
-                .append(config.adminsOnlyInvitations()).append('\n');
+                .append(config.userRegistration()).append('\n')
+                // Synapse refuses to start with open registration unless the lack of verification is explicit.
+                .append("enable_registration_without_verification: ").append(config.userRegistration()).append('\n')
+                .append("refreshable_access_token_lifetime: ").append(config.refreshTokens() ? "1h" : "null")
+                .append('\n').append("enable_media_repo: ").append(config.mediaRepository()).append('\n')
+                .append("block_non_admin_invites: ").append(config.adminsOnlyInvitations()).append('\n');
         appendRateLimits(yaml, config.rateLimits());
         if (config.applicationServices().isEmpty()) {
             yaml.append("app_service_config_files: []\n");

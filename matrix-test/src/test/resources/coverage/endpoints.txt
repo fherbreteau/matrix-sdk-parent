@@ -1,0 +1,182 @@
+# Coverage inventory of the Client-Server endpoints of Matrix specification v1.19.
+# https://spec.matrix.org/v1.19/client-server-api/ (and the two Client-Server endpoints of the
+# application service API). One endpoint per line: METHOD PATH STATUS DETAIL
+#   tested           DETAIL is the integration test class which must send the request
+#   pending          DETAIL says why the baseline configuration cannot test it yet
+#   not-testable     DETAIL says why it cannot be tested
+#   not-implemented  DETAIL says why the SDK has no operation for it
+#   known-failure    DETAIL says which defect makes the test fail
+#
+# Known SDK defects, to be fixed by separate changes. The server rejects or the SDK cannot read what
+# the known-failure entries below send; these other defects leave their endpoints covered, and each has
+# a disabled test unless stated otherwise:
+# - registerFilter() and the account data and tag operations read the user ID before the client logged
+#   in, and fail as the first request of a client
+# - events without the fields which an event_fields filter removes cannot be decoded
+# - RoomIdOrAlias refuses the room IDs without a server name of room version 12
+# - RoomManagement.getMessages requires "from", optional since v1.3
+# - getRoomTags returns the whole m.tag content type for each tag
+GET /.well-known/matrix/client tested ServerInformationSynapseIntegrationTest
+GET /.well-known/matrix/policy_server pending needs the document to be configured
+GET /.well-known/matrix/support pending needs the document to be configured
+GET /_matrix/client/v1/admin/lock/{userId} pending needs a server administrator account
+PUT /_matrix/client/v1/admin/lock/{userId} pending needs a server administrator account
+GET /_matrix/client/v1/admin/suspend/{userId} pending needs a server administrator account
+PUT /_matrix/client/v1/admin/suspend/{userId} pending needs a server administrator account
+POST /_matrix/client/v1/appservice/{appserviceId}/ping pending needs an application service with a URL
+GET /_matrix/client/v1/auth_metadata pending needs an OAuth 2.0 authorization server
+POST /_matrix/client/v1/login/get_token pending needs login tokens enabled
+GET /_matrix/client/v1/media/config known-failure m.upload.size is read as m.upload_size, and no access token is sent when it is the first request of a client
+GET /_matrix/client/v1/media/download/{serverName}/{mediaId} tested MediaSynapseIntegrationTest
+GET /_matrix/client/v1/media/download/{serverName}/{mediaId}/{fileName} tested MediaSynapseIntegrationTest
+GET /_matrix/client/v1/media/preview_url pending needs URL previews enabled
+GET /_matrix/client/v1/media/thumbnail/{serverName}/{mediaId} tested MediaSynapseIntegrationTest
+GET /_matrix/client/v1/mutual_rooms tested UserDataSynapseIntegrationTest
+GET /_matrix/client/v1/register/m.login.registration_token/validity pending needs registration tokens enabled
+GET /_matrix/client/v1/room_summary/{roomIdOrAlias} tested RoomEventSynapseIntegrationTest
+GET /_matrix/client/v1/rooms/{roomId}/hierarchy tested SearchAndRelationsSynapseIntegrationTest
+GET /_matrix/client/v1/rooms/{roomId}/relations/{eventId} tested SearchAndRelationsSynapseIntegrationTest
+GET /_matrix/client/v1/rooms/{roomId}/relations/{eventId}/{relType} tested SearchAndRelationsSynapseIntegrationTest
+GET /_matrix/client/v1/rooms/{roomId}/relations/{eventId}/{relType}/{eventType} tested SearchAndRelationsSynapseIntegrationTest
+GET /_matrix/client/v1/rooms/{roomId}/threads tested SearchAndRelationsSynapseIntegrationTest
+GET /_matrix/client/v1/rooms/{roomId}/timestamp_to_event tested RoomEventSynapseIntegrationTest
+GET /_matrix/client/v3/account/3pid tested SessionSynapseIntegrationTest
+POST /_matrix/client/v3/account/3pid not-implemented deprecated
+POST /_matrix/client/v3/account/3pid/add pending needs a validated third-party identifier or an identity server
+POST /_matrix/client/v3/account/3pid/bind pending needs a validated third-party identifier or an identity server
+POST /_matrix/client/v3/account/3pid/delete tested SessionSynapseIntegrationTest
+POST /_matrix/client/v3/account/3pid/email/requestToken pending needs an email or SMS validation service
+POST /_matrix/client/v3/account/3pid/msisdn/requestToken pending needs an email or SMS validation service
+POST /_matrix/client/v3/account/3pid/unbind tested SessionSynapseIntegrationTest
+POST /_matrix/client/v3/account/deactivate tested SessionSynapseIntegrationTest
+POST /_matrix/client/v3/account/password tested SessionSynapseIntegrationTest
+POST /_matrix/client/v3/account/password/email/requestToken pending needs an email or SMS validation service
+POST /_matrix/client/v3/account/password/msisdn/requestToken pending needs an email or SMS validation service
+GET /_matrix/client/v3/account/whoami tested SessionSynapseIntegrationTest
+GET /_matrix/client/v3/admin/whois/{userId} tested SessionSynapseIntegrationTest
+GET /_matrix/client/v3/capabilities known-failure sent without access token when it is the first request of a client
+POST /_matrix/client/v3/createRoom tested RoomDirectorySynapseIntegrationTest
+POST /_matrix/client/v3/delete_devices tested DeviceSynapseIntegrationTest
+GET /_matrix/client/v3/devices tested DeviceSynapseIntegrationTest
+DELETE /_matrix/client/v3/devices/{deviceId} tested DeviceSynapseIntegrationTest
+GET /_matrix/client/v3/devices/{deviceId} tested DeviceSynapseIntegrationTest
+PUT /_matrix/client/v3/devices/{deviceId} tested DeviceSynapseIntegrationTest
+PUT /_matrix/client/v3/directory/list/appservice/{networkId}/{roomId} tested ApplicationServiceSynapseIntegrationTest
+GET /_matrix/client/v3/directory/list/room/{roomId} tested RoomDirectorySynapseIntegrationTest
+PUT /_matrix/client/v3/directory/list/room/{roomId} pending needs room publication allowed (room_list_publication_rules)
+DELETE /_matrix/client/v3/directory/room/{roomAlias} tested RoomDirectorySynapseIntegrationTest
+GET /_matrix/client/v3/directory/room/{roomAlias} tested RoomDirectorySynapseIntegrationTest
+PUT /_matrix/client/v3/directory/room/{roomAlias} tested RoomDirectorySynapseIntegrationTest
+GET /_matrix/client/v3/events not-implemented deprecated
+GET /_matrix/client/v3/events/{eventId} not-implemented deprecated
+GET /_matrix/client/v3/initialSync not-implemented deprecated
+POST /_matrix/client/v3/join/{roomIdOrAlias} tested RoomMembershipSynapseIntegrationTest
+GET /_matrix/client/v3/joined_rooms tested RoomMembershipSynapseIntegrationTest
+GET /_matrix/client/v3/keys/changes tested EncryptionKeysSynapseIntegrationTest
+POST /_matrix/client/v3/keys/claim tested EncryptionKeysSynapseIntegrationTest
+POST /_matrix/client/v3/keys/device_signing/upload tested CrossSigningSynapseIntegrationTest
+POST /_matrix/client/v3/keys/query tested EncryptionKeysSynapseIntegrationTest
+POST /_matrix/client/v3/keys/signatures/upload tested CrossSigningSynapseIntegrationTest
+POST /_matrix/client/v3/keys/upload tested EncryptionKeysSynapseIntegrationTest
+POST /_matrix/client/v3/knock/{roomIdOrAlias} tested RoomMembershipSynapseIntegrationTest
+GET /_matrix/client/v3/login tested ServerInformationSynapseIntegrationTest
+POST /_matrix/client/v3/login tested SessionSynapseIntegrationTest
+GET /_matrix/client/v3/login/sso/redirect not-implemented browser redirect of SSO login
+GET /_matrix/client/v3/login/sso/redirect/{idpId} not-implemented browser redirect of SSO login
+POST /_matrix/client/v3/logout tested SessionSynapseIntegrationTest
+POST /_matrix/client/v3/logout/all tested SessionSynapseIntegrationTest
+GET /_matrix/client/v3/notifications tested PushSynapseIntegrationTest
+GET /_matrix/client/v3/presence/{userId}/status tested UserDataSynapseIntegrationTest
+PUT /_matrix/client/v3/presence/{userId}/status tested UserDataSynapseIntegrationTest
+GET /_matrix/client/v3/profile/{userId} tested UserDataSynapseIntegrationTest
+DELETE /_matrix/client/v3/profile/{userId}/{keyName} tested UserDataSynapseIntegrationTest
+GET /_matrix/client/v3/profile/{userId}/{keyName} tested UserDataSynapseIntegrationTest
+PUT /_matrix/client/v3/profile/{userId}/{keyName} tested UserDataSynapseIntegrationTest
+GET /_matrix/client/v3/publicRooms tested RoomDirectorySynapseIntegrationTest
+POST /_matrix/client/v3/publicRooms tested RoomDirectorySynapseIntegrationTest
+GET /_matrix/client/v3/pushers tested PushSynapseIntegrationTest
+POST /_matrix/client/v3/pushers/set tested PushSynapseIntegrationTest
+GET /_matrix/client/v3/pushrules/ tested PushSynapseIntegrationTest
+GET /_matrix/client/v3/pushrules/global/ not-implemented the SDK reads the whole ruleset
+DELETE /_matrix/client/v3/pushrules/global/{kind}/{ruleId} tested PushSynapseIntegrationTest
+GET /_matrix/client/v3/pushrules/global/{kind}/{ruleId} tested PushSynapseIntegrationTest
+PUT /_matrix/client/v3/pushrules/global/{kind}/{ruleId} tested PushSynapseIntegrationTest
+GET /_matrix/client/v3/pushrules/global/{kind}/{ruleId}/actions tested PushSynapseIntegrationTest
+PUT /_matrix/client/v3/pushrules/global/{kind}/{ruleId}/actions tested PushSynapseIntegrationTest
+GET /_matrix/client/v3/pushrules/global/{kind}/{ruleId}/enabled tested PushSynapseIntegrationTest
+PUT /_matrix/client/v3/pushrules/global/{kind}/{ruleId}/enabled tested PushSynapseIntegrationTest
+POST /_matrix/client/v3/refresh tested SessionSynapseIntegrationTest
+POST /_matrix/client/v3/register tested SessionSynapseIntegrationTest
+GET /_matrix/client/v3/register/available tested SessionSynapseIntegrationTest
+POST /_matrix/client/v3/register/email/requestToken pending needs an email or SMS validation service
+POST /_matrix/client/v3/register/msisdn/requestToken pending needs an email or SMS validation service
+DELETE /_matrix/client/v3/room_keys/keys tested KeyBackupSynapseIntegrationTest
+GET /_matrix/client/v3/room_keys/keys tested KeyBackupSynapseIntegrationTest
+PUT /_matrix/client/v3/room_keys/keys known-failure the SDK sends the rooms without their "rooms" property
+DELETE /_matrix/client/v3/room_keys/keys/{roomId} tested KeyBackupSynapseIntegrationTest
+GET /_matrix/client/v3/room_keys/keys/{roomId} tested KeyBackupSynapseIntegrationTest
+PUT /_matrix/client/v3/room_keys/keys/{roomId} tested KeyBackupSynapseIntegrationTest
+DELETE /_matrix/client/v3/room_keys/keys/{roomId}/{sessionId} tested KeyBackupSynapseIntegrationTest
+GET /_matrix/client/v3/room_keys/keys/{roomId}/{sessionId} tested KeyBackupSynapseIntegrationTest
+PUT /_matrix/client/v3/room_keys/keys/{roomId}/{sessionId} tested KeyBackupSynapseIntegrationTest
+GET /_matrix/client/v3/room_keys/version tested KeyBackupSynapseIntegrationTest
+POST /_matrix/client/v3/room_keys/version tested KeyBackupSynapseIntegrationTest
+DELETE /_matrix/client/v3/room_keys/version/{version} tested KeyBackupSynapseIntegrationTest
+GET /_matrix/client/v3/room_keys/version/{version} tested KeyBackupSynapseIntegrationTest
+PUT /_matrix/client/v3/room_keys/version/{version} known-failure the SDK decodes the empty response as a backup version
+GET /_matrix/client/v3/rooms/{roomId}/aliases tested RoomDirectorySynapseIntegrationTest
+POST /_matrix/client/v3/rooms/{roomId}/ban tested RoomMembershipSynapseIntegrationTest
+GET /_matrix/client/v3/rooms/{roomId}/context/{eventId} tested RoomEventSynapseIntegrationTest
+GET /_matrix/client/v3/rooms/{roomId}/event/{eventId} tested RoomEventSynapseIntegrationTest
+POST /_matrix/client/v3/rooms/{roomId}/forget tested RoomMembershipSynapseIntegrationTest
+GET /_matrix/client/v3/rooms/{roomId}/initialSync tested RoomEventSynapseIntegrationTest
+POST /_matrix/client/v3/rooms/{roomId}/invite tested RoomMembershipSynapseIntegrationTest
+POST /_matrix/client/v3/rooms/{roomId}/join tested RoomMembershipSynapseIntegrationTest
+GET /_matrix/client/v3/rooms/{roomId}/joined_members tested RoomEventSynapseIntegrationTest
+POST /_matrix/client/v3/rooms/{roomId}/kick tested RoomMembershipSynapseIntegrationTest
+POST /_matrix/client/v3/rooms/{roomId}/leave tested RoomMembershipSynapseIntegrationTest
+GET /_matrix/client/v3/rooms/{roomId}/members tested RoomEventSynapseIntegrationTest
+GET /_matrix/client/v3/rooms/{roomId}/messages tested RoomEventSynapseIntegrationTest
+POST /_matrix/client/v3/rooms/{roomId}/read_markers tested SyncSynapseIntegrationTest
+POST /_matrix/client/v3/rooms/{roomId}/receipt/{receiptType}/{eventId} tested SyncSynapseIntegrationTest
+PUT /_matrix/client/v3/rooms/{roomId}/redact/{eventId}/{txnId} tested RoomEventSynapseIntegrationTest
+POST /_matrix/client/v3/rooms/{roomId}/report tested RoomEventSynapseIntegrationTest
+POST /_matrix/client/v3/rooms/{roomId}/report/{eventId} tested RoomEventSynapseIntegrationTest
+PUT /_matrix/client/v3/rooms/{roomId}/send/{eventType}/{txnId} tested RoomEventSynapseIntegrationTest
+GET /_matrix/client/v3/rooms/{roomId}/state tested RoomEventSynapseIntegrationTest
+GET /_matrix/client/v3/rooms/{roomId}/state/{eventType}/{stateKey} tested RoomEventSynapseIntegrationTest
+PUT /_matrix/client/v3/rooms/{roomId}/state/{eventType}/{stateKey} tested RoomEventSynapseIntegrationTest
+PUT /_matrix/client/v3/rooms/{roomId}/typing/{userId} tested SyncSynapseIntegrationTest
+POST /_matrix/client/v3/rooms/{roomId}/unban tested RoomMembershipSynapseIntegrationTest
+POST /_matrix/client/v3/rooms/{roomId}/upgrade tested RoomEventSynapseIntegrationTest
+POST /_matrix/client/v3/search tested SearchAndRelationsSynapseIntegrationTest
+PUT /_matrix/client/v3/sendToDevice/{eventType}/{txnId} tested EncryptionKeysSynapseIntegrationTest
+GET /_matrix/client/v3/sync tested SyncSynapseIntegrationTest
+GET /_matrix/client/v3/thirdparty/location tested CallingAndThirdPartySynapseIntegrationTest
+GET /_matrix/client/v3/thirdparty/location/{protocol} tested CallingAndThirdPartySynapseIntegrationTest
+GET /_matrix/client/v3/thirdparty/protocol/{protocol} pending needs an application service providing a third-party protocol
+GET /_matrix/client/v3/thirdparty/protocols tested CallingAndThirdPartySynapseIntegrationTest
+GET /_matrix/client/v3/thirdparty/user tested CallingAndThirdPartySynapseIntegrationTest
+GET /_matrix/client/v3/thirdparty/user/{protocol} tested CallingAndThirdPartySynapseIntegrationTest
+GET /_matrix/client/v3/user/{userId}/account_data/{type} tested UserDataSynapseIntegrationTest
+PUT /_matrix/client/v3/user/{userId}/account_data/{type} tested UserDataSynapseIntegrationTest
+POST /_matrix/client/v3/user/{userId}/filter tested SyncSynapseIntegrationTest
+GET /_matrix/client/v3/user/{userId}/filter/{filterId} tested SyncSynapseIntegrationTest
+POST /_matrix/client/v3/user/{userId}/openid/request_token tested SessionSynapseIntegrationTest
+GET /_matrix/client/v3/user/{userId}/rooms/{roomId}/account_data/{type} tested UserDataSynapseIntegrationTest
+PUT /_matrix/client/v3/user/{userId}/rooms/{roomId}/account_data/{type} tested UserDataSynapseIntegrationTest
+GET /_matrix/client/v3/user/{userId}/rooms/{roomId}/tags tested UserDataSynapseIntegrationTest
+DELETE /_matrix/client/v3/user/{userId}/rooms/{roomId}/tags/{tag} tested UserDataSynapseIntegrationTest
+PUT /_matrix/client/v3/user/{userId}/rooms/{roomId}/tags/{tag} tested UserDataSynapseIntegrationTest
+POST /_matrix/client/v3/user_directory/search tested UserDataSynapseIntegrationTest
+POST /_matrix/client/v3/users/{userId}/report tested UserDataSynapseIntegrationTest
+GET /_matrix/client/v3/voip/turnServer known-failure the empty object answered without TURN server cannot be decoded
+GET /_matrix/client/versions tested ServerInformationSynapseIntegrationTest
+POST /_matrix/media/v1/create tested MediaSynapseIntegrationTest
+GET /_matrix/media/v3/config pending deprecated fallback, only sent to servers without authenticated media
+GET /_matrix/media/v3/download/{serverName}/{mediaId} pending deprecated fallback, only sent to servers without authenticated media
+GET /_matrix/media/v3/download/{serverName}/{mediaId}/{fileName} pending deprecated fallback, only sent to servers without authenticated media
+GET /_matrix/media/v3/preview_url pending deprecated fallback, only sent to servers without authenticated media
+GET /_matrix/media/v3/thumbnail/{serverName}/{mediaId} pending deprecated fallback, only sent to servers without authenticated media
+POST /_matrix/media/v3/upload tested MediaSynapseIntegrationTest
+PUT /_matrix/media/v3/upload/{serverName}/{mediaId} tested MediaSynapseIntegrationTest

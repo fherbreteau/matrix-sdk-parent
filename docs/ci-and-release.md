@@ -6,7 +6,7 @@ How the GitHub Actions workflows build, check, document and release the project,
 
 | Workflow | File | Triggers | What it does |
 |---|---|---|---|
-| Build | [`build.yml`](../.github/workflows/build.yml) | push and pull request on `main`; called by *Release* | `./mvnw verify` on JDK 21 and 25 (formatting check, compilation, tests, JaCoCo coverage); Javadoc check on JDK 21; SonarCloud analysis (job `quality`) |
+| Build | [`build.yml`](../.github/workflows/build.yml) | push and pull request on `main`; called by *Release* | `./mvnw verify` on JDK 21 and 25 (formatting check, compilation, tests, JaCoCo coverage); Javadoc check on JDK 21; [Synapse integration tests](#synapse-integration-tests) on JDK 21 (job `integration`); SonarCloud analysis (job `quality`) |
 | Security Scanning | [`security.yml`](../.github/workflows/security.yml) | push and pull request on `main`; every Monday | CodeQL analysis of the Java code; Trivy scan of the dependencies (`CRITICAL` and `HIGH`). Results in the **Security** tab (public repository only, see [below](#repository-visibility)); they do not fail the build |
 | Publish Snapshot | [`snapshot.yml`](../.github/workflows/snapshot.yml) | after a successful *Build* of a push to `main` | Deploys the snapshot of the built commit, with source and Javadoc jars (`-Psnapshot`), to [GitHub Packages](#snapshots) |
 | GitHub Pages | [`pages.yml`](../.github/workflows/pages.yml) | pull request and push on `main` touching the site; after a successful *Release* or *Publish Snapshot*; manual | Builds the MkDocs site of [`matrix-docs`](../matrix-docs/README.md) (`mkdocs build --strict`), adds the Javadoc of each published module under `/apidocs/latest/<module>/` (latest Maven Central release, else latest [snapshot](#snapshots)), deploys to <https://fherbreteau.github.io/matrix-sdk-parent/>. A pull request only builds the site |
@@ -38,7 +38,18 @@ For code or behavior changes, create and validate a complete OpenSpec plan befor
 - **Formatting**: `spotless:check` runs during `validate`, see [README](../README.md#code-style).
 - **Javadoc**: every module fails on any Javadoc warning (`failOnWarnings` in the [parent POM](../pom.xml)).
 - **Site**: a pull request touching `matrix-docs` or the Pages workflow and script builds the site with `mkdocs build --strict`.
+- **Integration tests**: see [below](#synapse-integration-tests).
 - **SonarCloud**: the `quality` job only runs when the repository is **public** and the `SONAR_TOKEN` secret is defined. The job is also skipped in forks, and its analysis for pull requests opened from a fork, which receive no secret.
+
+### Synapse integration tests
+
+The `integration` job of *Build* runs after `build`, on JDK 21, with the Docker daemon of the GitHub-hosted runner:
+
+```bash
+./mvnw -B -ntp -Psynapse-integration -pl matrix-test -am verify
+```
+
+It runs every test of [`matrix-test`](../matrix-test/README.md), including the version compatibility tests and their Synapse images. Because *Release* calls *Build*, a failing integration test also blocks publication. The job is separate so that it can be run again alone, for example after a failed image pull. It is not a required check of the **Main branch PR and CI policy** ruleset: a pull request can be merged while it fails until a maintainer adds it to the ruleset.
 
 ## Release procedure
 

@@ -14,7 +14,9 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import io.github.fherbreteau.matrix_client.core.MatrixClient;
 import io.github.fherbreteau.matrix_client.core.MatrixClientFactory;
@@ -32,16 +34,26 @@ import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.events.message.TextMessage;
 import io.github.fherbreteau.matrix_client.model.room.Visibility;
+import io.github.fherbreteau.matrix_client.test.homeserver.Homeserver;
+import io.github.fherbreteau.matrix_client.test.homeserver.HomeserverExtension;
 
 /**
  * Application service mode against Synapse. The raw requests record what the server does with the requests which the
  * SDK refuses to send.
  */
 @EnableMatrix(image = "matrixdotorg/synapse:v1.164.1", testUserAdmin = true, applicationServices = @EnableMatrix.ApplicationService(id = "irc", asToken = "as-token", hsToken = "hs-token", senderLocalpart = "_irc_bot", users = @EnableMatrix.Namespace(regex = "@_irc_.*:localhost", exclusive = true), rateLimited = false))
+@ExtendWith(HomeserverExtension.class)
 class ApplicationServiceSynapseIntegrationTest {
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     private static final String AS_TOKEN = "as-token";
+
+    private Homeserver homeserver;
+
+    @BeforeEach
+    void recordRequests(Homeserver fixtures) {
+        homeserver = fixtures;
+    }
 
     @Test
     void actsAsItselfAndAsAVirtualUser(MatrixServer server) {
@@ -189,9 +201,9 @@ class ApplicationServiceSynapseIntegrationTest {
         }
     }
 
-    private static ApplicationService applicationService(MatrixServer server) {
+    private ApplicationService applicationService(MatrixServer server) {
         return MatrixClientFactory.factory(server.baseUri()).jsonCodec(new Jackson2JsonCodec())
-                .transport(new JdkHttpTransport()).applicationService(AS_TOKEN);
+                .transport(homeserver.recording(new JdkHttpTransport())).applicationService(AS_TOKEN);
     }
 
     private static String localpart() {

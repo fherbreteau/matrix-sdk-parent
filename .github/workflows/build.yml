@@ -51,6 +51,28 @@ jobs:
       - name: Build and test
         run: ./mvnw -B -ntp verify
 
+  integration:
+    name: Synapse integration tests
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Run the integration tests
+        # The hosted runner provides Docker; the Synapse images are pulled by the tests.
+        run: ./mvnw -B -ntp -Psynapse-integration -pl matrix-test -am verify
+
   docs:
     name: Check Javadoc
     needs: build
