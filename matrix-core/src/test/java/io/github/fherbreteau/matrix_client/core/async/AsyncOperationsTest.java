@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 
+import io.github.fherbreteau.matrix_client.core.MatrixClient;
 import io.github.fherbreteau.matrix_client.core.MediaDownload;
 import io.github.fherbreteau.matrix_client.core.RoomManagement;
 import org.junit.jupiter.api.DisplayName;
@@ -51,8 +52,7 @@ class AsyncOperationsTest {
         Object target = homeserver.asynchronous(method.getDeclaringClass());
         homeserver.hang();
 
-        CompletableFuture<?> result = (CompletableFuture<?>) variant(target, method).invoke(target,
-                Samples.arguments(method));
+        CompletableFuture<?> result = (CompletableFuture<?>) variant(method).invoke(target, Samples.arguments(method));
         CompletableFuture<?> sent = homeserver.inFlight();
         if (sent == null) {
             // The operation refused its arguments before any request.
@@ -90,15 +90,13 @@ class AsyncOperationsTest {
         try {
             Object result = method.invoke(blocking, Samples.arguments(method));
             expected = result instanceof CompletableFuture<?> future ? future.get(5, TimeUnit.SECONDS) : result;
-        } catch (InvocationTargetException e) {
-            expectedFailure = e.getCause();
-        } catch (ExecutionException e) {
+        } catch (InvocationTargetException | ExecutionException e) {
             expectedFailure = e.getCause();
         }
         Object actual = null;
         Throwable actualFailure = null;
         try {
-            CompletableFuture<?> future = (CompletableFuture<?>) variant(asynchronous, method).invoke(asynchronous,
+            CompletableFuture<?> future = (CompletableFuture<?>) variant(method).invoke(asynchronous,
                     Samples.arguments(method));
             actual = future.get(5, TimeUnit.SECONDS);
         } catch (ExecutionException e) {
@@ -116,7 +114,7 @@ class AsyncOperationsTest {
         }
     }
 
-    private static Method variant(Object target, Method blocking) throws NoSuchMethodException {
+    private static Method variant(Method blocking) throws NoSuchMethodException {
         return Surfaces.pairs().get(blocking.getDeclaringClass()).getMethod(blocking.getName(),
                 blocking.getParameterTypes());
     }
@@ -140,7 +138,7 @@ class AsyncOperationsTest {
         if (result instanceof AsyncMatrixClient) {
             return "client";
         }
-        if (result != null && result.getClass().getSimpleName().equals("MatrixClientImpl")) {
+        if (result instanceof MatrixClient) {
             return "client";
         }
         // The duration of a ping is read from the sample response.

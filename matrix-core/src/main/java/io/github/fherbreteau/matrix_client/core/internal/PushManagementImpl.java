@@ -13,7 +13,6 @@ import io.github.fherbreteau.matrix_client.core.internal.model.EnabledBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.PushRulesResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.PushersResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.ReceiptRequest;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.RoomId;

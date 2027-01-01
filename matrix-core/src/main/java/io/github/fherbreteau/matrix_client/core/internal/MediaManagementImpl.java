@@ -268,6 +268,7 @@ public class MediaManagementImpl implements MediaManagement {
                 Objects.requireNonNull(serverName), Objects.requireNonNull(mediaId), Objects.requireNonNull(fileName));
     }
 
+    @SuppressWarnings("java:S107") // the parameters of thumbnail, plus the timeout
     private MediaCall<Void> thumbnailStreamCall(String serverName, String mediaId, int width, int height, String method,
             Boolean allowRemote, Boolean animated, Duration timeout) {
         Consumer<UriBuilder> query = thumbnailQuery(width, height, method, allowRemote, animated)

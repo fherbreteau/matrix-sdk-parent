@@ -12,7 +12,6 @@ import io.github.fherbreteau.matrix_client.core.internal.model.AuthBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.DevicesResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.UpdateDeviceRequest;
 import io.github.fherbreteau.matrix_client.core.transport.Method;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.auth.AuthenticationData;

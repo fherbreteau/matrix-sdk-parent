@@ -103,7 +103,7 @@ final class Samples {
             return permitted == null ? null : ofClass(permitted[0], depth);
         }
         // Records which contain themselves stop at some depth.
-        return type.isRecord() && depth <= 3 ? record(type, depth) : null;
+        return type.isRecord() && depth <= 3 ? recordOf(type, depth) : null;
     }
 
     private static Object known(Class<?> type) {
@@ -158,7 +158,7 @@ final class Samples {
         return null;
     }
 
-    private static Object record(Class<?> type, int depth) {
+    private static Object recordOf(Class<?> type, int depth) {
         RecordComponent[] components = type.getRecordComponents();
         Class<?>[] types = new Class<?>[components.length];
         Object[] values = new Object[components.length];

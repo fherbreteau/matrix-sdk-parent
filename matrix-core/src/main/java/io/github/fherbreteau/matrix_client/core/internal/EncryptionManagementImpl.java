@@ -16,7 +16,6 @@ import io.github.fherbreteau.matrix_client.core.internal.model.KeysUploadRespons
 import io.github.fherbreteau.matrix_client.core.internal.model.RoomKeyKeysResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.SignaturesUploadResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.ToDeviceRequest;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.RoomId;

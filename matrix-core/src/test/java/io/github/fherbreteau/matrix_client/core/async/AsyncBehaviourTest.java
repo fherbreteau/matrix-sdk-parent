@@ -90,7 +90,7 @@ class AsyncBehaviourTest {
 
     @Test
     @DisplayName("The caller is not held by the first login, and dependents receive the failure itself")
-    void doesNotWaitForLogin() throws Exception {
+    void doesNotWaitForLogin() {
         CountDownLatch login = new CountDownLatch(1);
         AsyncMatrixClient client = client(new Authentication(false, () -> await(login)));
         transport.answers = request -> new Response(403, Map.of(), "forbidden");

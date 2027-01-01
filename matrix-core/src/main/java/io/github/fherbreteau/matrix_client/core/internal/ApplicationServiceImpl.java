@@ -14,7 +14,6 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.internal.model.AppservicePingRequest;
 import io.github.fherbreteau.matrix_client.core.internal.model.AppservicePingResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.VisibilityBody;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.DeviceId;
 import io.github.fherbreteau.matrix_client.model.RoomId;

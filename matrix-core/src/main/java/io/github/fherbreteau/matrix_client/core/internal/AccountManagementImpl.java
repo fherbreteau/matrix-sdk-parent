@@ -10,7 +10,6 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.internal.model.AccountManagementThreePidsResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.AccountManagementUnbindResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.AccountManagementValidityResponse;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.account.Add3pidRequest;
 import io.github.fherbreteau.matrix_client.model.account.Bind3pidRequest;

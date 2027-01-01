@@ -9,7 +9,6 @@ import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.internal.model.DeactivateAccountResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.RegisterAvailableResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.ReportRequest;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.account.ChangePasswordRequest;
 import io.github.fherbreteau.matrix_client.model.account.DeactivateAccountRequest;

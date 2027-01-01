@@ -23,7 +23,6 @@ import io.github.fherbreteau.matrix_client.core.internal.model.RoomAliasesRespon
 import io.github.fherbreteau.matrix_client.core.internal.model.RoomIdBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.UpgradeRoomResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.VisibilityBody;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.Membership;
