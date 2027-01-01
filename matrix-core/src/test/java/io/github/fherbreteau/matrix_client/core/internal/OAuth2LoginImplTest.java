@@ -329,8 +329,8 @@ class OAuth2LoginImplTest {
         OAuth2Authentication authentication = authentication();
         server.answer("revoke", new Response(503, Map.of(), ""), ok(""));
 
-        assertThatThrownBy(() -> authentication.logoutAsync().join()).cause()
-                .isInstanceOf(ResponseMatrixException.class);
+        CompletableFuture<Void> refused = authentication.logoutAsync();
+        assertThatThrownBy(refused::join).cause().isInstanceOf(ResponseMatrixException.class);
         assertThat(authentication.isAuthenticated()).isTrue();
         authentication.logoutAsync().join();
 
@@ -361,8 +361,8 @@ class OAuth2LoginImplTest {
         String state = parameters(pending.authorizationUri().getRawQuery()).get("state");
 
         try (MatrixClient client = login.completeAuthorization(pending, callback("code=c&state=" + state))) {
-            assertThatThrownBy(() -> client.async().logoutAllDevices().join()).cause()
-                    .isInstanceOf(UnsupportedOperationException.class);
+            CompletableFuture<Void> allDevices = client.async().logoutAllDevices();
+            assertThatThrownBy(allDevices::join).cause().isInstanceOf(UnsupportedOperationException.class);
             client.async().logout().join();
         }
 
