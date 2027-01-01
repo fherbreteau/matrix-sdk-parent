@@ -1,6 +1,7 @@
 package io.github.fherbreteau.matrix_client.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 
 import java.util.Map;
 
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import io.github.fherbreteau.matrix_client.core.ProfileManagement;
 import io.github.fherbreteau.matrix_client.core.RoomManagement;
 import io.github.fherbreteau.matrix_client.core.UserDataManagement;
+import io.github.fherbreteau.matrix_client.core.UserManagement;
 import io.github.fherbreteau.matrix_client.model.events.account.Tag;
 import io.github.fherbreteau.matrix_client.model.RoomId;
 import io.github.fherbreteau.matrix_client.model.events.UnknownEventContent;
@@ -121,7 +123,9 @@ class UserDataSynapseIntegrationTest {
         TestUser user = loggedIn(server);
         TestUser reported = loggedIn(server);
 
-        user.client().userManagement().report(reported.userId(), "integration test");
+        UserManagement users = user.client().userManagement();
+
+        assertThatNoException().isThrownBy(() -> users.report(reported.userId(), "integration test"));
     }
 
     @Test

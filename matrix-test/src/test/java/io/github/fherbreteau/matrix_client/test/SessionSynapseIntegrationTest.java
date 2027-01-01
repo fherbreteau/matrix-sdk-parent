@@ -13,13 +13,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 
 import io.github.fherbreteau.matrix_client.core.MatrixClient;
+import io.github.fherbreteau.matrix_client.core.UserDataManagement;
 import io.github.fherbreteau.matrix_client.core.exception.AdditionalAuthenticationRequiredMatrixException;
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
 import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.http.jdk.JdkHttpTransport;
-import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.account.Delete3pidRequest;
 import io.github.fherbreteau.matrix_client.model.account.ThirdPartyMedium;
 import io.github.fherbreteau.matrix_client.model.account.Unbind3pidRequest;
@@ -84,7 +84,8 @@ class SessionSynapseIntegrationTest {
 
         user.client().logoutAllDevices();
 
-        assertThatExceptionOfType(MatrixException.class).isThrownBy(() -> other.userDataManagement().whoAmI())
+        UserDataManagement revoked = other.userDataManagement();
+        assertThatExceptionOfType(MatrixException.class).isThrownBy(revoked::whoAmI)
                 .extracting(MatrixException::getCode).isEqualTo("M_UNKNOWN_TOKEN");
     }
 
@@ -100,8 +101,8 @@ class SessionSynapseIntegrationTest {
 
         assertThat(server.client(user.localpart(), changed).userDataManagement().whoAmI().userId())
                 .isEqualTo(user.userId());
-        assertThatExceptionOfType(MatrixException.class)
-                .isThrownBy(() -> server.client(user.localpart(), user.password()).userDataManagement().whoAmI());
+        UserDataManagement previous = server.client(user.localpart(), user.password()).userDataManagement();
+        assertThatExceptionOfType(MatrixException.class).isThrownBy(previous::whoAmI);
     }
 
     @Test
@@ -115,8 +116,8 @@ class SessionSynapseIntegrationTest {
                 null);
 
         assertThat(unbind).isNotBlank();
-        assertThatExceptionOfType(MatrixException.class)
-                .isThrownBy(() -> server.client(user.localpart(), user.password()).userDataManagement().whoAmI());
+        UserDataManagement previous = server.client(user.localpart(), user.password()).userDataManagement();
+        assertThatExceptionOfType(MatrixException.class).isThrownBy(previous::whoAmI);
     }
 
     @Test
