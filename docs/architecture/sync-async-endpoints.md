@@ -4,7 +4,7 @@ Status: **asynchronous variants of the operations with one result implemented; t
 
 ## Current implementation
 
-`matrix-core` exposes a blocking API, the default, and an asynchronous view (`MatrixClient#async()`, `ApplicationService#async()`, package `core.async`) with a `CompletableFuture` variant of every operation which calls the homeserver and completes with one result. It does not yet provide a managed `/sync` background loop, page streams, authentication flows or an event send queue; the sections about them are architectural analysis, not a description of shipped behavior.
+`matrix-core` exposes a blocking API, the default, and an asynchronous view (`MatrixClient#async()`, `ApplicationService#async()`, package `core.async`) with a `CompletableFuture` variant of every operation which calls the homeserver and completes with one result. `InteractiveAuthentication` drives User-Interactive Authentication as a blocking stateful object over any operation accepting authentication data, and `MatrixClient#authenticationFallbackUri` gives the web fallback address of a stage. It does not yet provide a managed `/sync` background loop, page streams, other authentication flows (3PID validation, OAuth 2.0) or an event send queue; the sections about them are architectural analysis, not a description of shipped behavior.
 
 ### Shared execution of both forms
 
@@ -70,6 +70,8 @@ Each call is synchronous, but the overall operation waits for an external action
 | OAuth 2.0 – authorization code | `GET /_matrix/client/v1/auth_metadata`, then the authorization server's OAuth endpoints | Wait for the browser to come back (redirect). |
 | OAuth 2.0 – device authorization grant (RFC 8628, v1.18) | `device_authorization_endpoint`, then `token_endpoint` | Periodic **polling** according to `interval`, handling `authorization_pending` / `slow_down`. Typically asynchronous. |
 | Legacy SSO | `GET /login/sso/redirect[/{idpId}]` | The browser comes back with a `loginToken`, then exchanged through `POST /login`. |
+
+**Implemented for UIA**: `InteractiveAuthentication`, blocking, without asynchronous variant. Solving the stages stays with the application.
 
 **Recommendation**: model these flows as stateful objects (current stage, `session`, method to submit the next stage) rather than as a single call. A `CompletableFuture` version can be layered on top for the device grant, where the SDK can poll on its own.
 

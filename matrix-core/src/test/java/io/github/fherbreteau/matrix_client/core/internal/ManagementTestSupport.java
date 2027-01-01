@@ -3,7 +3,11 @@ package io.github.fherbreteau.matrix_client.core.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -50,11 +54,13 @@ abstract class ManagementTestSupport {
     static final class RecordingTransport implements Transport {
         Request request;
         Response response = new Response(200, Map.of(), "ok");
+        /** Responses returned first, in order. */
+        final Deque<Response> queued = new ArrayDeque<>();
 
         @Override
         public Response execute(Request request) {
             this.request = request;
-            return response;
+            return queued.isEmpty() ? response : queued.poll();
         }
 
         @Override
@@ -66,6 +72,7 @@ abstract class ManagementTestSupport {
 
     static final class TestCodec implements JsonCodec {
         final Map<Class<?>, Object> values = new HashMap<>();
+        final List<Object> serialized = new ArrayList<>();
 
         @Override
         public <T> T deserialize(String json, Class<T> type) {
@@ -84,6 +91,7 @@ abstract class ManagementTestSupport {
 
         @Override
         public <T> String serialize(T value) {
+            serialized.add(value);
             return "{}";
         }
 

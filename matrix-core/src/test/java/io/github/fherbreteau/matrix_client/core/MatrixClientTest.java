@@ -71,6 +71,15 @@ class MatrixClientTest {
     }
 
     @Test
+    void encodesTheAuthenticationFallbackAddress() {
+        MatrixClient client = MatrixClientFactory.factory("https://matrix.org").jsonCodex(codec).transport(transport)
+                .withUsernamePassword("alice", "password").build();
+
+        assertThat(client.authenticationFallbackUri("m.login/terms", "a b&c=d")).hasToString(
+                "https://matrix.org/_matrix/client/v3/auth/m.login%2Fterms/fallback/web?session=a%20b%26c%3Dd");
+    }
+
+    @Test
     void MatrixClientCreation() {
         MatrixClient client = MatrixClientFactory.factory("https://matrix.org").jsonCodex(codec).transport(transport)
                 .withUsernamePassword("alice", "password").build();

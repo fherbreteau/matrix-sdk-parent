@@ -1,6 +1,7 @@
 package io.github.fherbreteau.matrix_client.core;
 
 import io.github.fherbreteau.matrix_client.core.async.AsyncMatrixClient;
+import java.net.URI;
 import java.util.List;
 
 import io.github.fherbreteau.matrix_client.core.exception.MatrixException;
@@ -42,6 +43,22 @@ public interface MatrixClient extends AutoCloseable {
      */
     default AsyncMatrixClient async() {
         throw new UnsupportedOperationException("The asynchronous view is not provided by this implementation");
+    }
+
+    /**
+     * Returns the address of the web page on which a user can complete a stage of a User-Interactive Authentication in
+     * a browser. No request is sent. {@link InteractiveAuthentication#fallbackUri(String)} uses the session of a flow.
+     *
+     * @param authType the authentication type of the stage
+     * @param session  the session given by the homeserver
+     * @return the fallback address on the homeserver
+     * @throws NullPointerException          if an argument is {@code null}
+     * @throws UnsupportedOperationException if this implementation does not provide it
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#get_matrixclientv3authauthtypefallbackweb GET
+     *       /_matrix/client/v3/auth/{authType}/fallback/web
+     */
+    default URI authenticationFallbackUri(String authType, String session) {
+        throw new UnsupportedOperationException("The fallback address is not provided by this implementation");
     }
 
     /**

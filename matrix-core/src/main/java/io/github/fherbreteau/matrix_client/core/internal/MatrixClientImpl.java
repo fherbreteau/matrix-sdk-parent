@@ -241,6 +241,13 @@ public class MatrixClientImpl implements MatrixClient {
     }
 
     @Override
+    public URI authenticationFallbackUri(String authType, String session) {
+        return UriBuilder.fromBase(baseUri)
+                .path("/_matrix/client/v3/auth/{authType}/fallback/web", requireNonNull(authType))
+                .queryParam("session", requireNonNull(session)).build();
+    }
+
+    @Override
     public VersionsResponse serverVersions() {
         return compatibility.versions();
     }

@@ -70,7 +70,14 @@ public class ErrorHandler {
             ErrorBody errorBody = decodeErrorBody(response);
             return rateLimitException(errorBody.errcode(), errorBody.error(), errorBody.retry_after_ms(), response);
         }
-        AuthenticationResponse body = codec.deserialize(response.body(), AuthenticationResponse.class);
+        AuthenticationResponse body;
+        try {
+            body = codec.deserialize(response.body(), AuthenticationResponse.class);
+        } catch (RuntimeException e) {
+            // A plain error body has no flows: the error is not about authentication stages.
+            LOGGER.log(DEBUG, "Not a User-Interactive Authentication response", e);
+            return handleException(response);
+        }
         UnknownValues.errorCode(body.errcode());
         switch (response.statusCode()) {
         case 400:

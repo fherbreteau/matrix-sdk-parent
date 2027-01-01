@@ -123,7 +123,7 @@ Dependency rules (to be enforced):
 
 Keep them in mind during reviews; do not fix them unless explicitly asked.
 
-- Every operation with one result has a blocking and an asynchronous form (a test fails when a variant is missing), but there is no background `/sync` loop, page stream or authentication flow yet. See [sync-async-endpoints.md](docs/architecture/sync-async-endpoints.md).
+- Every operation with one result has a blocking and an asynchronous form (a test fails when a variant is missing), but there is no background `/sync` loop or page stream yet. The only authentication flow is the blocking `InteractiveAuthentication`. See [sync-async-endpoints.md](docs/architecture/sync-async-endpoints.md).
 - No `module-info.java`: the `internal` boundary is not enforced by JPMS yet.
 - The Jackson 2, Jackson 3, Gson and JSON-B providers and the JDK, OkHttp and Apache HTTP transports exist. Remaining accepted designs are not yet implemented.
 - Room-version checks do not cover knocks by alias or raw contents such as `initial_state`.

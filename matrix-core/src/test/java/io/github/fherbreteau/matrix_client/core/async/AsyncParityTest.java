@@ -21,7 +21,8 @@ import org.junit.jupiter.api.TestFactory;
 class AsyncParityTest {
 
     // These send nothing to the homeserver.
-    private static final Set<String> NOT_OPERATIONS = Set.of("eventMapper", "serverVersions", "async", "close");
+    private static final Set<String> NOT_OPERATIONS = Set.of("eventMapper", "serverVersions",
+            "authenticationFallbackUri", "async", "close");
 
     static List<Method> blockingOperations() {
         List<Method> methods = new ArrayList<>();
