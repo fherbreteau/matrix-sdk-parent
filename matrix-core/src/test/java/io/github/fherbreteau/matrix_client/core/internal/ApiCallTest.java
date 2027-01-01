@@ -27,56 +27,56 @@ class ApiCallTest {
     private final Transport transport = new Transport() {
         @Override
         public Response get(URI url, Map<String, String> headers) {
-            return record("get");
+            return used("get");
         }
 
         @Override
         public Response post(URI url, Map<String, String> headers, String body) {
-            return record("post");
+            return used("post");
         }
 
         @Override
         public Response postBinary(URI url, Map<String, String> headers, byte[] body) {
-            return record("postBinary");
+            return used("postBinary");
         }
 
         @Override
         public Response put(URI url, Map<String, String> headers, String body) {
-            return record("put");
+            return used("put");
         }
 
         @Override
         public Response putBinary(URI url, Map<String, String> headers, byte[] body) {
-            return record("putBinary");
+            return used("putBinary");
         }
 
         @Override
         public Response patch(URI url, Map<String, String> headers, String body) {
-            return record("patch");
+            return used("patch");
         }
 
         @Override
         public Response delete(URI url, Map<String, String> headers) {
-            return record("delete");
+            return used("delete");
         }
 
         @Override
         public Response execute(Request request) {
-            return record("execute");
+            return used("execute");
         }
 
         @Override
         public CompletableFuture<Response> getAsync(URI url, Map<String, String> headers) {
-            return CompletableFuture.completedFuture(record("getAsync"));
+            return CompletableFuture.completedFuture(used("getAsync"));
         }
 
         @Override
         public CompletableFuture<Response> executeAsync(Request request) {
-            return CompletableFuture.completedFuture(record("executeAsync " + request.method()));
+            return CompletableFuture.completedFuture(used("executeAsync " + request.method()));
         }
     };
 
-    private Response record(String name) {
+    private Response used(String name) {
         used.add(name);
         return new Response(200, Map.of(), "");
     }
