@@ -32,15 +32,27 @@ Partially implemented: Event model records SHALL retain event `content` as raw o
 - **THEN** known content is converted to its registered model and unknown or unconvertible content is represented as `UnknownEventContent`
 
 ### Requirement: Blocking management operations and asynchronous sync are exposed
-Implemented: Matrix endpoint management operations SHALL generally be blocking. `Synchronizer` provides a blocking single-call sync and a `CompletableFuture` single-call sync; the transport SPI also exposes asynchronous execution. The SDK does not provide general `CompletableFuture` variants for every management operation.
+Implemented: Matrix endpoint management operations SHALL generally be blocking. `Synchronizer` provides a blocking single-call sync and a `CompletableFuture` single-call sync; the transport SPI also exposes asynchronous execution.
 
 #### Scenario: Application invokes asynchronous sync
 - **WHEN** an application invokes the asynchronous single-call sync operation
 - **THEN** its completion is exposed as a JDK `CompletableFuture`
 
+#### Scenario: Application invokes an asynchronous management operation
+- **WHEN** the application calls the asynchronous variant of an operation
+- **THEN** the call returns without waiting for the network and the future completes with the result of the blocking form
+
+#### Scenario: Asynchronous operation fails
+- **WHEN** the homeserver answers with an error or a local check refuses the operation
+- **THEN** the future completes exceptionally with the same exception type as the blocking form
+
 #### Scenario: Application invokes an operation without an asynchronous API
-- **WHEN** an operation has no asynchronous public variant
+- **WHEN** an operation is a page stream or a flow, or makes no homeserver call
 - **THEN** it remains available through its blocking API
+
+#### Scenario: Application cancels
+- **WHEN** the application cancels the returned future
+- **THEN** cancellation is requested for the request in flight
 
 ### Requirement: Background synchronization loop is not yet implemented
 Status: planned, not implemented. The SDK MUST eventually provide a managed loop for repeated `/sync` calls, `since`-token progression, reconnection, rate limiting, and shutdown; the current API offers individual sync requests only.
@@ -287,3 +299,10 @@ The SDK SHALL log a user in with `m.login.application_service`, authenticated by
 #### Scenario: Returned client is closed
 - **WHEN** the application closes it
 - **THEN** the shared transport of the application service stays open
+
+### Requirement: Asynchronous variants cover operations with one result
+The SDK SHALL provide a `CompletableFuture` variant of every management operation that calls the homeserver and completes with one result, with the same checks and errors. Page streams, authentication flows, the send queue and the sync loop are not such operations. An operation added later MUST come with its variant.
+
+#### Scenario: A new operation has no variant
+- **WHEN** an operation with one result is added without its asynchronous variant
+- **THEN** the build fails
