@@ -6,6 +6,7 @@ import java.net.URI;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -41,7 +42,7 @@ public final class InteractiveAuthentication<T> {
     private final MatrixClient client;
     private final Function<AuthenticationData, T> operation;
     private final ReentrantLock lock = new ReentrantLock();
-    private volatile State<T> state = new State<>(false, null, null, null);
+    private final AtomicReference<State<T>> state = new AtomicReference<>(new State<>(false, null, null, null));
 
     private InteractiveAuthentication(MatrixClient client, Function<AuthenticationData, T> operation) {
         this.client = requireNonNull(client);
@@ -128,7 +129,7 @@ public final class InteractiveAuthentication<T> {
      */
     public URI fallbackUri(String authType) {
         requireNonNull(authType);
-        String session = state.session();
+        String session = state.get().session();
         if (session == null) {
             throw new IllegalStateException("The server gave no authentication session");
         }
@@ -141,7 +142,7 @@ public final class InteractiveAuthentication<T> {
      * @return {@code true} once {@link #result()} is available
      */
     public boolean isComplete() {
-        return state.complete();
+        return state.get().complete();
     }
 
     /**
@@ -151,7 +152,7 @@ public final class InteractiveAuthentication<T> {
      * @throws IllegalStateException if the server has not accepted the operation yet
      */
     public T result() {
-        State<T> current = state;
+        State<T> current = state.get();
         if (!current.complete()) {
             throw new IllegalStateException("The authentication flow is not complete");
         }
@@ -164,7 +165,7 @@ public final class InteractiveAuthentication<T> {
      * @return the offered flows, empty if the server asked for no authentication
      */
     public List<FlowInformation> flows() {
-        AdditionalAuthenticationRequiredMatrixException challenge = state.challenge();
+        AdditionalAuthenticationRequiredMatrixException challenge = state.get().challenge();
         return challenge == null ? List.of() : challenge.flows();
     }
 
@@ -174,7 +175,7 @@ public final class InteractiveAuthentication<T> {
      * @return the authentication types of the completed stages
      */
     public List<String> completed() {
-        return completedStages(state.challenge());
+        return completedStages(state.get().challenge());
     }
 
     /**
@@ -183,7 +184,7 @@ public final class InteractiveAuthentication<T> {
      * @return the parameters keyed by authentication type, empty if there are none
      */
     public Map<String, Map<String, Object>> params() {
-        AdditionalAuthenticationRequiredMatrixException challenge = state.challenge();
+        AdditionalAuthenticationRequiredMatrixException challenge = state.get().challenge();
         return challenge == null || challenge.params() == null ? Map.of() : challenge.params();
     }
 
@@ -193,7 +194,7 @@ public final class InteractiveAuthentication<T> {
      * @return the session, or {@code null} if the server gave none
      */
     public String session() {
-        return state.session();
+        return state.get().session();
     }
 
     /**
@@ -202,7 +203,7 @@ public final class InteractiveAuthentication<T> {
      * @return the error code, or {@code null} if the last attempt reported none
      */
     public String errorCode() {
-        State<T> current = state;
+        State<T> current = state.get();
         return current.complete() || current.challenge() == null ? null : current.challenge().getCode();
     }
 
@@ -212,14 +213,14 @@ public final class InteractiveAuthentication<T> {
      * @return the message, or {@code null} if the last attempt reported none
      */
     public String errorMessage() {
-        State<T> current = state;
+        State<T> current = state.get();
         return current.complete() || current.challenge() == null ? null : current.challenge().getError();
     }
 
     private boolean attempt(Submission submission) {
         lock.lock();
         try {
-            State<T> previous = state;
+            State<T> previous = state.get();
             if (previous.complete()) {
                 throw new IllegalStateException("The authentication flow is already complete");
             }
@@ -227,11 +228,11 @@ public final class InteractiveAuthentication<T> {
                     : new AuthenticationData(submission.type(), previous.session(), submission.properties());
             try {
                 T result = operation.apply(auth);
-                state = new State<>(true, result, previous.challenge(), previous.session());
+                state.set(new State<>(true, result, previous.challenge(), previous.session()));
                 return true;
             } catch (AdditionalAuthenticationRequiredMatrixException challenge) {
                 String session = challenge.session() == null ? previous.session() : challenge.session();
-                state = new State<>(false, null, challenge, session);
+                state.set(new State<>(false, null, challenge, session));
                 if (auth != null && auth.type() != null && challenge.getCode() == null
                         && new HashSet<>(completedStages(previous.challenge()))
                                 .containsAll(completedStages(challenge))) {
