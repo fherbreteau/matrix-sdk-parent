@@ -13,7 +13,6 @@ import io.github.fherbreteau.matrix_client.core.internal.model.EnabledBody;
 import io.github.fherbreteau.matrix_client.core.internal.model.PushRulesResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.PushersResponse;
 import io.github.fherbreteau.matrix_client.core.internal.model.ReceiptRequest;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.RoomId;
@@ -45,26 +44,40 @@ public class PushManagementImpl implements PushManagement {
 
     @Override
     public PushRuleset getPushRules() {
+        return getPushRulesCall().execute(transport);
+    }
+
+    ApiCall<PushRuleset> getPushRulesCall() {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/pushrules/").build();
-        Response response = transport.get(uri, headers());
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), PushRulesResponse.class).global();
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(uri, headers(), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), PushRulesResponse.class).global();
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public PushRule getPushRule(String kind, String ruleId) {
+        return getPushRuleCall(kind, ruleId).execute(transport);
+    }
+
+    ApiCall<PushRule> getPushRuleCall(String kind, String ruleId) {
         URI uri = pushRuleUri(kind, ruleId, null).build();
-        Response response = transport.get(uri, headers());
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), PushRule.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(uri, headers(), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), PushRule.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public void setPushRule(String kind, String ruleId, String before, String after, SetPushRuleRequest request) {
+        setPushRuleCall(kind, ruleId, before, after, request).execute(transport);
+    }
+
+    ApiCall<Void> setPushRuleCall(String kind, String ruleId, String before, String after, SetPushRuleRequest request) {
         Objects.requireNonNull(request);
         UriBuilder builder = pushRuleUri(kind, ruleId, null);
         if (before != null && after != null) {
@@ -76,78 +89,123 @@ public class PushManagementImpl implements PushManagement {
         if (after != null) {
             builder.queryParam("after", after);
         }
-        Response response = transport.put(builder.build(), headers(), codec.serialize(request));
-        if (!response.isSuccess()) {
-            throw handler.handleException(response);
-        }
+        return ApiCall.put(builder.build(), headers(), codec.serialize(request), response -> {
+            if (!response.isSuccess()) {
+                throw handler.handleException(response);
+            }
+            return null;
+        });
     }
 
     @Override
     public void deletePushRule(String kind, String ruleId) {
-        Response response = transport.delete(pushRuleUri(kind, ruleId, null).build(), headers());
-        if (!response.isSuccess()) {
-            throw handler.handleException(response);
-        }
+        deletePushRuleCall(kind, ruleId).execute(transport);
+    }
+
+    ApiCall<Void> deletePushRuleCall(String kind, String ruleId) {
+        return ApiCall.delete(pushRuleUri(kind, ruleId, null).build(), headers(), response -> {
+            if (!response.isSuccess()) {
+                throw handler.handleException(response);
+            }
+            return null;
+        });
     }
 
     @Override
     public List<PushAction> getPushRuleActions(String kind, String ruleId) {
+        return getPushRuleActionsCall(kind, ruleId).execute(transport);
+    }
+
+    ApiCall<List<PushAction>> getPushRuleActionsCall(String kind, String ruleId) {
         URI uri = pushRuleUri(kind, ruleId, "actions").build();
-        Response response = transport.get(uri, headers());
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), ActionsBody.class).actions();
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(uri, headers(), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), ActionsBody.class).actions();
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public void setPushRuleActions(String kind, String ruleId, List<PushAction> actions) {
-        Response response = transport.put(pushRuleUri(kind, ruleId, "actions").build(), headers(),
-                codec.serialize(new ActionsBody(Objects.requireNonNull(actions))));
-        if (!response.isSuccess()) {
-            throw handler.handleException(response);
-        }
+        setPushRuleActionsCall(kind, ruleId, actions).execute(transport);
+    }
+
+    ApiCall<Void> setPushRuleActionsCall(String kind, String ruleId, List<PushAction> actions) {
+        return ApiCall.put(pushRuleUri(kind, ruleId, "actions").build(), headers(),
+                codec.serialize(new ActionsBody(Objects.requireNonNull(actions))), response -> {
+                    if (!response.isSuccess()) {
+                        throw handler.handleException(response);
+                    }
+                    return null;
+                });
     }
 
     @Override
     public boolean isPushRuleEnabled(String kind, String ruleId) {
-        Response response = transport.get(pushRuleUri(kind, ruleId, "enabled").build(), headers());
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), EnabledBody.class).enabled();
-        }
-        throw handler.handleException(response);
+        return isPushRuleEnabledCall(kind, ruleId).execute(transport);
+    }
+
+    ApiCall<Boolean> isPushRuleEnabledCall(String kind, String ruleId) {
+        return ApiCall.get(pushRuleUri(kind, ruleId, "enabled").build(), headers(), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), EnabledBody.class).enabled();
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public void setPushRuleEnabled(String kind, String ruleId, boolean enabled) {
-        Response response = transport.put(pushRuleUri(kind, ruleId, "enabled").build(), headers(),
-                codec.serialize(new EnabledBody(enabled)));
-        if (!response.isSuccess()) {
-            throw handler.handleException(response);
-        }
+        setPushRuleEnabledCall(kind, ruleId, enabled).execute(transport);
+    }
+
+    ApiCall<Void> setPushRuleEnabledCall(String kind, String ruleId, boolean enabled) {
+        return ApiCall.put(pushRuleUri(kind, ruleId, "enabled").build(), headers(),
+                codec.serialize(new EnabledBody(enabled)), response -> {
+                    if (!response.isSuccess()) {
+                        throw handler.handleException(response);
+                    }
+                    return null;
+                });
     }
 
     @Override
     public List<Pusher> getPushers() {
+        return getPushersCall().execute(transport);
+    }
+
+    ApiCall<List<Pusher>> getPushersCall() {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/pushers").build();
-        Response response = transport.get(uri, headers());
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), PushersResponse.class).pushers();
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(uri, headers(), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), PushersResponse.class).pushers();
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public void setPusher(SetPusherRequest request) {
-        Response response = transport.post(UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/pushers/set").build(),
-                headers(), codec.serialize(Objects.requireNonNull(request)));
-        if (!response.isSuccess()) {
-            throw handler.handleException(response);
-        }
+        setPusherCall(request).execute(transport);
+    }
+
+    ApiCall<Void> setPusherCall(SetPusherRequest request) {
+        return ApiCall.post(UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/pushers/set").build(), headers(),
+                codec.serialize(Objects.requireNonNull(request)), response -> {
+                    if (!response.isSuccess()) {
+                        throw handler.handleException(response);
+                    }
+                    return null;
+                });
     }
 
     @Override
     public NotificationsResponse getNotifications(String from, Integer limit, String only) {
+        return getNotificationsCall(from, limit, only).execute(transport);
+    }
+
+    ApiCall<NotificationsResponse> getNotificationsCall(String from, Integer limit, String only) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/notifications");
         if (from != null) {
             builder.queryParam("from", from);
@@ -158,44 +216,63 @@ public class PushManagementImpl implements PushManagement {
         if (only != null) {
             builder.queryParam("only", only);
         }
-        Response response = transport.get(builder.build(), headers());
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), NotificationsResponse.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(builder.build(), headers(), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), NotificationsResponse.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public void sendReceipt(RoomId roomId, String receiptType, EventId eventId, String threadId) {
+        sendReceiptCall(roomId, receiptType, eventId, threadId).execute(transport);
+    }
+
+    ApiCall<Void> sendReceiptCall(RoomId roomId, String receiptType, EventId eventId, String threadId) {
         URI uri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/rooms/{roomId}/receipt/{receiptType}/{eventId}",
                         Objects.requireNonNull(roomId), requireText(receiptType, "receiptType"),
                         Objects.requireNonNull(eventId))
                 .build();
-        Response response = transport.post(uri, headers(), codec.serialize(new ReceiptRequest(threadId)));
-        if (!response.isSuccess()) {
-            throw handler.handleException(response);
-        }
+        return ApiCall.post(uri, headers(), codec.serialize(new ReceiptRequest(threadId)), response -> {
+            if (!response.isSuccess()) {
+                throw handler.handleException(response);
+            }
+            return null;
+        });
     }
 
     @Override
     public void setReadMarkers(RoomId roomId, SetReadMarkersRequest request) {
+        setReadMarkersCall(roomId, request).execute(transport);
+    }
+
+    ApiCall<Void> setReadMarkersCall(RoomId roomId, SetReadMarkersRequest request) {
         URI uri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/rooms/{roomId}/read_markers", Objects.requireNonNull(roomId)).build();
-        Response response = transport.post(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
-        if (!response.isSuccess()) {
-            throw handler.handleException(response);
-        }
+        return ApiCall.post(uri, headers(), codec.serialize(Objects.requireNonNull(request)), response -> {
+            if (!response.isSuccess()) {
+                throw handler.handleException(response);
+            }
+            return null;
+        });
     }
 
     @Override
     public void setTyping(RoomId roomId, SetTypingRequest request) {
+        setTypingCall(roomId, request).execute(transport);
+    }
+
+    ApiCall<Void> setTypingCall(RoomId roomId, SetTypingRequest request) {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/typing/{userId}",
                 Objects.requireNonNull(roomId), Objects.requireNonNull(authentication.userId())).build();
-        Response response = transport.put(uri, headers(), codec.serialize(Objects.requireNonNull(request)));
-        if (!response.isSuccess()) {
-            throw handler.handleException(response);
-        }
+        return ApiCall.put(uri, headers(), codec.serialize(Objects.requireNonNull(request)), response -> {
+            if (!response.isSuccess()) {
+                throw handler.handleException(response);
+            }
+            return null;
+        });
     }
 
     private UriBuilder pushRuleUri(String kind, String ruleId, String suffix) {

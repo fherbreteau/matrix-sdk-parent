@@ -7,7 +7,6 @@ import java.util.Objects;
 import io.github.fherbreteau.matrix_client.core.MessageSearchManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.EventId;
 import io.github.fherbreteau.matrix_client.model.RoomId;
@@ -35,22 +34,32 @@ public class MessageSearchManagementImpl implements MessageSearchManagement {
 
     @Override
     public SearchResponse search(SearchRequest request, String nextBatch) {
+        return searchCall(request, nextBatch).execute(transport);
+    }
+
+    ApiCall<SearchResponse> searchCall(SearchRequest request, String nextBatch) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/search");
         if (nextBatch != null) {
             builder.queryParam("next_batch", nextBatch);
         }
         String body = codec.serialize(Objects.requireNonNull(request));
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.post(builder.build(), authHeaders, body);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), SearchResponse.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.post(builder.build(), authHeaders, body, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), SearchResponse.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public RelationsResponse getRelations(RoomId roomId, EventId eventId, String relType, String eventType, String from,
             String to, Integer limit) {
+        return getRelationsCall(roomId, eventId, relType, eventType, from, to, limit).execute(transport);
+    }
+
+    ApiCall<RelationsResponse> getRelationsCall(RoomId roomId, EventId eventId, String relType, String eventType,
+            String from, String to, Integer limit) {
         Objects.requireNonNull(roomId);
         Objects.requireNonNull(eventId);
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v1/rooms/{roomId}/relations/{eventId}",
@@ -73,15 +82,20 @@ public class MessageSearchManagementImpl implements MessageSearchManagement {
             builder.queryParam("limit", limit);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.get(builder.build(), authHeaders);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), RelationsResponse.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(builder.build(), authHeaders, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), RelationsResponse.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public ThreadsResponse getThreads(RoomId roomId, String from, Integer limit) {
+        return getThreadsCall(roomId, from, limit).execute(transport);
+    }
+
+    ApiCall<ThreadsResponse> getThreadsCall(RoomId roomId, String from, Integer limit) {
         UriBuilder builder = UriBuilder.fromBase(baseUri).path("/_matrix/client/v1/rooms/{roomId}/threads",
                 Objects.requireNonNull(roomId));
         if (from != null) {
@@ -91,10 +105,11 @@ public class MessageSearchManagementImpl implements MessageSearchManagement {
             builder.queryParam("limit", limit);
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.get(builder.build(), authHeaders);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), ThreadsResponse.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(builder.build(), authHeaders, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), ThreadsResponse.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 }

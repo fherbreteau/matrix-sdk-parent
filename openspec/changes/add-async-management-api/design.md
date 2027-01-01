@@ -26,9 +26,17 @@ Existing interfaces stay unchanged and names stay identical. Alternative: `xxxAs
 
 Cancellation and non-blocking I/O come from the transports. Alternative: run the blocking call on a virtual thread, much smaller, but cancellation would depend on how each transport handles interruption. Worth a second look during review.
 
+### Requests are prepared on a virtual thread
+
+Preparing a request may block: first login, account lookup of an application service, server versions of a virtual user. The asynchronous form runs the preparation on a virtual thread, then sends the request with `executeAsync`, so the caller never waits and the preparation code is the same in both forms. No executor is configurable, so the SDK has none to close. Alternative: make every preparation step asynchronous, rejected because it doubles that code and changes the `MatrixAuthentication` SPI.
+
+### Shared work is not cancelled
+
+Cancelling a future cancels the request in flight of that operation, including a room version lookup made for it. A first login, a token refresh and a server versions read are shared between requests, so cancelling one operation does not cancel them; the request of the cancelled operation is then not sent.
+
 ### Blocking form stays independent
 
-It keeps calling `execute`, so stack traces and behaviour do not change.
+It keeps calling the blocking methods of the transport (`get`, `post`…), so its behaviour does not change, including for a transport which overrides them.
 
 ### Compatibility
 

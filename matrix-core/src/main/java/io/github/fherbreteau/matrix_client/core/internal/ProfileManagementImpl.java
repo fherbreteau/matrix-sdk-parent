@@ -8,7 +8,6 @@ import java.util.Objects;
 import io.github.fherbreteau.matrix_client.core.ProfileManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.profile.UserProfileResponse;
@@ -39,33 +38,47 @@ public class ProfileManagementImpl implements ProfileManagement {
 
     @Override
     public UserProfileResponse getProfile(UserId userId) {
+        return getProfileCall(userId).execute(transport);
+    }
+
+    ApiCall<UserProfileResponse> getProfileCall(UserId userId) {
         URI profileUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/profile/{userId}", Objects.requireNonNull(userId)).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
-        Response response = transport.get(profileUri, authHeaders);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), UserProfileResponse.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(profileUri, authHeaders, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), UserProfileResponse.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public Object getProfileKey(UserId userId, String keyName) {
+        return getProfileKeyCall(userId, keyName).execute(transport);
+    }
+
+    ApiCall<Object> getProfileKeyCall(UserId userId, String keyName) {
         URI profileUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/profile/{userId}/{keyName}",
                 Objects.requireNonNull(userId), Objects.requireNonNull(keyName)).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(false);
         checkKey(keyName);
-        Response response = transport.get(profileUri, authHeaders);
-        if (response.isSuccess()) {
-            Map<String, Object> body = codec.deserialize(response.body(), Map.class);
-            return body.get(keyName);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(profileUri, authHeaders, response -> {
+            if (response.isSuccess()) {
+                Map<String, Object> body = codec.deserialize(response.body(), Map.class);
+                return body.get(keyName);
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public void setProfileKey(UserId userId, String keyName, Object value) {
+        setProfileKeyCall(userId, keyName, value).execute(transport);
+    }
+
+    ApiCall<Void> setProfileKeyCall(UserId userId, String keyName, Object value) {
         URI profileUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/profile/{userId}/{keyName}",
                 Objects.requireNonNull(userId), Objects.requireNonNull(keyName)).build();
         Map<String, Object> body = new LinkedHashMap<>();
@@ -73,24 +86,30 @@ public class ProfileManagementImpl implements ProfileManagement {
         String requestBody = codec.serialize(body);
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         checkKey(keyName);
-        Response response = transport.put(profileUri, authHeaders, requestBody);
-        if (response.isSuccess()) {
-            return;
-        }
-        throw handler.handleException(response);
+        return ApiCall.put(profileUri, authHeaders, requestBody, response -> {
+            if (response.isSuccess()) {
+                return null;
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public void deleteProfileKey(UserId userId, String keyName) {
+        deleteProfileKeyCall(userId, keyName).execute(transport);
+    }
+
+    ApiCall<Void> deleteProfileKeyCall(UserId userId, String keyName) {
         URI profileUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/profile/{userId}/{keyName}",
                 Objects.requireNonNull(userId), Objects.requireNonNull(keyName)).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         checkKey(keyName);
-        Response response = transport.delete(profileUri, authHeaders);
-        if (response.isSuccess()) {
-            return;
-        }
-        throw handler.handleException(response);
+        return ApiCall.delete(profileUri, authHeaders, response -> {
+            if (response.isSuccess()) {
+                return null;
+            }
+            throw handler.handleException(response);
+        });
     }
 
     private void checkKey(String keyName) {

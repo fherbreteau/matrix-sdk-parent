@@ -7,7 +7,7 @@ A Java client library for the [Matrix Client-Server API](https://spec.matrix.org
 
 ## Highlights
 
-- **Java 21+** with blocking request/response APIs and selected asynchronous APIs based on JDK `CompletableFuture`.
+- **Java 21+** with blocking request/response APIs and their [asynchronous variants](guide/async.md) based on JDK `CompletableFuture`.
 - **Pluggable providers**: JSON and HTTP implementations are selected explicitly or discovered through `ServiceLoader`.
 - **Matrix specification v1.19** as reference, supporting homeservers implementing v1.10 or later.
 - **Event content mapping** from raw event JSON into known model types, while preserving unknown or nonconforming content.

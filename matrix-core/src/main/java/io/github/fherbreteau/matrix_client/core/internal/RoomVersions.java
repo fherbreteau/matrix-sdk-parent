@@ -6,6 +6,9 @@ import static java.lang.System.Logger.Level.WARNING;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.function.Supplier;
 
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
@@ -102,58 +105,103 @@ final class RoomVersions {
         }
     }
 
+    /**
+     * Same as {@link #require(RoomId, Feature)} without blocking the caller; cancelling the future cancels the request
+     * reading the room version.
+     */
+    CompletableFuture<Void> requireAsync(RoomId roomId, Feature feature) {
+        String cached = cached(roomId);
+        CompletableFuture<String> version = cached != null ? CompletableFuture.completedFuture(cached)
+                : Futures.apply(readAsync(() -> versionCall(roomId), "Cannot read the version of room " + roomId),
+                        read -> {
+                            remember(roomId, read);
+                            return read;
+                        });
+        return Futures.apply(version, known -> {
+            require(roomId, known, feature);
+            return null;
+        });
+    }
+
     /** Returns the default room version of the server, or {@code null} if it cannot be read. */
     String serverDefault() {
-        try {
-            URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/capabilities").build();
-            Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
-            if (!response.isSuccess()) {
-                return null;
-            }
-            CapabilitiesResponse body = codec.deserialize(response.body(), CapabilitiesResponse.class);
-            if (body == null || body.capabilities() == null || body.capabilities().roomVersions() == null) {
-                return null;
-            }
-            return body.capabilities().roomVersions().defaultVersion();
-        } catch (MatrixException e) {
-            LOGGER.log(DEBUG, "Cannot read the default room version", e);
-            return null;
-        }
+        return read(this::serverDefaultCall, "Cannot read the default room version");
+    }
+
+    CompletableFuture<String> serverDefaultAsync() {
+        return readAsync(this::serverDefaultCall, "Cannot read the default room version");
     }
 
     private String versionOf(RoomId roomId) {
-        synchronized (cache) {
-            String cached = cache.get(roomId);
-            if (cached != null) {
-                return cached;
-            }
+        String cached = cached(roomId);
+        if (cached != null) {
+            return cached;
         }
-        String version = readVersion(roomId);
+        String version = read(() -> versionCall(roomId), "Cannot read the version of room " + roomId);
         remember(roomId, version);
         return version;
     }
 
-    private String readVersion(RoomId roomId) {
+    private String cached(RoomId roomId) {
+        synchronized (cache) {
+            return cache.get(roomId);
+        }
+    }
+
+    private String read(Supplier<ApiCall<String>> call, String failureMessage) {
         try {
-            URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/state/m.room.create", roomId)
-                    .build();
-            Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
-            if (!response.isSuccess()) {
-                return null;
-            }
-            Map<?, ?> content = codec.deserialize(response.body(), Map.class);
-            if (content == null) {
-                return null;
-            }
-            if (content.get("room_version") instanceof String version) {
-                return version;
-            }
-            // Absent means "1", except after a redaction up to room version 10, which only keeps creator.
-            boolean maybeRedacted = content.keySet().stream().allMatch("creator"::equals);
-            return content.containsKey("room_version") || maybeRedacted ? null : "1";
+            return call.get().execute(transport);
         } catch (MatrixException e) {
-            LOGGER.log(DEBUG, "Cannot read the version of room " + roomId, e);
+            LOGGER.log(DEBUG, failureMessage, e);
             return null;
         }
+    }
+
+    private CompletableFuture<String> readAsync(Supplier<ApiCall<String>> call, String failureMessage) {
+        return Futures.recover(ApiCall.async(transport, call), failure -> {
+            if (failure instanceof MatrixException) {
+                LOGGER.log(DEBUG, failureMessage, failure);
+                return null;
+            }
+            throw failure instanceof RuntimeException unchecked ? unchecked : new CompletionException(failure);
+        });
+    }
+
+    private ApiCall<String> serverDefaultCall() {
+        URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/capabilities").build();
+        return ApiCall.get(uri, authentication.buildAuthenticationHeaders(true), this::defaultVersion);
+    }
+
+    private String defaultVersion(Response response) {
+        if (!response.isSuccess()) {
+            return null;
+        }
+        CapabilitiesResponse body = codec.deserialize(response.body(), CapabilitiesResponse.class);
+        if (body == null || body.capabilities() == null || body.capabilities().roomVersions() == null) {
+            return null;
+        }
+        return body.capabilities().roomVersions().defaultVersion();
+    }
+
+    private ApiCall<String> versionCall(RoomId roomId) {
+        URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/rooms/{roomId}/state/m.room.create", roomId)
+                .build();
+        return ApiCall.get(uri, authentication.buildAuthenticationHeaders(true), this::createdVersion);
+    }
+
+    private String createdVersion(Response response) {
+        if (!response.isSuccess()) {
+            return null;
+        }
+        Map<?, ?> content = codec.deserialize(response.body(), Map.class);
+        if (content == null) {
+            return null;
+        }
+        if (content.get("room_version") instanceof String version) {
+            return version;
+        }
+        // Absent means "1", except after a redaction up to room version 10, which only keeps creator.
+        boolean maybeRedacted = content.keySet().stream().allMatch("creator"::equals);
+        return content.containsKey("room_version") || maybeRedacted ? null : "1";
     }
 }

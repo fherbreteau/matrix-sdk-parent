@@ -7,7 +7,6 @@ import java.util.Objects;
 import io.github.fherbreteau.matrix_client.core.PresenceManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.presence.PresenceResponse;
@@ -32,26 +31,36 @@ public class PresenceManagementImpl implements PresenceManagement {
 
     @Override
     public PresenceResponse getPresence(UserId userId) {
+        return getPresenceCall(userId).execute(transport);
+    }
+
+    ApiCall<PresenceResponse> getPresenceCall(UserId userId) {
         URI presenceUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/presence/{userId}/status", Objects.requireNonNull(userId)).build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.get(presenceUri, authHeaders);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), PresenceResponse.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(presenceUri, authHeaders, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), PresenceResponse.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public void setPresence(UserId userId, SetPresenceRequest request) {
+        setPresenceCall(userId, request).execute(transport);
+    }
+
+    ApiCall<Void> setPresenceCall(UserId userId, SetPresenceRequest request) {
         URI presenceUri = UriBuilder.fromBase(baseUri)
                 .path("/_matrix/client/v3/presence/{userId}/status", Objects.requireNonNull(userId)).build();
         String body = codec.serialize(Objects.requireNonNull(request));
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
-        Response response = transport.put(presenceUri, authHeaders, body);
-        if (response.isSuccess()) {
-            return;
-        }
-        throw handler.handleException(response);
+        return ApiCall.put(presenceUri, authHeaders, body, response -> {
+            if (response.isSuccess()) {
+                return null;
+            }
+            throw handler.handleException(response);
+        });
     }
 }

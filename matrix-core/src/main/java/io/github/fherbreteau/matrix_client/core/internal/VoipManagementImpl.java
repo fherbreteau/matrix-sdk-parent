@@ -5,7 +5,6 @@ import java.net.URI;
 import io.github.fherbreteau.matrix_client.core.VoipManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.voip.TurnServerResponse;
 
@@ -27,11 +26,16 @@ public class VoipManagementImpl implements VoipManagement {
 
     @Override
     public TurnServerResponse getTurnServer() {
+        return getTurnServerCall().execute(transport);
+    }
+
+    ApiCall<TurnServerResponse> getTurnServerCall() {
         URI uri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/voip/turnServer").build();
-        Response response = transport.get(uri, authentication.buildAuthenticationHeaders(true));
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), TurnServerResponse.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(uri, authentication.buildAuthenticationHeaders(true), response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), TurnServerResponse.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 }

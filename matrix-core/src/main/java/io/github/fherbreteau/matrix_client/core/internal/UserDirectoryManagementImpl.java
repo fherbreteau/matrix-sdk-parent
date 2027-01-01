@@ -6,7 +6,6 @@ import java.util.Map;
 import io.github.fherbreteau.matrix_client.core.UserDirectoryManagement;
 import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
-import io.github.fherbreteau.matrix_client.core.transport.Response;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
 import io.github.fherbreteau.matrix_client.model.UserId;
 import io.github.fherbreteau.matrix_client.model.room.MutualRoomsResponse;
@@ -42,18 +41,27 @@ public class UserDirectoryManagementImpl implements UserDirectoryManagement {
 
     @Override
     public UserDirectorySearchResponse search(UserDirectorySearchRequest request) {
+        return searchCall(request).execute(transport);
+    }
+
+    ApiCall<UserDirectorySearchResponse> searchCall(UserDirectorySearchRequest request) {
         URI searchUri = UriBuilder.fromBase(baseUri).path("/_matrix/client/v3/user_directory/search").build();
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         String body = codec.serialize(request);
-        Response response = transport.post(searchUri, authHeaders, body);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), UserDirectorySearchResponse.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.post(searchUri, authHeaders, body, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), UserDirectorySearchResponse.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 
     @Override
     public MutualRoomsResponse getMutualRooms(UserId userId, String from, Integer limit) {
+        return getMutualRoomsCall(userId, from, limit).execute(transport);
+    }
+
+    ApiCall<MutualRoomsResponse> getMutualRoomsCall(UserId userId, String from, Integer limit) {
         // The endpoint names the other user user_id, which is also how an application service names who it acts as.
         if (applicationService) {
             throw new UnsupportedOperationException("Mutual rooms are not available to application service clients");
@@ -68,10 +76,11 @@ public class UserDirectoryManagementImpl implements UserDirectoryManagement {
         }
         Map<String, String> authHeaders = authentication.buildAuthenticationHeaders(true);
         compatibility.checkEndpoint(ServerFeature.MUTUAL_ROOMS);
-        Response response = transport.get(builder.build(), authHeaders);
-        if (response.isSuccess()) {
-            return codec.deserialize(response.body(), MutualRoomsResponse.class);
-        }
-        throw handler.handleException(response);
+        return ApiCall.get(builder.build(), authHeaders, response -> {
+            if (response.isSuccess()) {
+                return codec.deserialize(response.body(), MutualRoomsResponse.class);
+            }
+            throw handler.handleException(response);
+        });
     }
 }
