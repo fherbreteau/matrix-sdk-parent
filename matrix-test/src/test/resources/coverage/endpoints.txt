@@ -54,6 +54,7 @@ POST /_matrix/client/v3/account/password/email/requestToken pending needs an ema
 POST /_matrix/client/v3/account/password/msisdn/requestToken pending needs an email or SMS validation service
 GET /_matrix/client/v3/account/whoami tested SessionSynapseIntegrationTest
 GET /_matrix/client/v3/admin/whois/{userId} tested SessionSynapseIntegrationTest
+GET /_matrix/client/v3/auth/{authType}/fallback/web tested DeviceSynapseIntegrationTest
 GET /_matrix/client/v3/capabilities known-failure sent without access token when it is the first request of a client
 POST /_matrix/client/v3/createRoom tested RoomDirectorySynapseIntegrationTest
 POST /_matrix/client/v3/delete_devices tested DeviceSynapseIntegrationTest
