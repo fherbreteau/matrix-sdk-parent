@@ -1,6 +1,7 @@
 # Coverage inventory of the Client-Server endpoints of Matrix specification v1.19.
 # https://spec.matrix.org/v1.19/client-server-api/ (and the two Client-Server endpoints of the
 # application service API). One endpoint per line: METHOD PATH STATUS DETAIL
+# The OAuth 2.0 endpoints of the authorization server are not listed: their paths come from its metadata.
 #   tested           DETAIL is the integration test class which must send the request
 #   pending          DETAIL says why the baseline configuration cannot test it yet
 #   not-testable     DETAIL says why it cannot be tested
@@ -82,8 +83,8 @@ POST /_matrix/client/v3/keys/upload tested EncryptionKeysSynapseIntegrationTest
 POST /_matrix/client/v3/knock/{roomIdOrAlias} tested RoomMembershipSynapseIntegrationTest
 GET /_matrix/client/v3/login tested ServerInformationSynapseIntegrationTest
 POST /_matrix/client/v3/login tested SessionSynapseIntegrationTest
-GET /_matrix/client/v3/login/sso/redirect not-implemented browser redirect of SSO login
-GET /_matrix/client/v3/login/sso/redirect/{idpId} not-implemented browser redirect of SSO login
+GET /_matrix/client/v3/login/sso/redirect not-testable the browser of the user sends it, the SDK only builds the address
+GET /_matrix/client/v3/login/sso/redirect/{idpId} not-testable the browser of the user sends it, the SDK only builds the address
 POST /_matrix/client/v3/logout tested SessionSynapseIntegrationTest
 POST /_matrix/client/v3/logout/all tested SessionSynapseIntegrationTest
 GET /_matrix/client/v3/notifications tested PushSynapseIntegrationTest

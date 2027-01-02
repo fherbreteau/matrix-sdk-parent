@@ -77,7 +77,7 @@ Test tooling in place: JUnit Jupiter + AssertJ (versions managed in the parent `
 | Module | Content |
 |---|---|
 | `matrix-model` | Spec records and types, grouped by feature of the specification: identifiers in the root package (`UserId`, `RoomId`, `EventId`…); request and response bodies named `XxxRequest` / `XxxResponse` in `auth`, `account`, `discovery`, `capabilities`, `filter`, `sync`, `room` (and `room.alias`, `room.membership`, `room.directory`), `message`, `relations`, `search`, `space`, `profile`, `userdirectory`, `presence`, `push`, `receipt`, `typing`, `media`, `device`, `e2ee`, `admin`, `voip`, `openid`, `thirdparty`; events in `events.*` (`ClientEvent`, `events.state.*`). Components whose specification is unclear are typed `Object` with a `// SPEC-UNCLEAR:` comment. |
-| `matrix-core` | `MatrixClient`, `MatrixClientFactory`, `appservice.ApplicationService`, `Synchronizer`, `RoomManagement`, `UserManagement`; SPI `codec.JsonCodec`, `transport.Transport`, `auth.MatrixAuthenticationProvider`; exceptions `exception.*`; asynchronous view in `async.*` (`AsyncMatrixClient`…), one variant per blocking operation with one result; implementation in `internal.*`, where an operation builds an `ApiCall` (request and response reading) that both forms send |
+| `matrix-core` | `MatrixClient`, `MatrixClientFactory`, `appservice.ApplicationService`, `Synchronizer`, `RoomManagement`, `UserManagement`; SPI `codec.JsonCodec`, `transport.Transport`, `auth.MatrixAuthenticationProvider`; sign-in through `auth.OAuth2Login` (OAuth 2.0) and `MatrixClientFactory#ssoRedirectUri` / `withLoginToken` (SSO); exceptions `exception.*`; asynchronous view in `async.*` (`AsyncMatrixClient`…), one variant per blocking operation with one result; implementation in `internal.*`, where an operation builds an `ApiCall` (request and response reading) that both forms send |
 | `matrix-http-*` | HTTP transport implementations: `matrix-http-jdk` (JDK `HttpClient`), `matrix-http-okhttp` and `matrix-http-apache5`, all with streaming |
 | `matrix-json-jackson2/3`, `matrix-json-gson`, `matrix-json-jsonb` | JSON codecs; `matrix-json-jackson2`, `matrix-json-jackson3`, `matrix-json-gson` and `matrix-json-jsonb` provide Jackson 2, Jackson 3, Gson and JSON-B implementations |
 | `matrix-tck` | Abstract contracts every implementation must pass |
@@ -123,7 +123,7 @@ Dependency rules (to be enforced):
 
 Keep them in mind during reviews; do not fix them unless explicitly asked.
 
-- Every operation with one result has a blocking and an asynchronous form (a test fails when a variant is missing), but there is no background `/sync` loop or page stream yet. The only authentication flow is the blocking `InteractiveAuthentication`. See [sync-async-endpoints.md](docs/architecture/sync-async-endpoints.md).
+- Every operation with one result has a blocking and an asynchronous form (a test fails when a variant is missing), but there is no background `/sync` loop or page stream yet. The authentication flows are the blocking `InteractiveAuthentication` and the OAuth 2.0 sign-in `OAuth2Login`. See [sync-async-endpoints.md](docs/architecture/sync-async-endpoints.md).
 - No `module-info.java`: the `internal` boundary is not enforced by JPMS yet.
 - The Jackson 2, Jackson 3, Gson and JSON-B providers and the JDK, OkHttp and Apache HTTP transports exist. Remaining accepted designs are not yet implemented.
 - Room-version checks do not cover knocks by alias or raw contents such as `initial_state`.

@@ -6,7 +6,7 @@ import java.util.concurrent.CompletableFuture;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.internal.Futures;
-import io.github.fherbreteau.matrix_client.core.internal.LoginMatrixAuthentication;
+import io.github.fherbreteau.matrix_client.core.internal.RenewableAuthentication;
 import io.github.fherbreteau.matrix_client.core.internal.StreamedBodies;
 import io.github.fherbreteau.matrix_client.core.internal.model.ErrorBody;
 import io.github.fherbreteau.matrix_client.core.transport.Request;
@@ -20,33 +20,35 @@ import io.github.fherbreteau.matrix_client.core.transport.Transport;
  *
  * <p>
  * This SDK transport decorator has no direct Matrix specification counterpart; when enabled for login-based
- * authentication, it invokes the Matrix refresh endpoint before retrying a request.
+ * authentication, it invokes the Matrix refresh endpoint before retrying a request, and for OAuth 2.0 the refresh token
+ * grant.
  *
  * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3refresh POST /_matrix/client/v3/refresh
  */
 public final class RefreshOnUnauthorizedTransport implements Transport {
 
     private final Transport delegate;
-    private final MatrixAuthentication authentication;
+    private final RenewableAuthentication authentication;
     private final JsonCodec codec;
 
-    private RefreshOnUnauthorizedTransport(Transport delegate, MatrixAuthentication authentication, JsonCodec codec) {
+    private RefreshOnUnauthorizedTransport(Transport delegate, RenewableAuthentication authentication,
+            JsonCodec codec) {
         this.delegate = delegate;
         this.authentication = authentication;
         this.codec = codec;
     }
 
     /**
-     * Wraps a transport to retry unauthorized requests when login-based authentication can refresh.
+     * Wraps a transport to retry unauthorized requests when the authentication can refresh.
      *
      * @param delegate       underlying transport used to send requests
      * @param authentication authentication strategy whose credentials may be refreshed
      * @param codec          codec used to inspect Matrix error responses
-     * @return a refreshing wrapper for login authentication, or {@code delegate} for other strategies
+     * @return a refreshing wrapper for login or OAuth 2.0 authentication, or {@code delegate} for other strategies
      */
     public static Transport wrap(Transport delegate, MatrixAuthentication authentication, JsonCodec codec) {
-        if (authentication instanceof LoginMatrixAuthentication loginAuthentication) {
-            return new RefreshOnUnauthorizedTransport(delegate, loginAuthentication, codec);
+        if (authentication instanceof RenewableAuthentication renewable) {
+            return new RefreshOnUnauthorizedTransport(delegate, renewable, codec);
         }
         return delegate;
     }
@@ -72,8 +74,7 @@ public final class RefreshOnUnauthorizedTransport implements Transport {
         if (!isUnknownToken(response)) {
             return response;
         }
-        LoginMatrixAuthentication loginAuthentication = (LoginMatrixAuthentication) authentication;
-        if (!loginAuthentication.refreshIfUnauthorized(request.headers())) {
+        if (!authentication.refreshIfUnauthorized(request.headers())) {
             return response;
         }
         Map<String, String> headers = new HashMap<>(request.headers());
@@ -95,19 +96,17 @@ public final class RefreshOnUnauthorizedTransport implements Transport {
             if (!isUnknownToken(response)) {
                 return CompletableFuture.completedFuture(response);
             }
-            LoginMatrixAuthentication loginAuthentication = (LoginMatrixAuthentication) authentication;
             // The refresh is shared between requests: cancelling this one must not cancel it.
-            return Futures.compose(loginAuthentication.refreshIfUnauthorizedAsync(request.headers()).copy(),
-                    refreshed -> {
-                        if (refreshed == null) {
-                            return CompletableFuture.completedFuture(response);
-                        }
-                        Map<String, String> headers = new HashMap<>(request.headers());
-                        headers.putAll(authentication.buildAuthenticationHeaders(false));
-                        Request retry = new Request(request.method(), request.url(), headers, request.body(),
-                                request.binaryBody());
-                        return delegate.executeAsync(retry);
-                    });
+            return Futures.compose(authentication.refreshIfUnauthorizedAsync(request.headers()).copy(), refreshed -> {
+                if (Boolean.FALSE.equals(refreshed)) {
+                    return CompletableFuture.completedFuture(response);
+                }
+                Map<String, String> headers = new HashMap<>(request.headers());
+                headers.putAll(authentication.buildAuthenticationHeaders(false));
+                Request retry = new Request(request.method(), request.url(), headers, request.body(),
+                        request.binaryBody());
+                return delegate.executeAsync(retry);
+            });
         });
     }
 
@@ -136,8 +135,7 @@ public final class RefreshOnUnauthorizedTransport implements Transport {
             return response;
         }
         Response error = StreamedBodies.buffer(response);
-        LoginMatrixAuthentication loginAuthentication = (LoginMatrixAuthentication) authentication;
-        if (!isUnknownToken(error) || !loginAuthentication.refreshIfUnauthorized(request.headers())
+        if (!isUnknownToken(error) || !authentication.refreshIfUnauthorized(request.headers())
                 || request.body() != null) {
             return StreamedBodies.replay(error);
         }
@@ -165,10 +163,9 @@ public final class RefreshOnUnauthorizedTransport implements Transport {
         if (!isUnknownToken(error)) {
             return CompletableFuture.completedFuture(StreamedBodies.replay(error));
         }
-        LoginMatrixAuthentication loginAuthentication = (LoginMatrixAuthentication) authentication;
         // The refresh is shared between requests: cancelling this one must not cancel it.
-        return Futures.compose(loginAuthentication.refreshIfUnauthorizedAsync(request.headers()).copy(), refreshed -> {
-            if (refreshed == null || request.body() != null) {
+        return Futures.compose(authentication.refreshIfUnauthorizedAsync(request.headers()).copy(), refreshed -> {
+            if (Boolean.FALSE.equals(refreshed) || request.body() != null) {
                 return CompletableFuture.completedFuture(StreamedBodies.replay(error));
             }
             return delegate.executeStreamingAsync(withCurrentCredentials(request));

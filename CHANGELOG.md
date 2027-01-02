@@ -22,6 +22,8 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 - **Asynchronous API**: `MatrixClient#async()` and `ApplicationService#async()` give a `CompletableFuture` variant of every operation with one result, with the same errors and with cancellation of the request in flight
 - **Virtual user server versions**: A virtual user client of an application service reads the server versions and unstable features of its user on first need, instead of using those of the application service
 - **Application service login**: `ApplicationService#login` logs a user of the namespaces in with `m.login.application_service` and returns a regular client with its own session
+- **Sign-in**: Single sign-on (`MatrixClientFactory#ssoRedirectUri`, `withLoginToken`) and the OAuth 2.0 API (`oauth2Login`: client registration, authorization code grant with PKCE, device authorization grant, token refresh and revocation)
+- **HTTP transports**: `OkHttpTransport` keeps the `Content-Type` header of a text body instead of replacing it with `application/json`
 - **Media streaming**: `MediaManagement` uploads from an `InputStream` and returns downloads and thumbnails as a closeable `MediaDownload`, with the `timeout_ms` parameter
 - **Rate limiting**: `MatrixClientFactory#retryPolicy` opts into sending requests answered with HTTP 429 again, within a bounded number of attempts and delay
 - **Release**: GitHub releases also attach the jars of the HTTP transports and JSON codecs

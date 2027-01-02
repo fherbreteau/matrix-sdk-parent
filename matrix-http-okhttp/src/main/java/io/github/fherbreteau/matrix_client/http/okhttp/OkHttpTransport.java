@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -291,7 +292,10 @@ public final class OkHttpTransport implements Transport {
             return RequestBody.create(request.binaryBody(), (MediaType) null);
         }
         if (request.body() != null) {
-            return RequestBody.create(request.body(), UTF_8);
+            // OkHttp replaces the Content-Type header with the type of the body: keep the one of the request
+            boolean typed = request.headers().keySet().stream().anyMatch("Content-Type"::equalsIgnoreCase);
+            return typed ? RequestBody.create(request.body().getBytes(StandardCharsets.UTF_8), null)
+                    : RequestBody.create(request.body(), UTF_8);
         }
         return null;
     }

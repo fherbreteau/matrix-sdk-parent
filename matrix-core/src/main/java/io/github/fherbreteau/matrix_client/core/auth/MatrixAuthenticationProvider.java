@@ -4,6 +4,7 @@ import java.net.URI;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.transport.Transport;
+import io.github.fherbreteau.matrix_client.model.auth.LoginRequest;
 
 /**
  * Creates authentication strategies configured for a Matrix homeserver connection.
@@ -34,6 +35,20 @@ public interface MatrixAuthenticationProvider {
      */
     public static MatrixAuthenticationProvider withUsernamePassword(String username, String password, boolean refresh) {
         return new LoginAuthenticationProvider(username, password, refresh);
+    }
+
+    /**
+     * Creates a provider that logs in with a login token, such as the {@code loginToken} returned by single sign-on.
+     * The token is exchanged as soon as the client is built, as it can be used only once and expires quickly.
+     *
+     * @param loginToken the login token
+     * @param refresh    whether to use refresh tokens when supported
+     * @return a provider configured for token login
+     * @throws NullPointerException if {@code loginToken} is {@code null}
+     * @spec https://spec.matrix.org/v1.19/client-server-api/#post_matrixclientv3login POST /_matrix/client/v3/login
+     */
+    public static MatrixAuthenticationProvider withLoginToken(String loginToken, boolean refresh) {
+        return new LoginAuthenticationProvider(LoginRequest.token(loginToken, refresh, null));
     }
 
     /**

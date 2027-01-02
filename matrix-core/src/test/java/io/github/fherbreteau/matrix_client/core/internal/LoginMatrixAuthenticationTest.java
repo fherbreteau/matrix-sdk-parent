@@ -160,13 +160,13 @@ class LoginMatrixAuthenticationTest {
     }
 
     @Test
-    void asynchronousUnauthorizedRefreshReturnsNullWhenItCannotRefresh() {
+    void asynchronousUnauthorizedRefreshReportsWhenItCannotRefresh() {
         RecordingTransport transport = new RecordingTransport(request -> new Response(200, Map.of(), "login"));
         LoginMatrixAuthentication authentication = authentication(transport, false, codec());
         Map<String, String> headers = authentication.buildAuthenticationHeaders(true);
 
-        assertThat(authentication.refreshIfUnauthorizedAsync(headers).join()).isNull();
-        assertThat(authentication.refreshIfUnauthorizedAsync(Map.of()).join()).isNull();
+        assertThat(authentication.refreshIfUnauthorizedAsync(headers).join()).isFalse();
+        assertThat(authentication.refreshIfUnauthorizedAsync(Map.of()).join()).isFalse();
     }
 
     @Test

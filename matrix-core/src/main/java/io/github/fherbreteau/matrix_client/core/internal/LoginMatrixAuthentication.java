@@ -2,6 +2,7 @@ package io.github.fherbreteau.matrix_client.core.internal;
 
 import java.net.URI;
 import java.util.Map;
+import java.util.Objects;
 
 import io.github.fherbreteau.matrix_client.core.codec.JsonCodec;
 import io.github.fherbreteau.matrix_client.core.transport.Method;
@@ -13,7 +14,6 @@ import io.github.fherbreteau.matrix_client.model.auth.LoginRequest;
 import io.github.fherbreteau.matrix_client.model.auth.LoginRequest.UserIdentifier;
 import io.github.fherbreteau.matrix_client.model.auth.LoginResponse;
 import io.github.fherbreteau.matrix_client.core.auth.Disconnectable;
-import io.github.fherbreteau.matrix_client.core.auth.MatrixAuthentication;
 import io.github.fherbreteau.matrix_client.core.auth.Refreshable;
 import io.github.fherbreteau.matrix_client.core.internal.model.RefreshRequest;
 import io.github.fherbreteau.matrix_client.model.auth.RefreshResponse;
@@ -24,7 +24,7 @@ import java.util.concurrent.CompletableFuture;
  * session is opened on first use, opened again on first use after a logout, and refreshed when it asked for a refresh
  * token.
  */
-public final class LoginMatrixAuthentication implements MatrixAuthentication, Refreshable, Disconnectable {
+public final class LoginMatrixAuthentication implements RenewableAuthentication, Refreshable, Disconnectable {
 
     private final URI loginUri;
     private final URI refreshUri;
@@ -45,7 +45,8 @@ public final class LoginMatrixAuthentication implements MatrixAuthentication, Re
                 Map.of());
     }
 
-    LoginMatrixAuthentication(URI baseUri, JsonCodec codec, Transport transport, LoginRequest login,
+    /** Login with a prepared request; a login token is exchanged immediately. */
+    public LoginMatrixAuthentication(URI baseUri, JsonCodec codec, Transport transport, LoginRequest login,
             Map<String, String> loginHeaders) {
         loginUri = resolveEndpoint(baseUri, "_matrix/client/v3/login");
         refreshUri = Boolean.TRUE.equals(login.refreshToken()) ? resolveEndpoint(baseUri, "_matrix/client/v3/refresh")
@@ -58,6 +59,10 @@ public final class LoginMatrixAuthentication implements MatrixAuthentication, Re
         this.transport = transport;
         holder = new SessionHolder(() -> login(codec), l -> refresh(l, codec));
         handler = new ErrorHandler(codec);
+        if (LoginRequest.TOKEN.equals(login.type())) {
+            // The login token is single use and short-lived: exchange it now
+            holder.authenticate();
+        }
     }
 
     @Override
@@ -73,6 +78,7 @@ public final class LoginMatrixAuthentication implements MatrixAuthentication, Re
         return holder.buildAuthenticationHeaders();
     }
 
+    @Override
     public boolean refreshIfUnauthorized(Map<String, String> headers) {
         LoginResponse session = matchingSession(headers);
         if (session == null || refreshUri == null) {
@@ -82,12 +88,13 @@ public final class LoginMatrixAuthentication implements MatrixAuthentication, Re
         return true;
     }
 
-    public CompletableFuture<LoginResponse> refreshIfUnauthorizedAsync(Map<String, String> headers) {
+    @Override
+    public CompletableFuture<Boolean> refreshIfUnauthorizedAsync(Map<String, String> headers) {
         LoginResponse session = matchingSession(headers);
         if (session == null || refreshUri == null) {
-            return CompletableFuture.completedFuture(null);
+            return CompletableFuture.completedFuture(false);
         }
-        return holder.refreshIfCurrentAsync(session, this::refreshAsync);
+        return holder.refreshIfCurrentAsync(session, this::refreshAsync).thenApply(Objects::nonNull);
     }
 
     private LoginResponse matchingSession(Map<String, String> headers) {
