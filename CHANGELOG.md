@@ -18,6 +18,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🚀 Features
 
+- **Interactive authentication**: `InteractiveAuthentication` drives User-Interactive Authentication over any operation accepting `AuthenticationData`, and `MatrixClient#authenticationFallbackUri` gives the web fallback address of a stage
 - **Asynchronous API**: `MatrixClient#async()` and `ApplicationService#async()` give a `CompletableFuture` variant of every operation with one result, with the same errors and with cancellation of the request in flight
 - **Virtual user server versions**: A virtual user client of an application service reads the server versions and unstable features of its user on first need, instead of using those of the application service
 - **Application service login**: `ApplicationService#login` logs a user of the namespaces in with `m.login.application_service` and returns a regular client with its own session
@@ -43,6 +44,7 @@ Each entry is a single line: the *Prepare Release* workflow (`.github/scripts/pr
 
 ### 🐛 Bug Fixes
 
+- **Interactive authentication**: An error without authentication flows (expired token, plain `M_FORBIDDEN`) on an operation accepting authentication data is reported as its matching exception instead of a decoding failure
 - **Token refresh**: A refused access token is reported as `M_UNKNOWN_TOKEN` when the homeserver issued no refresh token, instead of the error of a refresh request without one
 - **Push rules**: Retrieving all push rules no longer fails as an unrecognised request, the trailing slash of the endpoint path being kept
 - **JSON codecs**: Push actions, push values, call versions and identity server URLs are now written in their Matrix form, push actions can be read, and the historical `dont_notify` and `coalesce` actions are ignored, which makes push rules usable
