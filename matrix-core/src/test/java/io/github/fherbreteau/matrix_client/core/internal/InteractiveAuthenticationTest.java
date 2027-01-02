@@ -137,6 +137,29 @@ class InteractiveAuthenticationTest extends ManagementTestSupport {
     }
 
     @Test
+    @DisplayName("A stage completed out of band finishes the flow on acknowledgement")
+    void completesOnAcknowledgement() {
+        challenge(null, null, "abc");
+        transport.queued.add(UNAUTHORIZED);
+        InteractiveAuthentication<Void> flow = deletion();
+
+        assertThat(flow.acknowledge()).isTrue();
+
+        assertThat(sentAuth()).isEqualTo(new AuthenticationData(null, "abc", null));
+        assertThat(flow.isComplete()).isTrue();
+    }
+
+    @Test
+    @DisplayName("There is no fallback address without a session")
+    void refusesFallbackAddressWithoutSession() {
+        challenge(null, null, null);
+        transport.queued.add(UNAUTHORIZED);
+        InteractiveAuthentication<Void> flow = deletion();
+
+        assertThatExceptionOfType(IllegalStateException.class).isThrownBy(() -> flow.fallbackUri(DUMMY));
+    }
+
+    @Test
     @DisplayName("Errors unrelated to authentication are propagated and leave the flow usable")
     void propagatesOtherErrors() {
         challenge(null, null, "abc");
